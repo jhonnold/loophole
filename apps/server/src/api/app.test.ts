@@ -193,7 +193,7 @@ describe("puzzles", () => {
   });
 
   test("GET /api/puzzles filters by size, level and source, and lists built-ins as their own source", async () => {
-    const { app, puzzles, clock } = setup();
+    const { app, db, puzzles, clock } = setup();
     await puzzles.seedBuiltins(BUILTIN_PUZZLES);
     const wire = (w: number, h: number, level?: string) =>
       serializePuzzle(createPuzzle(w, h, undefined, level ? { meta: { level } } : {}));
@@ -230,6 +230,14 @@ describe("puzzles", () => {
     // Storing them again, as every start of the API does, changes nothing.
     expect(await puzzles.seedBuiltins(BUILTIN_PUZZLES)).toEqual([]);
     expect((await list("source=builtin")).total).toBe(BUILTIN_PUZZLES.length);
+    // Each built-in has its graded level, and a start puts it back on a database that stored them
+    // all as hard, before they were graded.
+    const easy = { ids: ["large-20", "big-30", "huge-40", "giant-100"], total: 4 };
+    expect(await list("source=builtin&level=easy")).toEqual(easy);
+    db.run("UPDATE puzzles SET level = 'hard' WHERE builtin = 1");
+    expect((await list("source=builtin&level=easy")).total).toBe(0);
+    expect(await puzzles.seedBuiltins(BUILTIN_PUZZLES)).toEqual([]);
+    expect(await list("source=builtin&level=easy")).toEqual(easy);
   });
 
   test("GET /api/puzzles names each creator and, for a logged-in player, their progress", async () => {

@@ -21,7 +21,7 @@ Sizes are the artboards' sizes on the canvas. Phone pages taller than 664 scroll
 | File | Size | Shows | PRD |
 |---|---|---|---|
 | `Main.dc.html` | 1280×1900 | Style sheet: logo, colours, type, board anatomy (shades included), pieces | §13, NFR-5 |
-| `Home.dc.html` | 390×1960 | Home: today's daily puzzles as book covers, streak, Continue, Practice, the built-in library | FR-21, FR-22, FR-24 |
+| `Home.dc.html` | 390×1960 | The first Home, replaced by Home v2 (below): today's daily puzzles as book covers, streak, Continue, Practice, the built-in library | FR-21, FR-22, FR-24 |
 | `Play.dc.html` | 390×664 | Playable 7×7 practice: tap to cycle edges, undo/redo, Shade, Hint, clear, pause, timer, errors, solve detection, print | FR-12–17 |
 | `Hint.dc.html` | 390×664 | Hint card with steps, apply or draw it yourself; the rule pattern at 72px | FR-12 |
 | `Solved.dc.html` | 390×1060 | Ranked daily solved: stamp, time, rank, best, leaderboard for the area bucket | FR-23, FR-24 |
@@ -33,10 +33,10 @@ Sizes are the artboards' sizes on the canvas. Phone pages taller than 664 scroll
 | `Login.dc.html` | 390×844 | Log in; sign up and reset use the same form | FR-18, FR-20 |
 | `Desktop.dc.html` | fluid, 1440×980 shown | Desktop practice play: keyboard cursor and shortcuts, copy link, report | NFR-5, FR-28 |
 | `Editor.dc.html` | fluid, 1440×900 shown | Puzzle editor; the verifier reports `multiple` with both answers | FR-26, FR-27 |
-| `HomeDesktop.dc.html` | fluid, 1440×1260 shown | Home on a desktop | FR-22, FR-24 |
+| `HomeDesktop.dc.html` | fluid, 1440×1260 shown | The first Home on a desktop, replaced by Home v2 | FR-22, FR-24 |
 | `Leaderboards.dc.html` | fluid, 1440×900 shown | Ranks: leaderboards by size, today or all time | FR-23 |
 
-The last row of the canvas, "Home v2 & Puzzles", is a proposal that follow-up pull requests build. Home v2 replaces `Home` and `HomeDesktop`; the puzzle library has no PRD requirement yet.
+The last row of the canvas, "Home v2 & Puzzles", is built (WT26c): Home v2 replaces `Home` and `HomeDesktop`, which stay for reference, and the puzzle library is FR-32. Where the app departs from these boards: the library also lists generated puzzles (a third source), its desktop filters are selects rather than chips, a guest has no status filter, and the header keeps the theme switch, on a second row on phones.
 
 | File | Size | Shows | PRD |
 |---|---|---|---|
@@ -44,8 +44,8 @@ The last row of the canvas, "Home v2 & Puzzles", is a proposal that follow-up pu
 | `HomeV2Guest.dc.html` | 390×1310 | Home v2 for a guest: sign-up and "New to Slitherlink?" cards, no Continue | FR-22, FR-31 |
 | `InProgress.dc.html` | 390×844 | Every puzzle in progress, newest first, each with × | FR-21 |
 | `HomeV2Desktop.dc.html` | fluid, 1440×900 shown | Home v2 on a desktop, two columns | FR-21, FR-22, FR-24 |
-| `Puzzles.dc.html` | 390×1200 | Puzzles: browse by size, level, source and status | none yet |
-| `PuzzlesDesktop.dc.html` | fluid, 1440×900 shown | Puzzles on a desktop, filters beside the results | none yet |
+| `Puzzles.dc.html` | 390×1200 | Puzzles: browse by size, level, source and status | FR-32 |
+| `PuzzlesDesktop.dc.html` | fluid, 1440×900 shown | Puzzles on a desktop, filters beside the results | FR-32 |
 
 All puzzles shown are real and have exactly one solution. The editor's example is a real puzzle with one clue removed, which leaves two solutions.
 

@@ -1,4 +1,4 @@
-import { describe, expect, spyOn, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { createPuzzle } from "@loophole/core";
 import { withServer } from "./combined.ts";
 import type { PuzzleEntry, PuzzleSource } from "./source.ts";
@@ -10,16 +10,12 @@ function entry(id: string): PuzzleEntry {
 /** A source holding `ids`; every hint it gives is a reveal of edge `ids.length`, to tell sources apart. */
 function sourceOf(...ids: string[]): PuzzleSource {
   return {
-    list: async () => ids.map((id) => ({ ...entry(id) })),
     get: async (id) => (ids.includes(id) ? entry(id) : null),
     hint: async () => ({ kind: "reveal", edge: ids.length }),
   };
 }
 
 const down: PuzzleSource = {
-  list: async () => {
-    throw new Error("offline");
-  },
   get: async () => {
     throw new Error("offline");
   },
@@ -29,19 +25,6 @@ const down: PuzzleSource = {
 };
 
 describe("withServer", () => {
-  test("lists local puzzles first, then the server's", async () => {
-    const ids = (await withServer(sourceOf("a", "b"), sourceOf("c")).list()).map((s) => s.id);
-    expect(ids).toEqual(["a", "b", "c"]);
-  });
-
-  test("an unreachable server leaves the local list", async () => {
-    const warn = spyOn(console, "warn").mockImplementation(() => {});
-    const ids = (await withServer(sourceOf("a"), down).list()).map((s) => s.id);
-    expect(ids).toEqual(["a"]);
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
-  });
-
   test("get finds local ids without asking the server, then asks the server", async () => {
     const source = withServer(sourceOf("a"), down);
     expect((await source.get("a"))?.id).toBe("a");

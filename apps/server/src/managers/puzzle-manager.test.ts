@@ -3,6 +3,8 @@ import {
   BUILTIN_PUZZLES,
   createPuzzle,
   encodeEdges,
+  parsePuzzle,
+  puzzleLevel,
   serializePuzzle,
   verify,
 } from "@loophole/core";
@@ -196,7 +198,7 @@ describe("PuzzleManager for built-in puzzles", () => {
         origin: "generated",
         builtin: true,
         status: "published",
-        level: "hard",
+        level: puzzleLevel(parsePuzzle(b.wire)),
         traceKey: null,
         createdAt: BUILTINS_CREATED_AT - i,
         creatorId: null,
@@ -236,5 +238,33 @@ describe("PuzzleManager for built-in puzzles", () => {
     errors.mockRestore();
     blobs.put = put;
     expect(await manager.seedBuiltins(BUILTIN_PUZZLES)).toEqual(["tiny-5"]);
+  });
+
+  test("seedBuiltins brings the level of built-ins stored before they were graded up to date", async () => {
+    const { puzzles, blobs, manager } = setup();
+    await manager.seedBuiltins(BUILTIN_PUZZLES);
+    // As 26b stored them: every built-in hard.
+    for (const b of BUILTIN_PUZZLES) {
+      const record = puzzles.get(b.id);
+      if (record !== null) puzzles.records.set(b.id, { ...record, level: "hard" });
+    }
+    let puts = 0;
+    const put = blobs.put.bind(blobs);
+    blobs.put = (...args) => {
+      puts++;
+      return put(...args);
+    };
+    expect(await manager.seedBuiltins(BUILTIN_PUZZLES)).toEqual([]);
+    expect(puts).toBe(0);
+    const levels = Object.fromEntries(BUILTIN_PUZZLES.map((b) => [b.id, puzzles.get(b.id)?.level]));
+    expect(levels).toEqual({
+      "tiny-5": "hard",
+      "small-7": "hard",
+      "medium-10": "hard",
+      "large-20": "easy",
+      "big-30": "easy",
+      "huge-40": "easy",
+      "giant-100": "easy",
+    });
   });
 });

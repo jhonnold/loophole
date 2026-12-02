@@ -2,6 +2,7 @@ import { LEVELS, RULE_TITLE } from "@loophole/core";
 import { expect, test } from "@playwright/test";
 import { levelName } from "../src/lib/puzzles/source.ts";
 import { LESSONS } from "../src/lib/techniques/lessons.ts";
+import { mockDailyApi } from "./daily-mocks.ts";
 
 // The techniques page: every rule the solver uses, easiest first, each walked through a step at a
 // time.
@@ -65,9 +66,13 @@ for (const viewport of [
   });
 }
 
-test("Home links to the techniques page", async ({ page }) => {
+test("Home links to the techniques page, for a guest and for a player", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Learn the techniques" }).click();
+  await page.getByRole("link", { name: /New to Slitherlink/ }).click();
   await expect(page).toHaveURL(/\/techniques$/);
   await expect(page.getByRole("heading", { level: 1, name: "Techniques" })).toBeVisible();
+  await mockDailyApi(page, { user: true });
+  await page.goto("/");
+  await page.getByRole("link", { name: /^Techniques 28 rules/ }).click();
+  await expect(page).toHaveURL(/\/techniques$/);
 });

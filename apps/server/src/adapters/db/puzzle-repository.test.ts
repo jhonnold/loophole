@@ -223,6 +223,20 @@ describe("SqlitePuzzleRepository", () => {
     expect(repo.setStatus("nope", "unpublished")).toBe(false);
   });
 
+  test("setBuiltinLevel changes a built-in puzzle's level only, and says whether it did", () => {
+    const repo = new SqlitePuzzleRepository(openDatabase(":memory:"));
+    repo.insert({ ...record("tiny", 1), builtin: true });
+    repo.insert(record("generated", 1));
+    expect(repo.setBuiltinLevel("tiny", "easy")).toBe(true);
+    expect(repo.get("tiny")?.level).toBe("easy");
+    expect(repo.get("tiny")?.puzzle.meta?.level).toBe("easy");
+    // Once it matches, nothing changes.
+    expect(repo.setBuiltinLevel("tiny", "easy")).toBe(false);
+    expect(repo.setBuiltinLevel("generated", "easy")).toBe(false);
+    expect(repo.get("generated")?.level).toBe("hard");
+    expect(repo.setBuiltinLevel("nope", "easy")).toBe(false);
+  });
+
   test("a submitted puzzle keeps its creator", () => {
     const db = openDatabase(":memory:");
     db.run(

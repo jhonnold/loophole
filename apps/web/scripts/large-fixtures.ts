@@ -2,17 +2,25 @@
  * Writes the large layout and performance fixtures (docs/DECISIONS.md, WT5) into the core package's
  * built-in puzzles, and their solutions into the web app's test support: for each size, grows and
  * reshapes a random cell region with a seeded generator, takes its boundary as the loop and shows
- * every clue. Output is deterministic. Run from the repo root:
+ * every clue. Each gets the easiest level whose rules solve it, as generation judges a level (core's
+ * `builtins.test.ts` checks it), in `meta.level` unless that is the default. Output is
+ * deterministic. Run from the repo root:
  *
  *   bun apps/web/scripts/large-fixtures.ts && bun run format
  */
 import {
   createGrid,
+  createPuzzle,
   createRng,
+  DEFAULT_LEVEL,
   deriveClues,
   EdgeState,
   encodeEdges,
   type Grid,
+  LEVEL_SETTINGS,
+  LEVELS,
+  lookaheadBudget,
+  solve,
 } from "@loophole/core";
 
 interface Spec {
@@ -90,8 +98,20 @@ function make(spec: Spec) {
     count += adding ? 1 : -1;
   }
   const edges = loopEdges(grid, inside);
-  const clues = Array.from(deriveClues(grid, edges), (n) => String(n)).join("");
-  return { spec, clues, solution: encodeEdges(edges) };
+  const derived = deriveClues(grid, edges);
+  const clues = Array.from(derived, (n) => String(n)).join("");
+  return { spec, clues, level: easiestLevel(grid, derived), solution: encodeEdges(edges) };
+}
+
+/** The easiest level whose rules, lookahead within its budget, solve the clues; else the default. */
+function easiestLevel(grid: Grid, clues: Int8Array) {
+  const puzzle = createPuzzle(grid.width, grid.height, clues);
+  const solves = (level: (typeof LEVELS)[number]) => {
+    const { minClueShare, cellsPerLookahead, ...rules } = LEVEL_SETTINGS[level];
+    const maxLookahead = lookaheadBudget(level, grid.cellCount);
+    return solve(puzzle, { ...rules, maxLookahead, steps: false }).status === "solved";
+  };
+  return LEVELS.find(solves) ?? DEFAULT_LEVEL;
 }
 
 const made = SPECS.map(make);
@@ -113,7 +133,7 @@ ${made
       width: ${m.spec.size},
       height: ${m.spec.size},
       clues:
-        "${m.clues}",
+        "${m.clues}",${m.level === DEFAULT_LEVEL ? "" : `\n      meta: { level: "${m.level}" },`}
     },
   },`,
   )
@@ -131,4 +151,4 @@ ${made.map((m) => `  "${m.spec.id}":\n    "${m.solution}",`).join("\n")}
 
 await Bun.write("packages/core/src/large-builtins.ts", fixtures);
 await Bun.write("apps/web/src/lib/test-support/large-solutions.ts", solutions);
-console.log(made.map((m) => `${m.spec.id}: ${m.clues.length} clues`).join("\n"));
+console.log(made.map((m) => `${m.spec.id}: ${m.clues.length} clues, ${m.level}`).join("\n"));

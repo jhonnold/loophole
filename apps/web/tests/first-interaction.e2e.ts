@@ -46,7 +46,7 @@ async function p95Load(browser: Browser, path: string, ready: (page: Page) => Pr
 test.describe("@perf time to first interaction (PRD §10)", () => {
   test("the home page takes a tap within 2 s", async ({ browser }) => {
     const { times, p95 } = await p95Load(browser, "/", async (page) => {
-      await expect(page.getByRole("heading", { name: "Practice 練習" })).toBeVisible({
+      await expect(page.getByRole("heading", { name: "New puzzle 練習" })).toBeVisible({
         timeout: 15_000,
       });
       // Settled, not just drawn: the session and today's set have answered and the Latin fonts are

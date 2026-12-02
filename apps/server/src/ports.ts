@@ -50,6 +50,11 @@ export interface PuzzleRepository {
   findByClues(puzzle: Puzzle): PuzzleRecord | null;
   /** Returns false when there is no puzzle with this id. */
   setStatus(id: string, status: PuzzleStatus): boolean;
+  /**
+   * Sets the level of the built-in puzzle `id` when it differs. Returns false when nothing changed:
+   * no built-in puzzle has this id, or it already has `level`.
+   */
+  setBuiltinLevel(id: string, level: Level): boolean;
 }
 
 /** Text blobs by key, such as solutions and solver traces. */

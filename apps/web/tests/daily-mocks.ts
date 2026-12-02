@@ -78,10 +78,49 @@ export interface MockOptions {
   readonly finished?: Schemas["Attempt"];
   /** The player has today's 7×7 unfinished, so it is listed under "Continue". */
   readonly inProgress?: boolean;
+  /**
+   * The account's unsolved puzzles, newest first, in place of today's 7×7 (`inProgress`). The list
+   * is live: DELETE on a puzzle's progress takes it out.
+   */
+  readonly progressList?: Schemas["ProgressSummary"][];
   /** The day the daily API serves; a test changes `current` to make the next day's set come out. */
   readonly day?: { current: string };
   /** Starting the attempt is refused with a 409 because the day has ended (and the set says so). */
   readonly endsOnStart?: boolean;
+}
+
+/** A saved, unsolved puzzle as the progress list sends it. */
+export function unsolved(
+  puzzleId: string,
+  size: number,
+  level: Schemas["Level"],
+  elapsedMs: number,
+  daily: { day: string; size: number } | null = null,
+): Schemas["ProgressSummary"] {
+  return {
+    puzzleId,
+    width: size,
+    height: size,
+    source: "generated",
+    level,
+    daily,
+    elapsedMs,
+    assisted: false,
+    updatedAt: "2026-12-01T00:00:00.000Z",
+  };
+}
+
+/** The InProgress artboard's seven puzzles, newest first (a fresh copy: the mock changes it). */
+export function inProgressList(): Schemas["ProgressSummary"][] {
+  return [
+    unsolved("p10", 10, "hard", 750_000),
+    unsolved("d28", 7, "hard", 291_000, { day: "2026-11-28", size: 7 }),
+    unsolved("p5", 5, "easy", 65_000),
+    unsolved("p15", 15, "medium", 1_334_000),
+    unsolved("d26", 20, "hard", 1_900_000, { day: "2026-11-26", size: 20 }),
+    unsolved("p7", 7, "hard", 48_000),
+    unsolved("p10e", 10, "easy", 182_000),
+  ];
 }
 
 /** The UTC day after `day` (`YYYY-MM-DD`). */
@@ -167,22 +206,39 @@ export async function mockDailyApi(page: Page, options: MockOptions = {}) {
     current = options.finished ?? attempt({ status: "finished", ranked: true, rank: 1 });
     return json(route, { attempt: current });
   });
-  await page.route("**/api/users/u1/progress*", (route) =>
-    json(route, {
-      items: options.inProgress
-        ? [
-            {
-              puzzleId: DAILY_ID,
-              width: 7,
-              height: 7,
-              elapsedMs: 30_000,
-              assisted: false,
-              updatedAt: new Date().toISOString(),
-            },
-          ]
-        : [],
-    }),
-  );
+  const unsolved: Schemas["ProgressSummary"][] =
+    options.progressList ??
+    (options.inProgress
+      ? [
+          {
+            puzzleId: DAILY_ID,
+            width: 7,
+            height: 7,
+            source: "generated",
+            level: "hard",
+            daily: { day: TODAY, size: 7 },
+            elapsedMs: 30_000,
+            assisted: false,
+            updatedAt: new Date().toISOString(),
+          },
+        ]
+      : []);
+  await page.route("**/api/users/u1/progress*", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const offset = Number(query.get("offset") ?? 0);
+    const limit = Number(query.get("limit") ?? 20);
+    return json(route, { items: unsolved.slice(offset, offset + limit), total: unsolved.length });
+  });
+  // Any other puzzle's saved board: none, and a DELETE takes it off the list.
+  await page.route("**/api/users/u1/progress/*", async (route) => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-1) ?? "");
+    if (route.request().method() === "DELETE") {
+      const i = unsolved.findIndex((p) => p.puzzleId === id);
+      if (i >= 0) unsolved.splice(i, 1);
+      return route.fulfill({ status: 204 });
+    }
+    return json(route, { progress: null });
+  });
   await page.route(`**/api/users/u1/progress/${DAILY_ID}`, async (route) => {
     const request = route.request();
     if (request.method() === "DELETE") {

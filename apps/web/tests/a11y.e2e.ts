@@ -3,7 +3,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { FIXTURE_SOLUTIONS } from "../src/lib/test-support/solutions.ts";
 import { mockAdminApi } from "./admin-mocks.ts";
 import { board } from "./board.ts";
-import { attempt, mockDailyApi, TODAY } from "./daily-mocks.ts";
+import { attempt, inProgressList, mockDailyApi, TODAY } from "./daily-mocks.ts";
+import { mockLibraryApi } from "./library-mocks.ts";
 import { mockSsoApi, SSO_USER } from "./sso-mocks.ts";
 
 // Automated accessibility checks (PRD NFR-5): axe-core's WCAG 2.2 A and AA rules, contrast
@@ -23,7 +24,38 @@ const FINISHED = attempt({ status: "finished", elapsedMs: 198_000, ranked: true,
 
 const SCREENS: Screen[] = [
   { name: "home, guest", path: "/", mock: (p) => mockDailyApi(p) },
-  { name: "home, player", path: "/", mock: (p) => mockDailyApi(p, { user: true }) },
+  {
+    name: "home, player",
+    path: "/",
+    mock: (p) => mockDailyApi(p, { user: true, progressList: inProgressList() }),
+  },
+  {
+    name: "in progress",
+    path: "/in-progress",
+    mock: (p) => mockDailyApi(p, { user: true, progressList: inProgressList() }),
+  },
+  {
+    name: "puzzles, guest",
+    path: "/puzzles",
+    mock: async (p) => {
+      await mockDailyApi(p);
+      await mockLibraryApi(p);
+    },
+  },
+  {
+    name: "puzzles, player",
+    path: "/puzzles",
+    mock: async (p) => {
+      await mockDailyApi(p, { user: true });
+      await mockLibraryApi(p, {
+        user: true,
+        progress: {
+          "lib-2": { solved: false, elapsedMs: 1000 },
+          "lib-1": { solved: true, elapsedMs: 1000 },
+        },
+      });
+    },
+  },
   { name: "play", path: "/play/small-7" },
   {
     name: "play, hint card",

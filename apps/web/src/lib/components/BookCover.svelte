@@ -1,8 +1,6 @@
 <script lang="ts">
-  import type { Level } from "@loophole/core";
   import { coverTint } from "../daily/days.ts";
   import type { CoverStatus } from "../daily/view.ts";
-  import { levelName } from "../puzzles/source.ts";
 
   interface Props {
     /** Where the cover goes; null for a puzzle that can't be opened yet. */
@@ -10,19 +8,17 @@
     width: number;
     height: number;
     name: string;
-    /** The level the puzzle was made at; none for puzzles not made at a level. */
-    level?: Level;
     status: CoverStatus;
   }
 
-  let { href, width, height, name, level, status }: Props = $props();
+  let { href, width, height, name, status }: Props = $props();
 
   // The dot paper gets finer for bigger boards (Home artboard: 12px, then 8px and 5px).
   const dots = $derived(width >= 40 ? 5 : width >= 20 ? 8 : 12);
 </script>
 
-<!-- A puzzle as a pocket-book cover (Home artboard): tint per size class, size badge, name, dot
-     paper and a status line. Text on covers is always ink, in both themes. -->
+<!-- A daily puzzle as a pocket-book cover (HomeV2 artboards): tint per size class, size badge,
+     name, dot paper and a status line. Text on covers is always ink, in both themes. -->
 <svelte:element
   this={href === null ? "div" : "a"}
   class="cover"
@@ -32,11 +28,7 @@
   style:--dots="{dots}px"
 >
   <span class="badge">{width}×{height}</span>
-  <span class="kana">スリザーリンク</span>
-  <span class="title">
-    <span class="name">{name}</span>
-    {#if level !== undefined}<span class="level">{levelName(level)}</span>{/if}
-  </span>
+  <span class="name">{name}</span>
   <span class="paper" aria-hidden="true"></span>
   <span class="status">
     {#if status.kind === "solved"}
@@ -53,13 +45,19 @@
 <style>
   .cover {
     position: relative;
-    height: 184px;
+    height: 150px;
     padding: 12px;
     border-radius: 6px;
     color: #1e1c19;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
+  }
+
+  @media (min-width: 900px) {
+    .cover {
+      height: 170px;
+    }
   }
 
   a.cover:hover {
@@ -79,34 +77,11 @@
     font-weight: 700;
   }
 
-  .kana {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-  }
-
-  .title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-  }
-
   .name {
     font-family: var(--font-display);
     font-weight: 900;
-    font-size: 24px;
+    font-size: 22px;
     line-height: 1;
-  }
-
-  /* The level as a small ink-outlined tag beside the name: a word, never a colour alone (NFR-5). */
-  .level {
-    padding: 1px 7px;
-    border: 1.5px solid #1e1c19;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1.4;
   }
 
   .paper {
@@ -129,6 +104,7 @@
     gap: 6px;
     font-size: 13px;
     font-weight: 700;
+    line-height: 1.3;
   }
 
   .dot {

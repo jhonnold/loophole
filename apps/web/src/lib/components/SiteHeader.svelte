@@ -4,19 +4,20 @@
   import AccountLink from "./AccountLink.svelte";
   import ThemeSwitch from "./ThemeSwitch.svelte";
 
-  // The editor's page is wider than the play pages; its header lines up with the page content.
-  let { wide = false }: { wide?: boolean } = $props();
+  // The editor's page (`wide`) and the Home and Puzzles pages (`broad`) are wider than the play
+  // pages; the header lines up with the page content.
+  let { wide = false, broad = false }: { wide?: boolean; broad?: boolean } = $props();
 </script>
 
 <header class="top">
-  <div class="top-inner" class:wide>
+  <div class="top-inner" class:wide class:broad>
     <div class="start">
       <a class="brand" href="/">
         <svg width="24" height="30" viewBox="0 0 196 252" aria-hidden="true">
           <polyline points="14,14 182,14 182,126 126,126 126,238 70,238 70,126 14,126" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" />
           <line x1="14" y1="126" x2="14" y2="14" stroke="var(--shu)" stroke-width="24" stroke-linecap="round" />
         </svg>
-        <span>Loophole</span>
+        <span class="wordmark">Loophole</span>
       </a>
       <nav class="main" aria-label="Main">
         {#each NAV as item (item.href)}
@@ -24,10 +25,9 @@
         {/each}
       </nav>
     </div>
-    <nav class="nav">
-      <AccountLink />
-      <ThemeSwitch />
-    </nav>
+    <div class="account"><AccountLink /></div>
+    <!-- Wraps onto a row of its own when the first is full (phones), at its right. -->
+    <div class="theme"><ThemeSwitch /></div>
   </div>
 </header>
 
@@ -53,9 +53,14 @@
     max-width: 1280px;
   }
 
-  /* The editor's page has 24px gutters from 900px up; its header lines up with them. */
+  .top-inner.broad {
+    max-width: 1200px;
+  }
+
+  /* These pages have 24px gutters from 900px up; the header lines up with them. */
   @media (min-width: 900px) {
-    .top-inner.wide {
+    .top-inner.wide,
+    .top-inner.broad {
       padding-left: 24px;
       padding-right: 24px;
     }
@@ -72,6 +77,7 @@
   }
 
   .start {
+    flex: 1 1 auto;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -100,10 +106,47 @@
     border-bottom-color: var(--shu);
   }
 
-  .nav {
+  .account,
+  .theme {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
+  }
+
+  .theme {
+    margin-left: auto;
+  }
+
+  /* Phones (HomeV2 artboard): the logo alone, a screen reader still hears its name, and tighter
+     links, so the four items and the logo keep to one row at 360px. */
+  @media (max-width: 599px) {
+    .top-inner {
+      padding: 6px 12px;
+    }
+
+    .start {
+      gap: 0 10px;
+    }
+
+    .wordmark {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    .main {
+      gap: 2px;
+    }
+
+    .main a {
+      padding: 0 4px;
+    }
+
+    /* "Log in" a little narrower, so it fits beside the four items at 360px. */
+    .account :global(.account:not(.icon)) {
+      padding: 0 12px;
+    }
   }
 </style>
