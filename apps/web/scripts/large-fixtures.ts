@@ -1,5 +1,6 @@
 /**
- * Writes the large layout and performance fixtures (docs/DECISIONS.md, WT5): for each size, grows and
+ * Writes the large layout and performance fixtures (docs/DECISIONS.md, WT5) into the core package's
+ * built-in puzzles, and their solutions into the web app's test support: for each size, grows and
  * reshapes a random cell region with a seeded generator, takes its boundary as the loop and shows
  * every clue. Output is deterministic. Run from the repo root:
  *
@@ -95,19 +96,18 @@ function make(spec: Spec) {
 
 const made = SPECS.map(make);
 
-const fixtures = `import type { FixtureRecord } from "./fixtures.ts";
+const fixtures = `import type { BuiltinPuzzle } from "./builtins.ts";
 
 /**
  * Large layout and performance fixtures, written by \`apps/web/scripts/large-fixtures.ts\`: each is
  * the boundary of a random region with every clue shown. Do not edit by hand.
  */
-export const LARGE_FIXTURES: readonly FixtureRecord[] = [
+export const LARGE_BUILTINS: readonly BuiltinPuzzle[] = [
 ${made
   .map(
     (m) => `  {
     id: "${m.spec.id}",
     name: "${m.spec.name}",
-    subtitle: "Practice · 練習",
     wire: {
       v: 1,
       width: ${m.spec.size},
@@ -129,6 +129,6 @@ ${made.map((m) => `  "${m.spec.id}":\n    "${m.solution}",`).join("\n")}
 };
 `;
 
-await Bun.write("apps/web/src/lib/puzzles/large-fixtures.ts", fixtures);
+await Bun.write("packages/core/src/large-builtins.ts", fixtures);
 await Bun.write("apps/web/src/lib/test-support/large-solutions.ts", solutions);
 console.log(made.map((m) => `${m.spec.id}: ${m.clues.length} clues`).join("\n"));
