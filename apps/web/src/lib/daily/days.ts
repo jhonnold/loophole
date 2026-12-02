@@ -18,11 +18,12 @@ export function sizeName(size: number): string {
 
 /**
  * Pale cover tint per size class (design kit, Colour): Sakura, Kinari, Sora, Wakaba. The same in
- * both themes; text on covers is always ink.
+ * both themes; text on covers is always ink. Other sizes (the puzzle library's) take the tint of
+ * the class they fall in by their larger side: up to 7, 15, 20 and above (Puzzles artboard).
  */
 export function coverTint(width: number): string {
   if (width <= 7) return "#F2C4CE";
-  if (width <= 10) return "#E8DFC4";
+  if (width <= 15) return "#E8DFC4";
   if (width <= 20) return "#C8DAE6";
   return "#D5E3C2";
 }

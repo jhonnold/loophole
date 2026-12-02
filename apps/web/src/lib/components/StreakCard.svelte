@@ -5,14 +5,17 @@
     streak: number;
     /** The last seven days, oldest first; the last one is today. */
     week: readonly { readonly day: string; readonly finished: boolean }[];
+    /** One line under Home's heading (HomeV2 artboard) rather than a card (HomeV2Desktop). */
+    inline?: boolean;
   }
 
-  let { streak, week }: Props = $props();
+  let { streak, week, inline = false }: Props = $props();
 </script>
 
-<!-- The streak card (Home artboard, PRD FR-24): the count, then the last seven days, a 完 for each
-     day with a finished daily and a dashed box for today until it has one. -->
-<section class="streak" aria-label="Streak">
+<!-- The streak (PRD FR-24): the count, then the last seven days, a 完 for each day with a finished
+     daily and a dashed box for today until it has one. Phones show it as a line under the heading,
+     wide screens as a card with the weekday letters. -->
+<section class="streak" class:inline aria-label="Streak">
   <div class="count">
     <span class="number">{streak}</span>
     <span class="label">day streak</span>
@@ -26,7 +29,7 @@
         {:else}
           <span class="box" class:today aria-hidden="true"></span>
         {/if}
-        <span class="day" class:today>{weekdayLetter(d.day)}</span>
+        {#if !inline}<span class="day" class:today aria-hidden="true">{weekdayLetter(d.day)}</span>{/if}
         <span class="visually-hidden">{d.day}: {d.finished ? "solved" : "not solved"}</span>
       </li>
     {/each}
@@ -38,33 +41,31 @@
     background: var(--sheet);
     border: 2px solid var(--ink);
     border-radius: 6px;
-    padding: 10px 14px;
+    padding: 14px 16px;
     display: flex;
-    align-items: center;
-    gap: 12px;
+    flex-direction: column;
+    gap: 10px;
   }
 
   .count {
     display: flex;
-    flex-direction: column;
-    line-height: 1.1;
-    min-width: 64px;
+    align-items: baseline;
+    gap: 8px;
   }
 
   .number {
     font-family: var(--font-display);
     font-weight: 900;
-    font-size: 28px;
+    font-size: 36px;
+    line-height: 1;
   }
 
   .label {
-    font-size: 12px;
+    font-size: 15px;
     font-weight: 700;
-    color: var(--ink-soft);
   }
 
   .week {
-    flex: 1 1 auto;
     list-style: none;
     margin: 0;
     padding: 0;
@@ -110,5 +111,37 @@
   .day.today {
     font-weight: 700;
     color: var(--ink);
+  }
+
+  /* The line under the heading: "12 day streak" and seven small boxes. */
+  .inline {
+    margin-top: 4px;
+    padding: 0;
+    background: none;
+    border: 0;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .inline .count {
+    gap: 4px;
+  }
+
+  .inline .number {
+    font-size: 20px;
+  }
+
+  .inline .week {
+    display: flex;
+  }
+
+  .inline .box {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+  }
+
+  .inline .box.done {
+    font-size: 11px;
   }
 </style>

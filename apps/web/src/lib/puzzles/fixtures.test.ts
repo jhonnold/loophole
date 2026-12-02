@@ -15,8 +15,8 @@ describe("fixture puzzles", () => {
     }
   });
 
-  test("list matches the fixtures and get returns null for unknown ids", async () => {
-    expect((await fixtureSource.list()).map((s) => s.id)).toEqual(FIXTURES.map((f) => f.id));
+  test("get finds each fixture by id and returns null for unknown ids", async () => {
+    for (const f of FIXTURES) expect((await fixtureSource.get(f.id))?.id).toBe(f.id);
     expect(await fixtureSource.get("nope")).toBeNull();
   });
 

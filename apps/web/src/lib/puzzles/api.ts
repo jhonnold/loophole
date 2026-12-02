@@ -12,11 +12,8 @@ import {
 } from "@loophole/core";
 import type { PuzzleSource, PuzzleSummary } from "./source.ts";
 
-/** How many recent server puzzles the list shows. */
-const LIST_LIMIT = 20;
-
 function summary(
-  p: Pick<Schemas["PuzzleSummary"], "id" | "width" | "height" | "origin" | "level">,
+  p: Pick<Schemas["Puzzle"], "id" | "origin" | "level"> & { width: number; height: number },
 ): PuzzleSummary {
   return {
     id: p.id,
@@ -70,19 +67,9 @@ function toChange(c: { edge: number; state: "line" | "cross" }): CoreEdgeChange 
   return { edge: c.edge, state: c.state === "line" ? EdgeState.Line : EdgeState.Cross };
 }
 
-/**
- * Puzzles from the server's API: recent published puzzles, clues only, and hints. The server also
- * stores the built-in puzzles, which the list leaves out: the app has its own copies.
- */
+/** Puzzles from the server's API, clues only, and their hints. */
 export function apiSource(client: ApiClient): PuzzleSource {
   return {
-    async list() {
-      const { data, response } = await client.GET("/api/puzzles", {
-        params: { query: { limit: LIST_LIMIT } },
-      });
-      if (data === undefined) throw new Error(`Could not list puzzles (HTTP ${response.status})`);
-      return data.items.filter((p) => p.source !== "builtin").map(summary);
-    },
     async get(id) {
       const { data, response } = await client.GET("/api/puzzles/{id}", {
         params: { path: { id } },

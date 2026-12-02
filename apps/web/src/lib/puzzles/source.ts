@@ -44,11 +44,10 @@ export interface PuzzleEntry extends PuzzleSummary {
 }
 
 /**
- * Where the web app gets puzzles. The fixture source serves a few built-in puzzles; an API-backed
- * source replaces it once the server exists, without the screens changing.
+ * Where the play screen gets a puzzle and its hints: the built-in fixtures or the API. Lists of
+ * puzzles come from the API alone (`library.ts`, the sync module's in-progress list).
  */
 export interface PuzzleSource {
-  list(): Promise<PuzzleSummary[]>;
   /** Resolves to null when there is no puzzle with this id. */
   get(id: string): Promise<PuzzleEntry | null>;
   /** The next hint for the player's board `edges` on puzzle `id` (PRD FR-12). */

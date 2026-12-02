@@ -1,0 +1,72 @@
+import type { Schemas } from "@loophole/api-client";
+import { dailyPath, shortDay, sizeName } from "../daily/days.ts";
+import type { CoverStatus } from "../daily/view.ts";
+import { formatClock } from "../game/timer.ts";
+import { levelName } from "./source.ts";
+
+// Words for puzzles in lists (Home v2's Continue, In progress and Puzzles artboards).
+
+type ProgressSummary = Schemas["ProgressSummary"];
+type LibraryEntry = Schemas["PuzzleSummary"];
+
+/**
+ * A saved puzzle's name in Continue and In progress: "Daily · 28 Nov · Small 7×7" for a daily,
+ * "Player-made · 12×12" for a player's puzzle (not made at a level), otherwise
+ * "Practice · Hard 10×10".
+ */
+export function progressLabel(p: ProgressSummary): string {
+  const dims = `${p.width}×${p.height}`;
+  if (p.daily !== null) {
+    const name = sizeName(p.daily.size);
+    const size = name === `${p.daily.size}×${p.daily.size}` ? dims : `${name} ${dims}`;
+    return `Daily · ${shortDay(p.daily.day)} · ${size}`;
+  }
+  if (p.source === "submitted") return `Player-made · ${dims}`;
+  return `Practice · ${levelName(p.level)} ${dims}`;
+}
+
+/** Where a saved puzzle is played: a daily on its own page, anything else on the play page. */
+export function progressHref(p: ProgressSummary): string {
+  return p.daily === null
+    ? `/play/${encodeURIComponent(p.puzzleId)}`
+    : dailyPath(p.daily.day, p.daily.size);
+}
+
+/**
+ * A library card's second line: "Built-in", "Generated · 30 Nov", or for a player's puzzle
+ * "Player-made · by tsuru · 30 Nov" ("Anonymous" when the player chose no name).
+ */
+export function sourceLine(p: LibraryEntry): string {
+  const day = shortDay(p.createdAt.slice(0, 10));
+  switch (p.source) {
+    case "builtin":
+      return "Built-in";
+    case "generated":
+      return `Generated · ${day}`;
+    case "submitted":
+      return `Player-made · ${p.creatorName === null ? "Anonymous" : `by ${p.creatorName}`} · ${day}`;
+  }
+}
+
+/** Boards this big are better on a big screen (Puzzles artboard: a 30×30 says so, a 25×25 not). */
+const BIG_SIDE = 30;
+
+/**
+ * A library card's status line: "Solved · 00:58", "In progress · 03:40", "New", or
+ * "New · best on a big screen" for boards of 30 and up.
+ */
+export function libraryStatus(
+  progress: { readonly solved: boolean; readonly elapsedMs: number } | null,
+  width: number,
+  height: number,
+): CoverStatus {
+  if (progress?.solved) {
+    return { kind: "solved", text: `Solved · ${formatClock(progress.elapsedMs)}` };
+  }
+  if (progress)
+    return { kind: "playing", text: `In progress · ${formatClock(progress.elapsedMs)}` };
+  return {
+    kind: "new",
+    text: Math.max(width, height) >= BIG_SIDE ? "New · best on a big screen" : "New",
+  };
+}

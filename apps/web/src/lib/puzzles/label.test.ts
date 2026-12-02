@@ -1,0 +1,84 @@
+import { describe, expect, test } from "bun:test";
+import type { Schemas } from "@loophole/api-client";
+import { libraryStatus, progressHref, progressLabel, sourceLine } from "./label.ts";
+
+const saved = (changes: Partial<Schemas["ProgressSummary"]> = {}): Schemas["ProgressSummary"] => ({
+  puzzleId: "p1",
+  width: 10,
+  height: 10,
+  source: "generated",
+  level: "hard",
+  daily: null,
+  elapsedMs: 750_000,
+  assisted: false,
+  updatedAt: "2026-12-01T10:00:00.000Z",
+  ...changes,
+});
+
+const entry = (changes: Partial<Schemas["PuzzleSummary"]> = {}): Schemas["PuzzleSummary"] => ({
+  id: "p1",
+  width: 12,
+  height: 12,
+  origin: "submitted",
+  source: "submitted",
+  level: "hard",
+  createdAt: "2026-11-30T18:00:00.000Z",
+  creatorName: "tsuru",
+  progress: null,
+  ...changes,
+});
+
+describe("progressLabel", () => {
+  test("practice puzzles name their level and size (HomeV2 artboard)", () => {
+    expect(progressLabel(saved())).toBe("Practice · Hard 10×10");
+    expect(progressLabel(saved({ width: 5, height: 5, level: "easy", source: "builtin" }))).toBe(
+      "Practice · Easy 5×5",
+    );
+  });
+
+  test("a daily names its day and size class", () => {
+    const daily = saved({ width: 7, height: 7, daily: { day: "2026-11-28", size: 7 } });
+    expect(progressLabel(daily)).toBe("Daily · 28 Nov · Small 7×7");
+    expect(progressLabel(saved({ daily: { day: "2026-11-26", size: 10 } }))).toBe(
+      "Daily · 26 Nov · Regular 10×10",
+    );
+    // A size class without a name doesn't say its size twice.
+    const unnamed = saved({ width: 15, height: 15, daily: { day: "2026-11-26", size: 15 } });
+    expect(progressLabel(unnamed)).toBe("Daily · 26 Nov · 15×15");
+  });
+
+  test("a player's puzzle wasn't made at a level, so it names none", () => {
+    expect(progressLabel(saved({ source: "submitted", width: 8, height: 12 }))).toBe(
+      "Player-made · 8×12",
+    );
+  });
+});
+
+test("progressHref opens a daily on its own page and anything else on the play page", () => {
+  expect(progressHref(saved({ puzzleId: "a b" }))).toBe("/play/a%20b");
+  expect(progressHref(saved({ daily: { day: "2026-11-28", size: 7 } }))).toBe(
+    "/daily/2026-11-28/7",
+  );
+});
+
+test("sourceLine names where a library puzzle comes from (Puzzles artboard)", () => {
+  expect(sourceLine(entry())).toBe("Player-made · by tsuru · 30 Nov");
+  expect(sourceLine(entry({ creatorName: null }))).toBe("Player-made · Anonymous · 30 Nov");
+  expect(sourceLine(entry({ source: "builtin", origin: "generated" }))).toBe("Built-in");
+  expect(sourceLine(entry({ source: "generated", origin: "generated" }))).toBe(
+    "Generated · 30 Nov",
+  );
+});
+
+test("libraryStatus: solved, in progress, or new, with big boards flagged", () => {
+  expect(libraryStatus({ solved: true, elapsedMs: 58_000 }, 7, 7)).toEqual({
+    kind: "solved",
+    text: "Solved · 00:58",
+  });
+  expect(libraryStatus({ solved: false, elapsedMs: 220_000 }, 10, 10)).toEqual({
+    kind: "playing",
+    text: "In progress · 03:40",
+  });
+  expect(libraryStatus(null, 25, 25)).toEqual({ kind: "new", text: "New" });
+  expect(libraryStatus(null, 20, 30)).toEqual({ kind: "new", text: "New · best on a big screen" });
+});

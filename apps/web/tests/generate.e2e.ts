@@ -63,7 +63,7 @@ test.describe("a new practice puzzle on a phone", () => {
     await levels.getByRole("button", { name: "Easy" }).click();
     expect(await scrollsSideways(page)).toBe(false);
     const sent = page.waitForRequest("**/api/jobs/generate");
-    await page.getByRole("button", { name: "New easy 10×10 puzzle" }).click();
+    await page.getByRole("button", { name: "Make an easy 10×10 puzzle" }).click();
     expect((await sent).postDataJSON()).toEqual({ width: 10, height: 10, level: "easy" });
     await page.waitForURL("**/play/p-easy");
     await expect(page.getByRole("heading", { name: "Generated · 10×10" })).toBeVisible();
@@ -77,8 +77,8 @@ test.describe("a new practice puzzle on a phone", () => {
       json(route, { title: "Too many generations in progress", status: 429, detail }, 429),
     );
     await page.goto("/");
-    await page.getByRole("button", { name: "New hard 7×7 puzzle" }).click();
+    await page.getByRole("button", { name: "Make a hard 7×7 puzzle" }).click();
     await expect(page.getByRole("alert")).toHaveText(detail);
-    await expect(page.getByRole("button", { name: "New hard 7×7 puzzle" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Make a hard 7×7 puzzle" })).toBeEnabled();
   });
 });

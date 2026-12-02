@@ -15,11 +15,6 @@ export const FIXTURES: readonly FixtureRecord[] = BUILTIN_PUZZLES.map((b) => ({
   subtitle: "Practice · 練習",
 }));
 
-/** Whether `id` is a built-in puzzle. Their progress stays on the device. */
-export function isBuiltIn(id: string): boolean {
-  return FIXTURES.some((f) => f.id === id);
-}
-
 function summary(f: FixtureRecord): PuzzleSummary {
   return {
     id: f.id,
@@ -34,9 +29,6 @@ function summary(f: FixtureRecord): PuzzleSummary {
 const solutions = new Map<string, Uint8Array>();
 
 export const fixtureSource: PuzzleSource = {
-  async list() {
-    return FIXTURES.map(summary);
-  },
   async get(id) {
     const f = FIXTURES.find((x) => x.id === id);
     if (f === undefined) return null;

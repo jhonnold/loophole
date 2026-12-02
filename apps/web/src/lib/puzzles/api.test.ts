@@ -39,78 +39,13 @@ function clientFor(routes: Record<string, [number, unknown]>) {
 }
 
 describe("apiSource", () => {
-  test("list maps the server's recent puzzles to summaries, leaving out built-in ones", async () => {
-    const { client, urls } = clientFor({
-      "/api/puzzles": [
-        200,
-        {
-          items: [
-            {
-              id: "p1",
-              width: 10,
-              height: 7,
-              origin: "generated",
-              source: "generated",
-              level: "medium",
-              createdAt: "x",
-              creatorName: null,
-              progress: null,
-            },
-            {
-              id: "tiny-5",
-              width: 5,
-              height: 5,
-              origin: "generated",
-              source: "builtin",
-              level: "hard",
-              createdAt: "x",
-              creatorName: null,
-              progress: null,
-            },
-          ],
-          total: 2,
-        },
-      ],
-    });
-    expect(await apiSource(client).list()).toEqual([
-      {
-        id: "p1",
-        name: "Generated",
-        subtitle: "Practice · 練習",
-        width: 10,
-        height: 7,
-        origin: "generated",
-        level: "medium",
-      },
-    ]);
-    expect(urls).toEqual(["/api/puzzles?limit=20"]);
-  });
-
-  test("a submitted puzzle is listed as player-made, without a level", async () => {
+  test("a submitted puzzle is player-made, without a level", async () => {
     const { client } = clientFor({
-      "/api/puzzles": [
-        200,
-        {
-          items: [
-            {
-              id: "s1",
-              width: 5,
-              height: 5,
-              origin: "submitted",
-              source: "submitted",
-              level: "hard",
-              createdAt: "x",
-              creatorName: "tsuru",
-              progress: null,
-            },
-          ],
-          total: 1,
-        },
-      ],
+      "/api/puzzles/s1": [200, { ...PUZZLE, id: "s1", origin: "submitted", level: "hard" }],
     });
-    const [entry] = await apiSource(client).list();
+    const entry = await apiSource(client).get("s1");
     expect(entry).toMatchObject({ id: "s1", name: "Player-made", origin: "submitted" });
-    expect(entry.level).toBeUndefined();
+    expect(entry?.level).toBeUndefined();
   });
 
   test("get parses the wire puzzle, and is null on 404", async () => {
@@ -134,8 +69,7 @@ describe("apiSource", () => {
 
   test("other failures throw", async () => {
     const error: [number, unknown] = [500, { title: "Internal server error" }];
-    const { client } = clientFor({ "/api/puzzles": error, "/api/puzzles/p1": error });
-    await expect(apiSource(client).list()).rejects.toThrow("HTTP 500");
+    const { client } = clientFor({ "/api/puzzles/p1": error });
     await expect(apiSource(client).get("p1")).rejects.toThrow("HTTP 500");
   });
 

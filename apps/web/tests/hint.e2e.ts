@@ -519,7 +519,22 @@ test.describe("desktop", () => {
     );
     await page.route(/\/api\/puzzles(\?.*)?$/, (route) =>
       route.fulfill({
-        json: { items: [{ id, width: 7, height: 7, origin: "generated", createdAt: stamp }] },
+        json: {
+          items: [
+            {
+              id,
+              width: 7,
+              height: 7,
+              origin: "generated",
+              source: "generated",
+              level: "hard",
+              createdAt: stamp,
+              creatorName: null,
+              progress: null,
+            },
+          ],
+          total: 1,
+        },
       }),
     );
     // Hold the hint answer until the screen has been left and the player has drawn a line.
@@ -537,6 +552,7 @@ test.describe("desktop", () => {
     await expect(board(page)).toBeVisible();
     await page.getByRole("button", { name: "Hint" }).click();
     await page.getByRole("link", { name: "Back to puzzles" }).click();
+    await page.getByRole("link", { name: "Puzzles", exact: true }).click();
     await page.locator(`a[href="/play/${id}"]`).click();
     await expect(board(page)).toBeVisible();
     const p = await edgePoint(page, grid, solution.indexOf(EdgeState.Line));
