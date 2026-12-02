@@ -34,5 +34,5 @@ Out of scope:
 - `bun apps/web/scripts/large-fixtures.ts` then `bun run format` rewrites `large-builtins.ts` byte for byte; the test solutions are unchanged.
 - Graded levels: `tiny-5`, `small-7`, `medium-10` hard (`small-7` and `medium-10` stuck at every level); `large-20`, `big-30`, `huge-40`, `giant-100` easy.
 - Header height: 110px (two rows) at 360 and 390, guest and logged in; 58px at 1440.
-- `bun run test:perf` with no server (load average 0.6): 4 passed; home first interaction p95 1918 ms (the base commit, measured the same way: 2011 ms, over the 2 s budget), play 1578 ms; built-in boards' frame times p95 16.8 ms.
+- `bun run test:perf` with no server (load average 0.6): 4 passed; home first interaction p95 1918 ms (the base commit, one run measured the same way: 2011 ms, over the 2 s budget; one run each), play 1578 ms; built-in boards' frame times p95 16.8 ms.
 - Screenshots at 360×640, 390×664 and 1440×900, light and dark, of Home (guest and logged in), In progress and Puzzles, checked by eye against HomeV2, HomeV2Guest, HomeV2Desktop, InProgress, Puzzles and PuzzlesDesktop.
