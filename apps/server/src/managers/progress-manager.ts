@@ -1,5 +1,5 @@
 import { analyzeBoard, decodeEdges, decodeShades, FormatError } from "@loophole/core";
-import type { ProgressRecord, PuzzleRecord } from "../domain.ts";
+import type { InProgressPage, ProgressRecord, PuzzleRecord } from "../domain.ts";
 import type { Clock, ProgressRepository } from "../ports.ts";
 import { InvalidBoardError, PuzzleNotFoundError } from "./errors.ts";
 import type { PuzzleManager } from "./puzzle-manager.ts";
@@ -32,13 +32,6 @@ export interface SaveOutcome {
   readonly record: ProgressRecord;
   /** False when the stored record was kept: it is solved, or the save was stale. */
   readonly accepted: boolean;
-}
-
-/** An unsolved record with its puzzle's size, for a "continue" list. */
-export interface ProgressSummary {
-  readonly record: ProgressRecord;
-  readonly width: number;
-  readonly height: number;
 }
 
 /**
@@ -143,17 +136,13 @@ export class ProgressManager {
     this.#deps.progress.delete(userId, puzzleId);
   }
 
-  /** The user's unsolved records on published puzzles, most recently saved first. */
-  listInProgress(userId: string, limit: number): ProgressSummary[] {
-    const { progress, puzzles } = this.#deps;
-    const summaries: ProgressSummary[] = [];
-    for (const record of progress.listUnsolved(userId, limit)) {
-      const puzzle = puzzles.get(record.puzzleId);
-      if (puzzle === null) continue;
-      const { width, height } = puzzle.puzzle.grid;
-      summaries.push({ record, width, height });
-    }
-    return summaries;
+  /**
+   * One page of the user's unsolved records on puzzles players can see (as `PuzzleManager.get`
+   * decides), most recently saved first, with what a "continue" list shows about each puzzle, and
+   * how many there are in all.
+   */
+  listInProgress(userId: string, page: { offset: number; limit: number }): InProgressPage {
+    return this.#deps.progress.listUnsolved(userId, page, this.#deps.clock.now());
   }
 
   #puzzle(id: string): PuzzleRecord {

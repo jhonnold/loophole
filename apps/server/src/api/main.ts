@@ -1,5 +1,6 @@
 // Composition root of the HTTP API process: reads the settings, builds the adapters and managers,
-// and serves the app.
+// stores the built-in puzzles that aren't stored yet, and serves the app.
+import { BUILTIN_PUZZLES } from "@loophole/core";
 import { S3BlobStore } from "../adapters/blob/s3-blob-store.ts";
 import { TURNSTILE_TEST_SECRET_KEY, TurnstileVerifier } from "../adapters/captcha/turnstile.ts";
 import { systemClock } from "../adapters/clock.ts";
@@ -60,6 +61,13 @@ const puzzles = new PuzzleManager({
   blobs,
   clock: systemClock,
 });
+// Only the API stores them, before it serves: the worker never lists or plays puzzles.
+const seedStart = performance.now();
+const seeded = await puzzles.seedBuiltins(BUILTIN_PUZZLES);
+if (seeded.length > 0) {
+  const ms = Math.round(performance.now() - seedStart);
+  console.log(`Stored ${seeded.length} built-in puzzles in ${ms} ms: ${seeded.join(", ")}`);
+}
 const jobQueue = new SqliteJobQueue(db);
 const jobs = new JobManager({
   jobs: jobQueue,

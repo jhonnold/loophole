@@ -143,12 +143,22 @@ describe("saved progress routes", () => {
           puzzleId: "p1",
           width: 2,
           height: 2,
+          source: "generated",
+          level: "hard",
+          daily: null,
           elapsedMs: 4200,
           assisted: true,
           updatedAt: "2026-10-25T12:00:00.000Z",
         },
       ],
+      total: 1,
     });
+    const past = await send("GET", `/api/users/${id}/progress?offset=1`, undefined, { cookie });
+    expect(await past.json()).toEqual({ items: [], total: 1 });
+    await expectProblem(
+      await send("GET", `/api/users/${id}/progress?offset=-1`, undefined, { cookie }),
+      400,
+    );
 
     expect((await send("DELETE", path, undefined, { cookie })).status).toBe(204);
     expect(await (await send("GET", path, undefined, { cookie })).json()).toEqual({

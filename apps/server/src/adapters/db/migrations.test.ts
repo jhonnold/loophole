@@ -95,3 +95,39 @@ describe("009: identities", () => {
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   });
 });
+
+describe("011: built-in puzzles", () => {
+  test("stored puzzles are not built-in, and their progress, reports and dailies stay", () => {
+    const db = migratedFrom(11, (db) => {
+      db.run(
+        "INSERT INTO users (id, email, password_hash, created_at) VALUES ('u1', 'a@example.com', 'h', 1)",
+      );
+      db.run(
+        "INSERT INTO puzzles (id, width, height, clues, origin, status, solution_key, created_at, creator_id) VALUES ('p1', 1, 1, '.', 'submitted', 'published', 'k', 1, 'u1')",
+      );
+      db.run(
+        "INSERT INTO puzzles (id, width, height, clues, origin, status, solution_key, created_at, release_at) VALUES ('d1', 1, 1, '.', 'generated', 'published', 'k', 1, 1)",
+      );
+      db.run(
+        "INSERT INTO progress (user_id, puzzle_id, edges, shades, elapsed_ms, solved, assisted, version, device, created_at, updated_at) VALUES ('u1', 'p1', '0000', '0', 5, 0, 0, 1, 'dev', 1, 2)",
+      );
+      db.run(
+        "INSERT INTO reports (puzzle_id, reporter_id, reason, created_at) VALUES ('p1', 'u1', 'r', 1)",
+      );
+      db.run(
+        "INSERT INTO dailies (day, size, attempt, job_id, puzzle_id, created_at) VALUES ('2026-10-26', 1, 0, 'j', 'd1', 1)",
+      );
+    });
+    expect(db.query("SELECT id, builtin FROM puzzles ORDER BY id").all()).toEqual([
+      { id: "d1", builtin: 0 },
+      { id: "p1", builtin: 0 },
+    ]);
+    expect(db.query("SELECT puzzle_id, elapsed_ms, shades FROM progress").all()).toEqual([
+      { puzzle_id: "p1", elapsed_ms: 5, shades: "0" },
+    ]);
+    expect(db.query("SELECT puzzle_id FROM reports").all()).toEqual([{ puzzle_id: "p1" }]);
+    expect(db.query("SELECT puzzle_id FROM dailies").all()).toEqual([{ puzzle_id: "d1" }]);
+    expect(() => db.run("UPDATE puzzles SET builtin = 2")).toThrow(/CHECK constraint/);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  });
+});

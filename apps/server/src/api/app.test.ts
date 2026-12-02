@@ -2,7 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createPuzzle, encodeEdges, parsePuzzle, serializePuzzle, solve } from "@loophole/core";
+import {
+  BUILTIN_PUZZLES,
+  createPuzzle,
+  encodeEdges,
+  parsePuzzle,
+  serializePuzzle,
+  solve,
+} from "@loophole/core";
 import { MemoryBlobStore } from "../adapters/blob/memory-blob-store.ts";
 import { openDatabase } from "../adapters/db/database.ts";
 import { SqliteJobQueue } from "../adapters/db/job-queue.ts";
@@ -71,7 +78,7 @@ function setup(options: { webDir?: string; maxQueued?: number; maxPending?: numb
     });
     return `${SESSION_COOKIE}=${(await accounts.sessions.create(id)).token}`;
   };
-  return { app, repo, queue, clock, puzzles, savePuzzle, logIn };
+  return { app, db, repo, queue, clock, puzzles, savePuzzle, logIn };
 }
 
 const postJson = (body: unknown) => ({
@@ -139,7 +146,7 @@ describe("puzzles", () => {
     await expectProblem(await app.request("/api/puzzles/hidden"), 404);
   });
 
-  test("GET /api/puzzles lists recent published puzzles, newest first", async () => {
+  test("GET /api/puzzles lists published puzzles, newest first, a page at a time with the total", async () => {
     const { app, clock, savePuzzle } = setup();
     const a = await savePuzzle();
     clock.advance(1000);
@@ -152,18 +159,113 @@ describe("puzzles", () => {
           width: 2,
           height: 2,
           origin: "generated",
+          source: "generated",
           level: "hard",
           createdAt: "2026-10-25T12:00:01.000Z",
+          creatorName: null,
+          progress: null,
         },
       ],
+      total: 2,
     });
     const all = (await (await app.request("/api/puzzles")).json()) as { items: { id: string }[] };
     expect(all.items.map((p) => p.id)).toEqual([b, a]);
+    const rest = await (await app.request("/api/puzzles?offset=1&limit=5")).json();
+    expect(rest).toMatchObject({ items: [{ id: a }], total: 2 });
   });
 
-  test("GET /api/puzzles rejects a bad limit", async () => {
-    const body = await expectProblem(await setup().app.request("/api/puzzles?limit=0"), 400);
-    expect(body.errors?.[0].path).toBe("limit");
+  test("GET /api/puzzles rejects a bad limit, offset or filter", async () => {
+    const { app } = setup();
+    for (const [query, path] of [
+      ["limit=0", "limit"],
+      ["limit=101", "limit"],
+      ["offset=-1", "offset"],
+      ["offset=1.5", "offset"],
+      ["size=31%2B", "size"],
+      ["size=4-6", "size"],
+      ["level=expert", "level"],
+      ["source=mine", "source"],
+      ["status=done", "status"],
+    ]) {
+      const body = await expectProblem(await app.request(`/api/puzzles?${query}`), 400);
+      expect([query, body.errors?.[0].path]).toEqual([query, path]);
+    }
+  });
+
+  test("GET /api/puzzles filters by size, level and source, and lists built-ins as their own source", async () => {
+    const { app, puzzles, clock } = setup();
+    await puzzles.seedBuiltins(BUILTIN_PUZZLES);
+    const wire = (w: number, h: number, level?: string) =>
+      serializePuzzle(createPuzzle(w, h, undefined, level ? { meta: { level } } : {}));
+    clock.advance(1000);
+    await puzzles.saveGenerated("easy-12", {
+      puzzle: wire(12, 8, "easy"),
+      solution: "",
+      steps: [],
+    });
+    const list = async (query: string) => {
+      const body = (await (await app.request(`/api/puzzles?${query}`)).json()) as {
+        items: { id: string; source: string; origin: string }[];
+        total: number;
+      };
+      return { ids: body.items.map((p) => p.id), total: body.total };
+    };
+    expect(await list("source=builtin")).toEqual({
+      ids: BUILTIN_PUZZLES.map((b) => b.id),
+      total: BUILTIN_PUZZLES.length,
+    });
+    const builtin = (await (await app.request("/api/puzzles?source=builtin&limit=1")).json()) as {
+      items: unknown[];
+    };
+    expect(builtin.items[0]).toMatchObject({
+      id: "tiny-5",
+      source: "builtin",
+      origin: "generated",
+    });
+    expect(await list("source=generated")).toEqual({ ids: ["easy-12"], total: 1 });
+    expect(await list("source=submitted")).toEqual({ ids: [], total: 0 });
+    expect(await list("size=8-15")).toEqual({ ids: ["easy-12", "medium-10"], total: 2 });
+    expect(await list("size=31-100")).toEqual({ ids: ["huge-40", "giant-100"], total: 2 });
+    expect(await list("size=8-15&level=easy")).toEqual({ ids: ["easy-12"], total: 1 });
+    // Storing them again, as every start of the API does, changes nothing.
+    expect(await puzzles.seedBuiltins(BUILTIN_PUZZLES)).toEqual([]);
+    expect((await list("source=builtin")).total).toBe(BUILTIN_PUZZLES.length);
+  });
+
+  test("GET /api/puzzles names each creator and, for a logged-in player, their progress", async () => {
+    const { app, db, clock, puzzles, logIn } = setup();
+    const ann = await logIn("ann");
+    await logIn("bob");
+    db.run("INSERT INTO display_names (user_id, name, updated_at) VALUES ('bob', 'tsuru', 0)");
+    const puzzle = createPuzzle(2, 2, [2, 2, 2, 2]);
+    await puzzles.saveSubmitted("made", puzzle, SOLUTION, [], "bob");
+    clock.advance(1000);
+    await puzzles.saveSubmitted("anon", createPuzzle(2, 2, [2, 2, 2, -1]), SOLUTION, [], "ann");
+    db.query(
+      "INSERT INTO progress (user_id, puzzle_id, edges, elapsed_ms, solved, assisted, version, device, created_at, updated_at) VALUES ('ann', 'made', $edges, 58000, 1, 0, 1, 'd', 0, 0)",
+    ).run({ edges: SOLUTION });
+    const guest = await (await app.request("/api/puzzles")).json();
+    expect(guest).toMatchObject({
+      items: [
+        { id: "anon", source: "submitted", creatorName: null, progress: null },
+        { id: "made", source: "submitted", creatorName: "tsuru", progress: null },
+      ],
+    });
+    const mine = await (await app.request("/api/puzzles", { headers: { Cookie: ann } })).json();
+    expect(mine).toMatchObject({
+      items: [{ id: "anon", progress: null }, { progress: { solved: true, elapsedMs: 58000 } }],
+    });
+    const solved = await app.request("/api/puzzles?status=solved", { headers: { Cookie: ann } });
+    expect(await solved.json()).toMatchObject({ items: [{ id: "made" }], total: 1 });
+    const fresh = await app.request("/api/puzzles?status=not-started", {
+      headers: { Cookie: ann },
+    });
+    expect(await fresh.json()).toMatchObject({ items: [{ id: "anon" }], total: 1 });
+  });
+
+  test("GET /api/puzzles with status is 401 for a guest", async () => {
+    const body = await expectProblem(await setup().app.request("/api/puzzles?status=solved"), 401);
+    expect(body.detail).toBe("Log in to filter by status.");
   });
 });
 

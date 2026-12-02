@@ -1,9 +1,17 @@
-import { describe, expect, test } from "bun:test";
-import { createPuzzle, serializePuzzle } from "@loophole/core";
+import { describe, expect, spyOn, test } from "bun:test";
+import {
+  BUILTIN_PUZZLES,
+  createPuzzle,
+  encodeEdges,
+  serializePuzzle,
+  verify,
+} from "@loophole/core";
 import { MemoryBlobStore } from "../adapters/blob/memory-blob-store.ts";
 import type { GeneratedPuzzle } from "../domain.ts";
 import { FakeClock, FakePuzzleRepository, sequentialIds } from "../test-support/fakes.ts";
-import { PuzzleManager } from "./puzzle-manager.ts";
+import { BUILTINS_CREATED_AT, PuzzleManager } from "./puzzle-manager.ts";
+
+const LIBRARY = { viewerId: null, offset: 0, limit: 100 } as const;
 
 const GENERATED: GeneratedPuzzle = {
   puzzle: serializePuzzle(
@@ -79,7 +87,7 @@ describe("PuzzleManager", () => {
     expect(puzzles.records.size).toBe(0);
   });
 
-  test("get and listRecent serve published puzzles only", async () => {
+  test("get and listLibrary serve published puzzles only", async () => {
     const { puzzles, clock, manager, save } = setup();
     const a = await save();
     clock.advance(10);
@@ -90,7 +98,7 @@ describe("PuzzleManager", () => {
     expect(manager.get(a)?.id).toBe(a);
     expect(manager.get("hidden")).toBeNull();
     expect(manager.get("nope")).toBeNull();
-    expect(manager.listRecent(10).map((r) => r.id)).toEqual([b, a]);
+    expect(manager.listLibrary(LIBRARY).items.map((e) => e.record.id)).toEqual([b, a]);
   });
 
   test("getSolution reads the solution blob back as edge states", async () => {
@@ -119,7 +127,7 @@ describe("PuzzleManager for daily puzzles", () => {
     expect(manager.getAny("d-1")?.id).toBe("d-1");
     clock.time = 6000;
     expect(manager.get("d-1")?.id).toBe("d-1");
-    expect(manager.listRecent(10)).toEqual([]);
+    expect(manager.listLibrary(LIBRARY).total).toBe(0);
     expect(await manager.getSolution("d-1")).not.toBeNull();
   });
 
@@ -171,9 +179,62 @@ describe("PuzzleManager for submitted puzzles", () => {
     const id = await save();
     expect(manager.unpublish(id)).toBe(true);
     expect(manager.get(id)).toBeNull();
-    expect(manager.listRecent(10)).toEqual([]);
+    expect(manager.listLibrary(LIBRARY).total).toBe(0);
     expect(manager.getAny(id)?.status).toBe("unpublished");
     expect(manager.findByClues(createPuzzle(2, 2, [2, 2, 2, 2]))?.id).toBe(id);
     expect(manager.unpublish("nope")).toBe(false);
+  });
+});
+
+describe("PuzzleManager for built-in puzzles", () => {
+  test("seedBuiltins stores each built-in once, published, with its solution and a fixed time", async () => {
+    const { puzzles, blobs, manager } = setup();
+    const ids = BUILTIN_PUZZLES.map((b) => b.id);
+    expect(await manager.seedBuiltins(BUILTIN_PUZZLES)).toEqual(ids);
+    BUILTIN_PUZZLES.forEach((b, i) => {
+      expect(puzzles.get(b.id)).toMatchObject({
+        origin: "generated",
+        builtin: true,
+        status: "published",
+        level: "hard",
+        traceKey: null,
+        createdAt: BUILTINS_CREATED_AT - i,
+        creatorId: null,
+        releaseAt: null,
+      });
+    });
+    const small = BUILTIN_PUZZLES[1];
+    const solved = verify(manager.get(small.id)?.puzzle ?? createPuzzle(1, 1)).solutions[0];
+    expect(await blobs.get(`puzzles/${small.id}/solution.txt`)).toBe(encodeEdges(solved));
+    // Built-ins list smallest first among themselves.
+    const listed = manager.listLibrary({ ...LIBRARY, source: "builtin" });
+    expect(listed.items.map((e) => e.record.id)).toEqual(ids);
+    // A second start stores nothing and leaves the blob store alone.
+    let puts = 0;
+    const put = blobs.put.bind(blobs);
+    blobs.put = (...args) => {
+      puts++;
+      return put(...args);
+    };
+    expect(await manager.seedBuiltins(BUILTIN_PUZZLES)).toEqual([]);
+    expect(puts).toBe(0);
+  });
+
+  test("a built-in whose blob can't be stored is logged, skipped and stored on the next start", async () => {
+    const { puzzles, blobs, manager } = setup();
+    const errors = spyOn(console, "error").mockImplementation(() => {});
+    const put = blobs.put.bind(blobs);
+    blobs.put = async (key, ...rest) => {
+      if (key.startsWith("puzzles/tiny-5/")) throw new Error("blob store down");
+      return put(key, ...rest);
+    };
+    const stored = await manager.seedBuiltins(BUILTIN_PUZZLES);
+    expect(stored).not.toContain("tiny-5");
+    expect(stored).toHaveLength(BUILTIN_PUZZLES.length - 1);
+    expect(puzzles.get("tiny-5")).toBeNull();
+    expect(errors).toHaveBeenCalledTimes(1);
+    errors.mockRestore();
+    blobs.put = put;
+    expect(await manager.seedBuiltins(BUILTIN_PUZZLES)).toEqual(["tiny-5"]);
   });
 });

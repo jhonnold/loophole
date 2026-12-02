@@ -1,5 +1,11 @@
 import type { Database } from "bun:sqlite";
-import type { ProgressRecord } from "../../domain.ts";
+import type { Level } from "@loophole/core";
+import {
+  type InProgressPage,
+  type ProgressRecord,
+  type PuzzleOrigin,
+  puzzleSource,
+} from "../../domain.ts";
 import type { ProgressRepository } from "../../ports.ts";
 
 // A type alias, not an interface, so it satisfies bun:sqlite's binding type.
@@ -20,12 +26,37 @@ type ProgressRow = {
 const COLUMNS =
   "user_id, puzzle_id, edges, shades, elapsed_ms, solved, assisted, version, device, created_at, updated_at";
 
+type UnsolvedRow = ProgressRow & {
+  width: number;
+  height: number;
+  origin: PuzzleOrigin;
+  builtin: number;
+  level: Level;
+  daily_day: string | null;
+  daily_size: number | null;
+};
+
+/**
+ * The user's unsolved records on puzzles players can see: published, and released for a daily
+ * puzzle. `d` is the daily row when the puzzle is a daily one.
+ */
+const UNSOLVED_FROM = `FROM progress pr
+  JOIN puzzles p ON p.id = pr.puzzle_id
+  LEFT JOIN dailies d ON d.puzzle_id = p.id
+  WHERE pr.user_id = $userId AND pr.solved = 0
+    AND p.status = 'published' AND (p.release_at IS NULL OR p.release_at <= $now)`;
+
+const PR_COLUMNS = COLUMNS.split(", ")
+  .map((c) => `pr.${c}`)
+  .join(", ");
+
 /** Saved progress in SQLite, keyed by user and puzzle. */
 export class SqliteProgressRepository implements ProgressRepository {
   readonly #get;
   readonly #put;
   readonly #delete;
   readonly #listUnsolved;
+  readonly #countUnsolved;
 
   constructor(db: Database) {
     this.#get = db.query<ProgressRow, { userId: string; puzzleId: string }>(
@@ -37,8 +68,16 @@ export class SqliteProgressRepository implements ProgressRepository {
     this.#delete = db.query<void, { userId: string; puzzleId: string }>(
       "DELETE FROM progress WHERE user_id = $userId AND puzzle_id = $puzzleId",
     );
-    this.#listUnsolved = db.query<ProgressRow, { userId: string; limit: number }>(
-      `SELECT ${COLUMNS} FROM progress WHERE user_id = $userId AND solved = 0 ORDER BY updated_at DESC, puzzle_id LIMIT $limit`,
+    this.#listUnsolved = db.query<
+      UnsolvedRow,
+      { userId: string; now: number; offset: number; limit: number }
+    >(
+      `SELECT ${PR_COLUMNS}, p.width, p.height, p.origin, p.builtin, p.level, d.day AS daily_day, d.size AS daily_size
+      ${UNSOLVED_FROM}
+      ORDER BY pr.updated_at DESC, pr.puzzle_id LIMIT $limit OFFSET $offset`,
+    );
+    this.#countUnsolved = db.query<{ total: number }, { userId: string; now: number }>(
+      `SELECT count(*) AS total ${UNSOLVED_FROM}`,
     );
   }
 
@@ -67,8 +106,26 @@ export class SqliteProgressRepository implements ProgressRepository {
     this.#delete.run({ userId, puzzleId });
   }
 
-  listUnsolved(userId: string, limit: number): ProgressRecord[] {
-    return this.#listUnsolved.all({ userId, limit }).map(fromRow);
+  listUnsolved(
+    userId: string,
+    page: { readonly offset: number; readonly limit: number },
+    now: number,
+  ): InProgressPage {
+    const rows = this.#listUnsolved.all({ userId, now, offset: page.offset, limit: page.limit });
+    return {
+      items: rows.map((row) => ({
+        record: fromRow(row),
+        width: row.width,
+        height: row.height,
+        source: puzzleSource({ origin: row.origin, builtin: row.builtin === 1 }),
+        level: row.level,
+        daily:
+          row.daily_day === null || row.daily_size === null
+            ? null
+            : { day: row.daily_day, size: row.daily_size },
+      })),
+      total: this.#countUnsolved.get({ userId, now })?.total ?? 0,
+    };
   }
 }
 

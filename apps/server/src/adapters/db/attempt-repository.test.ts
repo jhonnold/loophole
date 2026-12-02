@@ -29,6 +29,7 @@ function setup() {
       id,
       puzzle: createPuzzle(2, 2),
       origin: "generated",
+      builtin: false,
       status: "published",
       level: "hard",
       solutionKey: `puzzles/${id}/solution.txt`,

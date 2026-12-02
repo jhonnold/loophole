@@ -163,7 +163,7 @@ describe("GET /api/daily (FR-22)", () => {
       "Puzzle not found",
     );
     // Dailies aren't in the practice list.
-    expect(await (await send("GET", "/api/puzzles")).json()).toEqual({ items: [] });
+    expect(await (await send("GET", "/api/puzzles")).json()).toEqual({ items: [], total: 0 });
     clock.time = MIDNIGHT;
     expect((await send("GET", "/api/puzzles/d26")).status).toBe(200);
   });
