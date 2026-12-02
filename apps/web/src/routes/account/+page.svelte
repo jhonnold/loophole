@@ -118,79 +118,109 @@
     {#if logOutError}<p class="error" role="alert">{logOutError}</p>{/if}
     {#if user.isAdmin}<p><a href="/admin">Admin: system health and reported puzzles</a></p>{/if}
 
-    <h2 id="name">Name on leaderboards</h2>
-    <p>
-      Leaderboards show this name next to your times, for anyone to see. Without one you're listed as
-      Anonymous.
-    </p>
-    {#if displayName !== undefined}
-      <form onsubmit={(e) => saveName(e, user.id, nameDraft)}>
-        <label>
-          Name
-          <input type="text" autocomplete="nickname" required minlength="3" maxlength="20" bind:value={nameDraft} />
-          <span class="hint">3 to 20 of A–Z, 0–9, _ . or -, with a letter or digit</span>
-        </label>
-        {#if nameError}<p class="error" role="alert">{nameError}</p>{/if}
-        {#if nameSaved}<p class="done" role="status">Saved.</p>{/if}
-        <button class="primary" type="submit" disabled={nameBusy}>Save name</button>
-        {#if displayName !== null}
-          <button class="secondary" type="button" disabled={nameBusy} onclick={() => saveName(null, user.id, null)}>Remove my name</button>
-        {/if}
-      </form>
-    {/if}
-
-    <h2>Your puzzles</h2>
-    {#if mineFailed}
-      <p role="alert">Couldn't load your puzzles.</p>
-    {:else if mine === null}
-      <p role="status">Loading…</p>
-    {:else if mine.length === 0}
-      <p>None yet. <a href="/create">Make one</a>.</p>
-    {:else}
-      <ul class="mine">
-        {#each mine as s (s.id)}
-          <li>
-            <b>{s.width}×{s.height}</b> ·
-            {#if s.verdict === null}
-              Checking…
-            {:else}
-              {verdictText(s.verdict).title}
-              {#if s.puzzleId !== null}· <a href="/play/{s.puzzleId}">Play</a>{/if}
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {/if}
-
-    <h2>Delete account</h2>
-    <p>
-      This removes your email, password and everything saved for your account, for good, including
-      your times and name on the leaderboards and this browser's copy of your progress. Puzzles you
-      published stay up for others to play, no longer linked to you. Progress you saved here without
-      an account stays.
-    </p>
-    <form onsubmit={(e) => deleteAccount(e, user.id, user.hasPassword)}>
-      {#if user.hasPassword}
-        <label>
-          Password
-          <input type="password" autocomplete="current-password" required maxlength="128" bind:value={confirmation} />
-        </label>
-      {:else}
-        <label>
-          Type your email to confirm
-          <input type="email" autocomplete="off" required maxlength="254" bind:value={confirmation} />
-        </label>
+    <section class="part" aria-labelledby="name">
+      <h2 id="name">Name on leaderboards</h2>
+      <p>
+        Leaderboards show this name next to your times, for anyone to see. Without one you're listed as
+        Anonymous.
+      </p>
+      {#if displayName !== undefined}
+        <form onsubmit={(e) => saveName(e, user.id, nameDraft)}>
+          <label>
+            Name
+            <input type="text" autocomplete="nickname" required minlength="3" maxlength="20" bind:value={nameDraft} />
+            <span class="hint">3 to 20 of A–Z, 0–9, _ . or -, with a letter or digit</span>
+          </label>
+          {#if nameError}<p class="error" role="alert">{nameError}</p>{/if}
+          {#if nameSaved}<p class="done" role="status">Saved.</p>{/if}
+          <button class="primary" type="submit" disabled={nameBusy}>Save name</button>
+          {#if displayName !== null}
+            <button class="secondary" type="button" disabled={nameBusy} onclick={() => saveName(null, user.id, null)}>Remove my name</button>
+          {/if}
+        </form>
       {/if}
-      {#if error}<p class="error" role="alert">{error}</p>{/if}
-      <button class="danger" type="submit" disabled={busy}>Delete my account</button>
-    </form>
+    </section>
+
+    <section class="part" aria-labelledby="mine-h">
+      <h2 id="mine-h">Your puzzles</h2>
+      {#if mineFailed}
+        <p role="alert">Couldn't load your puzzles.</p>
+      {:else if mine === null}
+        <p role="status">Loading…</p>
+      {:else if mine.length === 0}
+        <p>None yet. <a href="/create">Make one</a>.</p>
+      {:else}
+        <ul class="mine">
+          {#each mine as s (s.id)}
+            <li>
+              <b>{s.width}×{s.height}</b> ·
+              {#if s.verdict === null}
+                Checking…
+              {:else}
+                {verdictText(s.verdict).title}
+                {#if s.puzzleId !== null}· <a href="/play/{s.puzzleId}">Play</a>{/if}
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+
+    <section class="part" aria-labelledby="delete-h">
+      <h2 id="delete-h">Delete account</h2>
+      <p>
+        This removes your email, password and everything saved for your account, for good, including
+        your times and name on the leaderboards and this browser's copy of your progress. Puzzles you
+        published stay up for others to play, no longer linked to you. Progress you saved here without
+        an account stays.
+      </p>
+      <form onsubmit={(e) => deleteAccount(e, user.id, user.hasPassword)}>
+        {#if user.hasPassword}
+          <label>
+            Password
+            <input type="password" autocomplete="current-password" required maxlength="128" bind:value={confirmation} />
+          </label>
+        {:else}
+          <label>
+            Type your email to confirm
+            <input type="email" autocomplete="off" required maxlength="254" bind:value={confirmation} />
+          </label>
+        {/if}
+        {#if error}<p class="error" role="alert">{error}</p>{/if}
+        <button class="danger" type="submit" disabled={busy}>Delete my account</button>
+      </form>
+    </section>
   {/if}
 </main>
 
 <style>
+  /* Account artboard: each part is a column 10px apart, 26px below what comes before it. */
+  .part {
+    margin-top: 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .part > * {
+    margin: 0;
+  }
+
+  .part p,
   .mine {
-    margin: 0 0 14px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .part form {
+    gap: 10px;
+  }
+
+  .mine {
     padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     color: var(--ink-soft);
   }
 

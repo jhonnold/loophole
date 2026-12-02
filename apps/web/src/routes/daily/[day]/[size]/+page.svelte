@@ -217,21 +217,26 @@
     color: var(--ink-soft);
   }
 
+  /* The ranked start (Ranked artboard). */
   .card {
-    padding: 14px 16px;
+    padding: 18px;
     background: var(--sheet);
     border: 2px solid var(--ink);
     border-radius: 6px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
   }
 
   ul {
     margin: 0;
     padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 15px;
+    line-height: 1.55;
     color: var(--ink-soft);
-    line-height: 1.5;
   }
 
   .primary {

@@ -414,7 +414,7 @@
       <span class="subtitle">{puzzleSubtitle(entry)}</span>
       <span class="subtitle count"><b>{analysis.satisfiedClues}</b> of {analysis.clueCount} clues</span>
     </div>
-    <button type="button" class="print" aria-label="Print puzzle" onclick={printPuzzle}>
+    <button type="button" class="print" aria-label="Print the blank puzzle" onclick={printPuzzle}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
         ><path d="M7 9V3h10v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></svg
       >
@@ -514,8 +514,10 @@
           </p>
         {:else}
           <p class="idle">
-            Tap an edge between two dots: <b>line</b>, then <b>×</b>, then empty. Drag to draw a run of
-            lines.
+            <span class="long"
+              >Tap an edge between two dots: <b>line</b>, then <b>×</b>, then empty. Drag to draw a run
+              of lines.</span
+            ><span class="short">Tap an edge: <b>line</b>, then <b>×</b>, then empty. Drag to draw a run.</span>
           </p>
         {/if}
       </div>
@@ -748,6 +750,11 @@
     color: var(--ink);
   }
 
+  /* The idle tip's short words are for the smallest phones (Small artboard). */
+  .idle .short {
+    display: none;
+  }
+
   .spacer {
     flex: 1 1 0;
     min-height: 0;
@@ -914,6 +921,14 @@
       font-size: 14px;
       line-height: 1.45;
     }
+
+    .idle .long {
+      display: none;
+    }
+
+    .idle .short {
+      display: inline;
+    }
   }
 
   /* Wide screens: board on the left, timer, tools and keyboard help on the right (Desktop artboard). */
@@ -924,15 +939,17 @@
       --screen-gap: 14px;
       /* Room under a zoomable board for the keyboard cursor's label (BoardView's .tip). */
       --cursor-tip: 44px;
+      /* 1240px of content between the 24px gutters (Desktop artboard). */
+      max-width: 1288px;
       padding: var(--screen-top) 24px var(--screen-bottom);
     }
 
     h1 {
-      font-size: 34px;
+      font-size: 30px;
     }
 
     .subtitle {
-      font-size: 16px;
+      font-size: 15px;
     }
 
     .pill,
@@ -945,7 +962,7 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
       grid-template-rows: minmax(0, 1fr);
-      gap: 32px;
+      gap: 32px 48px;
     }
 
     .stage {

@@ -238,7 +238,7 @@
     cursor: default;
   }
 
-  /* Phones: a 56px figure without its caption, 14px words and 44px
+  /* Phones: a 72px figure without its caption, 14px words and 44px
      buttons, so the longest hint still fits under a 7×7 board on the Play artboard's 390×664. */
   @media (max-width: 899px) {
     .hint {
@@ -263,8 +263,8 @@
     }
 
     figure > :global(svg) {
-      width: 56px;
-      height: 56px;
+      width: 72px;
+      height: 72px;
     }
 
     figcaption {
