@@ -76,7 +76,7 @@
   }
 
   .count {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     color: var(--ink-soft);
     font-variant-numeric: tabular-nums;

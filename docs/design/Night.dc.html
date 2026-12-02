@@ -21,9 +21,12 @@ a{color:#ECE4D3;text-decoration:none}a:hover{color:#8FB1F0}
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
     </a>
     <div style="flex: 1 1 auto; display: flex; flex-direction: column; line-height: 1.2">
-      <span style="font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 20px">Medium · 10×10</span>
-      <span style="font-size: 13px; color: #A7AFBF; font-weight: 500">Daily · 25 Oct · 今日の問題</span>
+      <span style="font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 20px">Regular · 10×10</span>
+      <span style="font-size: 13px; color: #A7AFBF; font-weight: 500">Practice · 練習</span>
     </div>
+    <button type="button" aria-label="Print the blank puzzle" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; color: #ECE4D3; display: flex; align-items: center; justify-content: center; padding: 0; flex: 0 0 auto">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>
+    </button>
     <div style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 5px 0 14px; box-sizing: border-box; border-radius: 999px; background: #1A2438; border: 2px solid #ECE4D3; flex: 0 0 auto">
       <span style="font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums">11:02</span>
       <button type="button" aria-label="Pause" style="width: 32px; height: 32px; border-radius: 50%; border: 0; background: #ECE4D3; color: #111827; display: flex; align-items: center; justify-content: center; padding: 0">
@@ -74,7 +77,7 @@ a{color:#ECE4D3;text-decoration:none}a:hover{color:#8FB1F0}
       </div>
     </div>
 
-    <nav aria-label="Puzzle tools" style="height: 68px; box-sizing: border-box; background: #1A2438; border: 2px solid #ECE4D3; border-radius: 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px">
+    <nav aria-label="Puzzle tools" style="height: 68px; box-sizing: border-box; background: #1A2438; border: 2px solid #ECE4D3; border-radius: 12px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px">
       <button type="button" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: transparent; font-family: inherit; font-size: 13px; font-weight: 700; color: #ECE4D3">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo
       </button>
@@ -83,6 +86,9 @@ a{color:#ECE4D3;text-decoration:none}a:hover{color:#8FB1F0}
       </button>
       <button type="button" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: transparent; font-family: inherit; font-size: 13px; font-weight: 700; color: #8FB1F0">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg>Hint
+      </button>
+      <button type="button" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: transparent; font-family: inherit; font-size: 13px; font-weight: 700; color: #ECE4D3">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 14l10-10M4 20L20 4M10 20l10-10"/></svg>Shade
       </button>
       <button type="button" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: transparent; font-family: inherit; font-size: 13px; font-weight: 700; color: #ECE4D3">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Clear

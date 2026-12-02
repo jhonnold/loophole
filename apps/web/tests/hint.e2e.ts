@@ -118,9 +118,11 @@ async function openWith(page: Page, edges: Uint8Array) {
 const ghosts = (page: Page) =>
   page.locator("[role=application] .ghost, [role=application] .ghost-cross");
 
-// The smallest phone (Small artboard), where the card has to fit under a 7×7, and the Play size.
+// The smallest phone (Small artboard), where the card has to fit under a 7×7; a small phone tall
+// enough for the card's 72px pattern; and the Play size.
 for (const [width, height] of [
   [360, 560],
+  [360, 640],
   [390, 664],
 ] as const) {
   test.describe(`phone ${width}×${height}`, () => {

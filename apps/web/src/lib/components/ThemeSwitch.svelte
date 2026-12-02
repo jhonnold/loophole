@@ -44,7 +44,7 @@
 
   button {
     height: 34px;
-    padding: 0 12px;
+    padding: 0 14px;
     border: 0;
     border-radius: 999px;
     background: transparent;
