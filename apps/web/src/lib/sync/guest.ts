@@ -9,13 +9,10 @@ export interface GuestSave {
 }
 
 /**
- * Guest saves in this browser that an account could take: readable ones with at least one mark,
- * for puzzles the server may hold (not the built-in ones, whose progress stays on the device).
+ * Guest saves in this browser that an account could take: readable ones with at least one mark.
+ * Built-in puzzles' are among them: the server stores those puzzles too.
  */
-export function guestSaves(
-  storage: ListableStorage | null,
-  isBuiltIn: (id: string) => boolean,
-): GuestSave[] {
+export function guestSaves(storage: ListableStorage | null): GuestSave[] {
   if (storage === null) return [];
   const found: GuestSave[] = [];
   try {
@@ -23,7 +20,7 @@ export function guestSaves(
       const key = storage.key(i);
       if (key === null || !key.startsWith(GUEST_PREFIX)) continue;
       const puzzleId = key.slice(GUEST_PREFIX.length);
-      if (puzzleId === "" || isBuiltIn(puzzleId)) continue;
+      if (puzzleId === "") continue;
       const saved = readSaved(storage, key);
       if (saved !== null && /[12]/.test(saved.edges)) found.push({ puzzleId, saved });
     }
@@ -52,10 +49,9 @@ export interface ImportSummary {
 export async function importGuestSaves(
   importOne: (puzzleId: string, saved: SavedBoard) => Promise<ImportOutcome>,
   storage: ListableStorage | null,
-  isBuiltIn: (id: string) => boolean,
 ): Promise<ImportSummary> {
   const counts = { imported: 0, kept: 0, skipped: 0 };
-  for (const { puzzleId, saved } of guestSaves(storage, isBuiltIn)) {
+  for (const { puzzleId, saved } of guestSaves(storage)) {
     const outcome = await importOne(puzzleId, saved);
     if (outcome === "failed") return { ...counts, failed: true };
     counts[outcome]++;

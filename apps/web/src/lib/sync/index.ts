@@ -1,23 +1,24 @@
-import { createApiClient, type Schemas } from "@loophole/api-client";
+import { createApiClient } from "@loophole/api-client";
 import type { Grid } from "@loophole/core";
 import type { AuthState } from "../auth/auth.ts";
 import { auth } from "../auth/index.ts";
 import { browserStorage, createProgressStore, type Progress } from "../game/progress.ts";
-import { isBuiltIn } from "../puzzles/fixtures.ts";
 import { guestSaves, type ImportSummary, importGuestSaves } from "./guest.ts";
 import { openSaves as open, type PuzzleSaves, settled } from "./saves.ts";
 import {
   createProgressSync,
   forgetSynced,
   forgetUser,
+  type ProgressPage,
   type ProgressSync,
   type RemoteListener,
 } from "./sync.ts";
 
 export type { PuzzleSaves } from "./saves.ts";
+export type { ProgressPage } from "./sync.ts";
 
-// The app's saved progress: guest storage for guests and built-in puzzles, and for a logged-in
-// player one ProgressSync, replaced whenever the logged-in account changes.
+// The app's saved progress: guest storage for guests, and for a logged-in player one
+// ProgressSync, replaced whenever the logged-in account changes.
 
 const client = createApiClient();
 const storage = browserStorage();
@@ -73,23 +74,31 @@ async function account(): Promise<ProgressSync | null> {
 
 /** Saving and restoring one puzzle for the play screen. */
 export function openSaves(puzzleId: string, grid: Grid, onremote: RemoteListener): PuzzleSaves {
-  return open({ account, guest, isBuiltIn }, puzzleId, grid, onremote);
+  return open({ account, guest }, puzzleId, grid, onremote);
 }
 
-/** The progress on this device for the puzzle list: the account's copy, or the guest's. */
+/** The progress on this device for a puzzle list: the account's copy, or the guest's. */
 export async function localProgress(puzzleId: string, grid: Grid): Promise<Progress | null> {
-  const sync = isBuiltIn(puzzleId) ? null : await account();
+  const sync = await account();
   return sync === null ? guest.load(puzzleId, grid) : sync.peek(puzzleId, grid);
 }
 
-/** The logged-in account's unsolved puzzles from the server; empty for guests or offline. */
-export async function inProgress(): Promise<Schemas["ProgressSummary"][]> {
-  return (await account())?.list() ?? [];
+/**
+ * A page of the logged-in account's unsolved puzzles from the server, most recent first, with how
+ * many there are in all; null for a guest or when the server can't be reached.
+ */
+export async function inProgress(offset = 0, limit = 20): Promise<ProgressPage | null> {
+  return (await account())?.list(offset, limit) ?? null;
+}
+
+/** Forgets a puzzle's saved board on this device and on the account ("×" in Continue). */
+export async function dropProgress(puzzleId: string): Promise<void> {
+  (await account())?.clear(puzzleId);
 }
 
 /** How many guest saves in this browser could be brought into an account. */
 export function importableGuestSaves(): number {
-  return guestSaves(storage, isBuiltIn).length;
+  return guestSaves(storage).length;
 }
 
 /**
@@ -101,7 +110,7 @@ export async function importGuestProgress(userId: string): Promise<ImportSummary
   if (sync === null || sync.userId !== userId) {
     return { imported: 0, kept: 0, skipped: 0, failed: true };
   }
-  return importGuestSaves((id, saved) => sync.importGuest(id, saved), storage, isBuiltIn);
+  return importGuestSaves((id, saved) => sync.importGuest(id, saved), storage);
 }
 
 function stopSync(userId: string): void {

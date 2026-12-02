@@ -191,6 +191,12 @@ export type ImportOutcome = "imported" | "kept" | "skipped" | "failed";
 /** Called with the board to show when the server has a different one than this device. */
 export type RemoteListener = (progress: Progress | null) => void;
 
+/** A page of an account's unsolved puzzles, and how many there are in all. */
+export interface ProgressPage {
+  readonly items: Schemas["ProgressSummary"][];
+  readonly total: number;
+}
+
 export interface ProgressSyncDeps {
   readonly client: ApiClient;
   readonly storage: KeyValueStorage | null;
@@ -231,8 +237,11 @@ export interface ProgressSync {
   watch(puzzleId: string, grid: Grid, listener: RemoteListener): () => void;
   /** Saves a guest's board into the account; the server keeps whichever board wins. */
   importGuest(puzzleId: string, saved: SavedBoard): Promise<ImportOutcome>;
-  /** The account's unsolved puzzles, most recent first; empty when the server can't be reached. */
-  list(): Promise<Schemas["ProgressSummary"][]>;
+  /**
+   * A page of the account's unsolved puzzles, most recent first, and how many there are in all;
+   * null when the server can't be reached.
+   */
+  list(offset: number, limit: number): Promise<ProgressPage | null>;
   /** Stops timers; later saves stay on the device until this account syncs again. */
   close(): void;
 }
@@ -580,15 +589,15 @@ export function createProgressSync(deps: ProgressSyncDeps): ProgressSync {
       }
     },
 
-    async list() {
+    async list(offset, limit) {
       try {
         const { data } = await client.GET("/api/users/{userId}/progress", {
-          params: { path: { userId }, query: { limit: 20 } },
+          params: { path: { userId }, query: { offset, limit } },
           signal: timeout(),
         });
-        return data?.items ?? [];
+        return data ?? null;
       } catch {
-        return [];
+        return null;
       }
     },
 

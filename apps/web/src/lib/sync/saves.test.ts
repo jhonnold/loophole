@@ -45,7 +45,6 @@ function setup(loggedIn: boolean) {
   const deps = {
     account: async () => (loggedIn ? sync : null),
     guest,
-    isBuiltIn: (id: string) => id === "small-7",
   };
   return { storage, guest, calls, deps };
 }
@@ -74,12 +73,17 @@ describe("openSaves", () => {
     expect(storage.data.size).toBe(0);
   });
 
-  test("guests and built-in puzzles use the guest store", async () => {
-    for (const [loggedIn, id] of [
-      [false, "p1"],
-      [true, "small-7"],
-    ] as const) {
-      const { deps, calls, guest } = setup(loggedIn);
+  test("a logged-in player's built-in puzzle syncs with the account too", async () => {
+    const { deps, calls } = setup(true);
+    const saves = openSaves(deps, "small-7", grid, () => {});
+    await saves.load();
+    expect(saves.synced).toBe(true);
+    expect(calls).toEqual(["watch small-7", "load small-7"]);
+  });
+
+  test("a guest's puzzles use the guest store", async () => {
+    for (const id of ["p1", "small-7"]) {
+      const { deps, calls, guest } = setup(false);
       guest.save(id, progress);
       const saves = openSaves(deps, id, grid, () => {});
       expect(await saves.load()).toEqual(progress);

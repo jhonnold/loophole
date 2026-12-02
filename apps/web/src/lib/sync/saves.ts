@@ -37,13 +37,12 @@ export interface SavesDeps {
   /** The logged-in account's sync once auth is known, or null for a guest. */
   readonly account: () => Promise<ProgressSync | null>;
   readonly guest: ProgressStore;
-  readonly isBuiltIn: (id: string) => boolean;
 }
 
 /**
- * Where a puzzle's progress goes: built-in puzzles and guests use this device's guest store, as
- * before; a logged-in player's server puzzles sync with the account. Nothing is saved until
- * `load` has resolved, so a screen left early can't write an empty board anywhere.
+ * Where a puzzle's progress goes: a guest's stays in this device's guest store; a logged-in
+ * player's syncs with the account, built-in puzzles included (the server stores them too). Nothing
+ * is saved until `load` has resolved, so a screen left early can't write an empty board anywhere.
  */
 export function openSaves(
   deps: SavesDeps,
@@ -60,7 +59,7 @@ export function openSaves(
       return sync !== null;
     },
     async load() {
-      if (!deps.isBuiltIn(puzzleId)) sync = await deps.account();
+      sync = await deps.account();
       loaded = true;
       if (sync === null) return deps.guest.load(puzzleId, grid);
       if (!closed) unwatch = sync.watch(puzzleId, grid, onremote);
