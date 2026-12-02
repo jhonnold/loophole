@@ -27,13 +27,17 @@ a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
       </a>
       <nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto">
         <a href="Home.dc.html" style="padding: 10px 14px; font-weight: 700; color: #5B554B">Today</a>
-        <a href="Home.dc.html" style="padding: 10px 14px; font-weight: 700; color: #5B554B">Library</a>
         <a href="Editor.dc.html" aria-current="page" style="padding: 10px 14px; font-weight: 700; border-bottom: 3px solid #C23B22">Create</a>
-        <a href="Solved.dc.html" style="padding: 10px 14px; font-weight: 700; color: #5B554B">Ranks</a>
+        <a href="Leaderboards.dc.html" style="padding: 10px 14px; font-weight: 700; color: #5B554B">Ranks</a>
       </nav>
-      <button type="button" aria-label="Account" style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid #1E1C19; background: #FFFDF8; color: #1E1C19; display: flex; align-items: center; justify-content: center; padding: 0">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
-      </button>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+        <a href="Account.dc.html" style="height: 40px; padding: 0 14px; box-sizing: border-box; border: 2px solid #1E1C19; border-radius: 999px; background: #FFFDF8; display: inline-flex; align-items: center; font-size: 14px; font-weight: 700">Account</a>
+        <div role="group" aria-label="Theme" style="display: flex; padding: 3px; border: 2px solid #1E1C19; border-radius: 999px; gap: 2px">
+          <button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: #1E1C19; font-family: inherit; font-size: 14px; font-weight: 700">紙 Paper</button>
+          <button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: #1E1C19; font-family: inherit; font-size: 14px; font-weight: 700">夜 Night</button>
+          <button type="button" aria-pressed="true" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: #1E1C19; color: #FFFDF8; font-family: inherit; font-size: 14px; font-weight: 700">System</button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -70,7 +74,7 @@ a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H9L4 15l10-10 7 7-6 6"/></svg>
             </button>
           </div>
-          <span style="font-size: 13px; line-height: 1.5; color: #5B554B">Click a cell to place. On a keyboard, move with the arrows and type 0–3; Backspace erases.</span>
+          <span style="font-size: 13px; line-height: 1.5; color: #5B554B">Tap a cell to cycle 0–3, or pick a clue to place it. On a keyboard, move with the arrows and type 0–3; Backspace erases.</span>
         </section>
 
         <button type="button" style="height: 48px; border-radius: 999px; border: 2px solid #1E1C19; background: transparent; color: #1E1C19; font-family: inherit; font-size: 15px; font-weight: 700">Clear all clues</button>
@@ -84,7 +88,7 @@ a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
             <sc-for list="{{b.clues}}" as="q"><div style="{{q.style}}">{{q.txt}}</div></sc-for>
           </div>
         </div>
-        <span style="font-size: 14px; color: #5B554B">17 clues · 7×7 · draft saved to your account</span>
+        <span style="font-size: 14px; color: #5B554B">17 clues · 7×7 · draft saved on this device</span>
       </section>
 
       <aside style="flex: 1 1 320px; max-width: 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
@@ -115,10 +119,10 @@ a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
               </figure>
             </sc-for>
           </div>
-          <p style="margin: 0; font-size: 14px; line-height: 1.5; padding: 10px 12px; border-radius: 6px; background: rgba(46,76,138,0.1); color: #1E1C19"><b style="color: #2E4C8A">Suggestion:</b> a <b>3</b> in the highlighted cell leaves exactly one answer.</p>
+          <p style="margin: 0; font-size: 14px; line-height: 1.5; padding: 10px 12px; border-radius: 6px; background: rgba(46,76,138,0.1); color: #1E1C19"><b style="color: #2E4C8A">Suggestion:</b> a <b>3</b> in the highlighted cell rules out Answer B.</p>
           <button type="button" disabled style="height: 52px; border-radius: 999px; border: 0; background: #DDD3C0; color: #5B554B; font-family: inherit; font-size: 16px; font-weight: 700">Publish — needs a unique answer</button>
         </section>
-        <p style="margin: 0; font-size: 13px; line-height: 1.55; color: #5B554B">Unique puzzles publish straight away. “Unknown” means the server ran out of its time budget proving it; try a smaller grid or more clues.</p>
+        <p style="margin: 0; font-size: 13px; line-height: 1.55; color: #5B554B">Unique puzzles publish straight away. “Unknown” means the verifier ran out of time proving it; try a smaller grid or more clues.</p>
       </aside>
     </div>
   </main>
