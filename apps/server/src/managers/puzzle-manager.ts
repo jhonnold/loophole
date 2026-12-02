@@ -1,6 +1,8 @@
 import {
+  type BuiltinPuzzle,
   DEFAULT_LEVEL,
   decodeEdges,
+  encodeEdges,
   type Level,
   type Puzzle,
   type PuzzleWireV1,
@@ -8,9 +10,23 @@ import {
   puzzleLevel,
   type Step,
   serializePuzzle,
+  verify,
 } from "@loophole/core";
-import type { GeneratedPuzzle, PuzzleOrigin, PuzzleRecord } from "../domain.ts";
+import type {
+  GeneratedPuzzle,
+  LibraryPage,
+  LibraryQuery,
+  PuzzleOrigin,
+  PuzzleRecord,
+} from "../domain.ts";
 import type { BlobStore, Clock, PuzzleRepository } from "../ports.ts";
+
+/**
+ * When the built-in puzzles count as made (they came with the web app on 25 October 2026). Each is
+ * a millisecond older than the one before it in `BUILTIN_PUZZLES`, so the library lists them in
+ * that order, smallest first.
+ */
+export const BUILTINS_CREATED_AT = Date.UTC(2026, 9, 25);
 
 export interface PuzzleManagerDeps {
   readonly puzzles: PuzzleRepository;
@@ -71,6 +87,46 @@ export class PuzzleManager {
     return this.#save(id, clues, DEFAULT_LEVEL, solution, steps, "submitted", creatorId, null);
   }
 
+  /**
+   * Stores the built-in puzzles that aren't stored yet, under their own ids, as published, with
+   * their level (`puzzleLevel`) and a fixed creation time (`BUILTINS_CREATED_AT`). Each solution
+   * is worked out here (a few ms each) and goes to the blob store first, as in `saveGenerated`; no
+   * trace is kept. Puzzles already stored are skipped without touching the blob store, so this runs
+   * on every start of the API. A puzzle that fails (the blob store is down) is logged and left for
+   * the next start. Returns the ids stored now.
+   */
+  async seedBuiltins(builtins: readonly BuiltinPuzzle[]): Promise<string[]> {
+    const { puzzles, blobs } = this.#deps;
+    const stored: string[] = [];
+    for (const [i, builtin] of builtins.entries()) {
+      if (puzzles.get(builtin.id) !== null) continue;
+      try {
+        const puzzle = parsePuzzle(builtin.wire);
+        const result = verify(puzzle);
+        if (result.status !== "unique") throw new Error(`${result.status}, not one solution`);
+        const solutionKey = `puzzles/${builtin.id}/solution.txt`;
+        await blobs.put(solutionKey, encodeEdges(result.solutions[0]), "text/plain");
+        puzzles.insert({
+          id: builtin.id,
+          puzzle,
+          origin: "generated",
+          builtin: true,
+          status: "published",
+          level: puzzleLevel(puzzle),
+          solutionKey,
+          traceKey: null,
+          createdAt: BUILTINS_CREATED_AT - i,
+          creatorId: null,
+          releaseAt: null,
+        });
+        stored.push(builtin.id);
+      } catch (err) {
+        console.error(`Could not store built-in puzzle ${builtin.id}:`, err);
+      }
+    }
+    return stored;
+  }
+
   async #save(
     id: string,
     puzzle: Puzzle,
@@ -91,6 +147,7 @@ export class PuzzleManager {
       id,
       puzzle,
       origin,
+      builtin: false,
       status: "published",
       level,
       solutionKey,
@@ -131,9 +188,12 @@ export class PuzzleManager {
     return this.#deps.puzzles.setStatus(id, "unpublished");
   }
 
-  /** The newest published puzzles, newest first. */
-  listRecent(limit: number): PuzzleRecord[] {
-    return this.#deps.puzzles.listPublished(limit);
+  /**
+   * The puzzle library: published puzzles that aren't daily puzzles, newest first, filtered and a
+   * page at a time, with each creator's display name and, for a logged-in viewer, their progress.
+   */
+  listLibrary(query: LibraryQuery): LibraryPage {
+    return this.#deps.puzzles.listLibrary(query);
   }
 
   /**

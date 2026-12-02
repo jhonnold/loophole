@@ -38,7 +38,7 @@ const tooMany = problemResponse("Too many requests; `Retry-After` says when to t
 const listRoute = createRoute({
   method: "get",
   path: "/api/users/{userId}/progress",
-  summary: "The logged-in user's unsolved puzzles, most recently saved first",
+  summary: "The logged-in user's unsolved puzzles, most recently saved first, a page at a time",
   security: [{ session: [] }],
   request: { params: UserProgressParamSchema, query: ProgressListQuerySchema },
   responses: {
@@ -144,17 +144,21 @@ export function registerProgressRoutes(app: OpenAPIHono, deps: ProgressRouteDeps
     const { userId } = c.req.valid("param");
     const { user, error } = await owner(c, userId);
     if (error) return error;
-    const items = progress.listInProgress(user.id, c.req.valid("query").limit);
+    const page = progress.listInProgress(user.id, c.req.valid("query"));
     return c.json(
       {
-        items: items.map(({ record, width, height }) => ({
+        items: page.items.map(({ record, width, height, source, level, daily }) => ({
           puzzleId: record.puzzleId,
           width,
           height,
+          source,
+          level,
+          daily,
           elapsedMs: record.elapsedMs,
           assisted: record.assisted,
           updatedAt: iso(record.updatedAt),
         })),
+        total: page.total,
       },
       200,
     );

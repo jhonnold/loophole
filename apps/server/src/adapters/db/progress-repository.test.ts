@@ -26,6 +26,7 @@ function setup() {
       id,
       puzzle: createPuzzle(2, 2),
       origin: "generated",
+      builtin: false,
       status: "published",
       level: "hard",
       solutionKey: `puzzles/${id}/solution.txt`,
@@ -72,14 +73,69 @@ describe("SqliteProgressRepository", () => {
     expect(repo.get("u1", "p1")).toBeNull();
   });
 
-  test("listUnsolved gives one user's unsolved records, newest first, up to the limit", () => {
+  test("listUnsolved gives one user's unsolved records, newest first, a page at a time", () => {
     const { repo } = setup();
     repo.put(record({ puzzleId: "p1", updatedAt: 10 }));
     repo.put(record({ puzzleId: "p2", updatedAt: 30 }));
     repo.put(record({ puzzleId: "p3", updatedAt: 20, solved: true }));
     repo.put(record({ userId: "u2", puzzleId: "p1", updatedAt: 40 }));
-    expect(repo.listUnsolved("u1", 10).map((r) => r.puzzleId)).toEqual(["p2", "p1"]);
-    expect(repo.listUnsolved("u1", 1).map((r) => r.puzzleId)).toEqual(["p2"]);
+    const ids = (offset: number, limit: number) => {
+      const page = repo.listUnsolved("u1", { offset, limit }, 0);
+      return { ids: page.items.map((e) => e.record.puzzleId), total: page.total };
+    };
+    expect(ids(0, 10)).toEqual({ ids: ["p2", "p1"], total: 2 });
+    expect(ids(0, 1)).toEqual({ ids: ["p2"], total: 2 });
+    expect(ids(1, 1)).toEqual({ ids: ["p1"], total: 2 });
+  });
+
+  test("listUnsolved says each puzzle's size, source, level and daily day, and skips puzzles players can't see", () => {
+    const { db, repo } = setup();
+    const puzzles = new SqlitePuzzleRepository(db);
+    const base = {
+      puzzle: createPuzzle(3, 2),
+      origin: "generated" as const,
+      builtin: false,
+      status: "published" as const,
+      level: "easy" as const,
+      traceKey: null,
+      createdAt: 0,
+      creatorId: null,
+      releaseAt: null,
+    };
+    puzzles.insert({ ...base, id: "small-7", builtin: true, solutionKey: "k" });
+    puzzles.insert({ ...base, id: "made", origin: "submitted", level: "hard", solutionKey: "k" });
+    puzzles.insert({ ...base, id: "daily-old", releaseAt: 1000, solutionKey: "k" });
+    puzzles.insert({ ...base, id: "daily-new", releaseAt: 5000, solutionKey: "k" });
+    puzzles.insert({ ...base, id: "pulled", status: "unpublished", solutionKey: "k" });
+    db.run(
+      "INSERT INTO dailies (day, size, attempt, job_id, puzzle_id, created_at) VALUES ('2026-11-28', 7, 0, 'j1', 'daily-old', 0), ('2026-12-02', 7, 0, 'j2', 'daily-new', 0)",
+    );
+    const edges = "0".repeat(17);
+    let at = 0;
+    for (const puzzleId of ["small-7", "made", "daily-old", "daily-new", "pulled"]) {
+      repo.put(record({ puzzleId, edges, updatedAt: ++at }));
+    }
+    const page = repo.listUnsolved("u1", { offset: 0, limit: 10 }, 4000);
+    expect(page.total).toBe(3);
+    expect(
+      page.items.map(({ record, ...rest }) => ({ puzzleId: record.puzzleId, ...rest })),
+    ).toEqual([
+      {
+        puzzleId: "daily-old",
+        width: 3,
+        height: 2,
+        source: "generated",
+        level: "easy",
+        daily: { day: "2026-11-28", size: 7 },
+      },
+      { puzzleId: "made", width: 3, height: 2, source: "submitted", level: "hard", daily: null },
+      { puzzleId: "small-7", width: 3, height: 2, source: "builtin", level: "easy", daily: null },
+    ]);
+    // Once today's daily is out, it is listed too.
+    expect(repo.listUnsolved("u1", { offset: 0, limit: 1 }, 5000)).toMatchObject({
+      total: 4,
+      items: [{ record: { puzzleId: "daily-new" } }],
+    });
   });
 
   test("deleting the user deletes their progress (NFR-6)", () => {

@@ -39,7 +39,7 @@ function clientFor(routes: Record<string, [number, unknown]>) {
 }
 
 describe("apiSource", () => {
-  test("list maps the server's recent puzzles to summaries", async () => {
+  test("list maps the server's recent puzzles to summaries, leaving out built-in ones", async () => {
     const { client, urls } = clientFor({
       "/api/puzzles": [
         200,
@@ -50,10 +50,25 @@ describe("apiSource", () => {
               width: 10,
               height: 7,
               origin: "generated",
+              source: "generated",
               level: "medium",
               createdAt: "x",
+              creatorName: null,
+              progress: null,
+            },
+            {
+              id: "tiny-5",
+              width: 5,
+              height: 5,
+              origin: "generated",
+              source: "builtin",
+              level: "hard",
+              createdAt: "x",
+              creatorName: null,
+              progress: null,
             },
           ],
+          total: 2,
         },
       ],
     });
@@ -77,8 +92,19 @@ describe("apiSource", () => {
         200,
         {
           items: [
-            { id: "s1", width: 5, height: 5, origin: "submitted", level: "hard", createdAt: "x" },
+            {
+              id: "s1",
+              width: 5,
+              height: 5,
+              origin: "submitted",
+              source: "submitted",
+              level: "hard",
+              createdAt: "x",
+              creatorName: "tsuru",
+              progress: null,
+            },
           ],
+          total: 1,
         },
       ],
     });

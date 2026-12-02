@@ -1,5 +1,5 @@
 import { z } from "@hono/zod-openapi";
-import { EdgesSchema } from "./schemas.ts";
+import { EdgesSchema, LevelSchema, PuzzleSourceSchema } from "./schemas.ts";
 
 // Request and response bodies of the saved progress routes (progress.ts).
 
@@ -28,6 +28,7 @@ export const PuzzleProgressParamSchema = UserProgressParamSchema.extend({
 });
 
 export const ProgressListQuerySchema = z.object({
+  offset: z.coerce.number().int().min(0).default(0).openapi({ example: 0 }),
   limit: z.coerce.number().int().min(1).max(100).default(20).openapi({ example: 20 }),
 });
 
@@ -94,6 +95,15 @@ export const ProgressSummarySchema = z
     puzzleId: Id,
     width: z.int(),
     height: z.int(),
+    source: PuzzleSourceSchema,
+    level: LevelSchema,
+    daily: z
+      .object({
+        day: z.string().openapi({ example: "2026-11-28", description: "The UTC day." }),
+        size: z.int().openapi({ description: "The size class: the puzzle is size × size." }),
+      })
+      .nullable()
+      .openapi({ description: "Set when the puzzle is a daily puzzle." }),
     elapsedMs: ElapsedMs,
     assisted: z.boolean(),
     updatedAt: Timestamp,
@@ -101,5 +111,8 @@ export const ProgressSummarySchema = z
   .openapi("ProgressSummary");
 
 export const ProgressListSchema = z
-  .object({ items: z.array(ProgressSummarySchema) })
+  .object({
+    items: z.array(ProgressSummarySchema),
+    total: z.int().min(0).openapi({ description: "How many unsolved puzzles there are in all." }),
+  })
   .openapi("ProgressList");

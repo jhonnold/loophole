@@ -20,6 +20,7 @@ function setup() {
       id,
       puzzle: createPuzzle(2, 1, clues),
       origin: "generated",
+      builtin: false,
       status: "published",
       level: "hard",
       solutionKey: "k",

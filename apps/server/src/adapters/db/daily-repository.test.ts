@@ -12,6 +12,7 @@ function setup() {
     id: "j-1",
     puzzle: createPuzzle(2, 2),
     origin: "generated",
+    builtin: false,
     status: "published",
     level: "hard",
     solutionKey: "puzzles/j-1/solution.txt",

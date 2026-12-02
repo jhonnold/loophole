@@ -15,7 +15,7 @@ import type { Env } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { serveStatic } from "hono/bun";
 import { HTTPException } from "hono/http-exception";
-import type { Job, PuzzleRecord } from "../domain.ts";
+import { type Job, type LibraryEntry, type PuzzleRecord, puzzleSource } from "../domain.ts";
 import {
   AttemptNotFoundError,
   CaptchaFailedError,
@@ -99,11 +99,14 @@ const healthRoute = createRoute({
 const listPuzzlesRoute = createRoute({
   method: "get",
   path: "/api/puzzles",
-  summary: "Recent published puzzles, newest first",
+  summary: "The puzzle library: published puzzles, newest first, filtered and a page at a time",
+  description:
+    "Built-in, generated and player-made puzzles; daily puzzles are listed on their own. For a logged-in player each puzzle carries their saved progress, and `status` filters by it.",
   request: { query: PuzzleListQuerySchema },
   responses: {
     200: { description: "Puzzles.", content: { "application/json": { schema: PuzzleListSchema } } },
     400: problemResponse("Invalid query."),
+    401: problemResponse("`status` was given without a login."),
   },
 });
 
@@ -207,9 +210,14 @@ export function createApp(deps: AppDeps): OpenAPIHono {
 
   app.openapi(healthRoute, (c) => c.json({ status: "ok" as const }, 200));
 
-  app.openapi(listPuzzlesRoute, (c) => {
-    const { limit } = c.req.valid("query");
-    return c.json({ items: puzzles.listRecent(limit).map(toPuzzleSummary) }, 200);
+  app.openapi(listPuzzlesRoute, async (c) => {
+    const query = c.req.valid("query");
+    const user = await currentUser(c, deps.sessions);
+    if (user === null && query.status !== undefined) {
+      return problem(c, 401, "Not logged in", { detail: "Log in to filter by status." });
+    }
+    const page = puzzles.listLibrary({ ...query, viewerId: user?.id ?? null });
+    return c.json({ items: page.items.map(toPuzzleSummary), total: page.total }, 200);
   });
 
   app.openapi(getPuzzleRoute, async (c) => {
@@ -326,14 +334,17 @@ function toPuzzleDto(r: PuzzleRecord) {
   };
 }
 
-function toPuzzleSummary(r: PuzzleRecord) {
+function toPuzzleSummary({ record: r, creatorName, progress }: LibraryEntry) {
   return {
     id: r.id,
     width: r.puzzle.grid.width,
     height: r.puzzle.grid.height,
     origin: r.origin,
+    source: puzzleSource(r),
     level: r.level,
     createdAt: iso(r.createdAt),
+    creatorName,
+    progress,
   };
 }
 

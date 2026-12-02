@@ -1,14 +1,13 @@
-import type { FixtureRecord } from "./fixtures.ts";
+import type { BuiltinPuzzle } from "./builtins.ts";
 
 /**
  * Large layout and performance fixtures, written by `apps/web/scripts/large-fixtures.ts`: each is
  * the boundary of a random region with every clue shown. Do not edit by hand.
  */
-export const LARGE_FIXTURES: readonly FixtureRecord[] = [
+export const LARGE_BUILTINS: readonly BuiltinPuzzle[] = [
   {
     id: "large-20",
     name: "Large",
-    subtitle: "Practice · 練習",
     wire: {
       v: 1,
       width: 20,
@@ -20,7 +19,6 @@ export const LARGE_FIXTURES: readonly FixtureRecord[] = [
   {
     id: "big-30",
     name: "Big",
-    subtitle: "Practice · 練習",
     wire: {
       v: 1,
       width: 30,
@@ -32,7 +30,6 @@ export const LARGE_FIXTURES: readonly FixtureRecord[] = [
   {
     id: "huge-40",
     name: "Huge",
-    subtitle: "Practice · 練習",
     wire: {
       v: 1,
       width: 40,
@@ -44,7 +41,6 @@ export const LARGE_FIXTURES: readonly FixtureRecord[] = [
   {
     id: "giant-100",
     name: "Giant",
-    subtitle: "Practice · 練習",
     wire: {
       v: 1,
       width: 100,

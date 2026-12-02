@@ -5,11 +5,14 @@ import type {
   AttemptRecord,
   DailyRecord,
   IdentityRecord,
+  InProgressPage,
   Job,
   JobInput,
   JobKind,
   JobResult,
   LeaderboardSlice,
+  LibraryPage,
+  LibraryQuery,
   ProgressRecord,
   PuzzleRecord,
   PuzzleStatus,
@@ -37,8 +40,12 @@ export interface PuzzleRepository {
   /** Stores a new puzzle. Does nothing when a puzzle with this id already exists. */
   insert(record: PuzzleRecord): void;
   get(id: string): PuzzleRecord | null;
-  /** Published puzzles, newest first. */
-  listPublished(limit: number): PuzzleRecord[];
+  /**
+   * The puzzle library: published puzzles that aren't daily puzzles and pass the query's filters,
+   * newest first, one page of them with the creator's display name and the viewer's progress, and
+   * how many match in all.
+   */
+  listLibrary(query: LibraryQuery): LibraryPage;
   /** A stored puzzle, published or not, with the same size and clues as `puzzle`; null if none. */
   findByClues(puzzle: Puzzle): PuzzleRecord | null;
   /** Returns false when there is no puzzle with this id. */
@@ -239,8 +246,16 @@ export interface ProgressRepository {
   /** Stores `record`, replacing any record for the same user and puzzle. */
   put(record: ProgressRecord): void;
   delete(userId: string, puzzleId: string): void;
-  /** The user's unsolved records, most recently updated first. */
-  listUnsolved(userId: string, limit: number): ProgressRecord[];
+  /**
+   * One page of the user's unsolved records on puzzles players can see at `now` (published, and
+   * released for a daily puzzle), most recently updated first, with their puzzles' size, source,
+   * level and daily day; and how many there are in all.
+   */
+  listUnsolved(
+    userId: string,
+    page: { readonly offset: number; readonly limit: number },
+    now: number,
+  ): InProgressPage;
 }
 
 /** How a pending submission ended. */

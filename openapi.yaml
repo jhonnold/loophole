@@ -30,8 +30,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PuzzleSummary"
+        total:
+          type: integer
+          minimum: 0
+          description: How many puzzles match the filters in all.
       required:
         - items
+        - total
     PuzzleSummary:
       type: object
       properties:
@@ -49,24 +54,51 @@ components:
           maximum: 100
         origin:
           $ref: "#/components/schemas/PuzzleOrigin"
+        source:
+          $ref: "#/components/schemas/PuzzleSource"
         level:
           $ref: "#/components/schemas/Level"
         createdAt:
           type: string
           format: date-time
           example: 2026-10-25T12:00:00.000Z
+        creatorName:
+          type:
+            - string
+            - "null"
+          description: The display name of the player who made it; null when there is no
+            creator or they chose no name.
+        progress:
+          anyOf:
+            - $ref: "#/components/schemas/PuzzleProgress"
+            - type: "null"
+          description: The logged-in player's saved board; null for a guest or when
+            nothing is saved.
       required:
         - id
         - width
         - height
         - origin
+        - source
         - level
         - createdAt
+        - creatorName
+        - progress
     PuzzleOrigin:
       type: string
       enum:
         - generated
         - submitted
+      description: How the puzzle was stored. Built-in puzzles are stored as
+        generated; see `source`.
+    PuzzleSource:
+      type: string
+      enum:
+        - builtin
+        - generated
+        - submitted
+      description: "Where a library puzzle comes from: built in to Loophole, generated
+        by the server, or made by a player."
     Level:
       type: string
       enum:
@@ -76,6 +108,19 @@ components:
       description: "Difficulty level (PRD FR-7): which rules the generator's solver
         may use and how many clues stay, easiest first. Hints use the puzzle's
         level. Submitted puzzles count as hard."
+    PuzzleProgress:
+      type: object
+      properties:
+        solved:
+          type: boolean
+        elapsedMs:
+          type: integer
+          minimum: 0
+          description: Play time on the saved attempt.
+      required:
+        - solved
+        - elapsedMs
+      description: The logged-in player's saved board, in short.
     Problem:
       type: object
       properties:
@@ -866,8 +911,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ProgressSummary"
+        total:
+          type: integer
+          minimum: 0
+          description: How many unsolved puzzles there are in all.
       required:
         - items
+        - total
     ProgressSummary:
       type: object
       properties:
@@ -879,6 +929,26 @@ components:
           type: integer
         height:
           type: integer
+        source:
+          $ref: "#/components/schemas/PuzzleSource"
+        level:
+          $ref: "#/components/schemas/Level"
+        daily:
+          type:
+            - object
+            - "null"
+          properties:
+            day:
+              type: string
+              example: 2026-11-28
+              description: The UTC day.
+            size:
+              type: integer
+              description: "The size class: the puzzle is size × size."
+          required:
+            - day
+            - size
+          description: Set when the puzzle is a daily puzzle.
         elapsedMs:
           type: integer
           minimum: 0
@@ -894,6 +964,9 @@ components:
         - puzzleId
         - width
         - height
+        - source
+        - level
+        - daily
         - elapsedMs
         - assisted
         - updatedAt
@@ -1604,8 +1677,65 @@ paths:
                 $ref: "#/components/schemas/Health"
   /api/puzzles:
     get:
-      summary: Recent published puzzles, newest first
+      summary: "The puzzle library: published puzzles, newest first, filtered and a
+        page at a time"
+      description: Built-in, generated and player-made puzzles; daily puzzles are
+        listed on their own. For a logged-in player each puzzle carries their
+        saved progress, and `status` filters by it.
       parameters:
+        - schema:
+            type: string
+            enum:
+              - 5-7
+              - 8-15
+              - 16-30
+              - 31-100
+            description: Boards whose larger side is in this range. The smallest range also
+              takes boards under 5.
+          required: false
+          description: Boards whose larger side is in this range. The smallest range also
+            takes boards under 5.
+          name: size
+          in: query
+        - schema:
+            type: string
+            enum:
+              - easy
+              - medium
+              - hard
+          required: false
+          name: level
+          in: query
+        - schema:
+            $ref: "#/components/schemas/PuzzleSource"
+          required: false
+          description: "Where a library puzzle comes from: built in to Loophole, generated
+            by the server, or made by a player."
+          name: source
+          in: query
+        - schema:
+            type: string
+            enum:
+              - not-started
+              - in-progress
+              - solved
+            description: "The logged-in player's standing: no saved board, an unsolved one,
+              or solved. Guests get 401."
+          required: false
+          description: "The logged-in player's standing: no saved board, an unsolved one,
+            or solved. Guests get 401."
+          name: status
+          in: query
+        - schema:
+            type:
+              - integer
+              - "null"
+            minimum: 0
+            default: 0
+            example: 0
+          required: false
+          name: offset
+          in: query
         - schema:
             type: integer
             minimum: 1
@@ -1624,6 +1754,12 @@ paths:
                 $ref: "#/components/schemas/PuzzleList"
         "400":
           description: Invalid query.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "`status` was given without a login."
           content:
             application/problem+json:
               schema:
@@ -2115,7 +2251,8 @@ paths:
                 $ref: "#/components/schemas/Problem"
   /api/users/{userId}/progress:
     get:
-      summary: The logged-in user's unsolved puzzles, most recently saved first
+      summary: The logged-in user's unsolved puzzles, most recently saved first, a
+        page at a time
       security:
         - session: []
       parameters:
@@ -2128,6 +2265,16 @@ paths:
           description: Must be the logged-in user's id; anything else is refused with 403.
           name: userId
           in: path
+        - schema:
+            type:
+              - integer
+              - "null"
+            minimum: 0
+            default: 0
+            example: 0
+          required: false
+          name: offset
+          in: query
         - schema:
             type: integer
             minimum: 1

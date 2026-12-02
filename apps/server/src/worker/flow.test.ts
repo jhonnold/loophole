@@ -160,7 +160,7 @@ describe("a submission from queue to verdict (PRD FR-27)", () => {
       verdict: "multiple",
     });
     expect(submissions.get(impossible.id, "u1")).toMatchObject({ verdict: "none" });
-    expect(puzzles.listRecent(10)).toEqual([]);
+    expect(puzzles.listLibrary({ viewerId: null, offset: 0, limit: 10 }).total).toBe(0);
   });
 
   test("a check stopped at the job's time limit is rejected as unknown", async () => {

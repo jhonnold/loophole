@@ -26,6 +26,7 @@ function setup() {
       id,
       puzzle: createPuzzle(2, 2, [2, 2, 2, 2]),
       origin: "generated",
+      builtin: false,
       status,
       level: "hard",
       solutionKey: `puzzles/${id}/solution.txt`,
@@ -35,7 +36,7 @@ function setup() {
       releaseAt: null,
     });
   }
-  const progress = new FakeProgressRepository();
+  const progress = new FakeProgressRepository(repo);
   const puzzles = new PuzzleManager({ puzzles: repo, blobs: new MemoryBlobStore(), clock });
   const manager = new ProgressManager({ progress, puzzles, clock });
   return { clock, progress, manager };
@@ -239,7 +240,7 @@ describe("ProgressManager", () => {
     }
   });
 
-  test("lists unsolved records newest first, with the puzzle's size", () => {
+  test("lists unsolved records newest first, with the puzzle's size, a page at a time", () => {
     const { manager, clock, progress } = setup();
     manager.save("u1", "p1", input(ONE_LINE, null));
     clock.advance(10);
@@ -248,12 +249,16 @@ describe("ProgressManager", () => {
     manager.save("u2", "p1", input(ONE_LINE, null));
     // A record left on a puzzle that was unpublished later is skipped.
     progress.put({ ...manager.save("u1", "p1", input(EMPTY, 1)).record, puzzleId: "hidden" });
-    const list = manager.listInProgress("u1", 10);
-    expect(list.map((s) => [s.record.puzzleId, s.width, s.height])).toEqual([
-      ["p1", 2, 2],
-      ["p2", 2, 2],
+    const list = manager.listInProgress("u1", { offset: 0, limit: 10 });
+    expect(list.total).toBe(2);
+    expect(list.items.map((s) => [s.record.puzzleId, s.width, s.height, s.source])).toEqual([
+      ["p1", 2, 2, "generated"],
+      ["p2", 2, 2, "generated"],
     ]);
+    const second = manager.listInProgress("u1", { offset: 1, limit: 1 });
+    expect([second.total, second.items.map((s) => s.record.puzzleId)]).toEqual([2, ["p2"]]);
     manager.save("u1", "p1", input(SOLVED, 2));
-    expect(manager.listInProgress("u1", 10).map((s) => s.record.puzzleId)).toEqual(["p2"]);
+    const after = manager.listInProgress("u1", { offset: 0, limit: 10 });
+    expect([after.total, after.items.map((s) => s.record.puzzleId)]).toEqual([1, ["p2"]]);
   });
 });

@@ -5,15 +5,20 @@ import {
   type AttemptRecord,
   type DailyRecord,
   type IdentityRecord,
+  type InProgressPage,
   JOB_PRIORITY,
   type Job,
   type LeaderboardEntry,
   type LeaderboardSlice,
+  type LibraryPage,
+  type LibraryQuery,
   type ProgressRecord,
   type PuzzleRecord,
   type PuzzleStatus,
+  puzzleSource,
   type ReportRecord,
   type SessionRecord,
+  SIZE_BUCKETS,
   type SubmissionRecord,
   type SubmissionVerdict,
   type Task,
@@ -76,11 +81,28 @@ export class FakePuzzleRepository implements PuzzleRepository {
     return this.records.get(id) ?? null;
   }
 
-  listPublished(limit: number): PuzzleRecord[] {
-    return [...this.records.values()]
+  /**
+   * Filters by size, level and source like the SQL. It knows no display names or progress: entries
+   * have neither, so every puzzle counts as not started.
+   */
+  listLibrary(query: LibraryQuery): LibraryPage {
+    const bucket = query.size === undefined ? null : SIZE_BUCKETS[query.size];
+    const matching = [...this.records.values()]
       .filter((r) => r.status === "published" && r.releaseAt === null)
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .slice(0, limit);
+      .filter((r) => {
+        const side = Math.max(r.puzzle.grid.width, r.puzzle.grid.height);
+        return bucket === null || (side >= bucket.minSide && side <= bucket.maxSide);
+      })
+      .filter((r) => query.level === undefined || r.level === query.level)
+      .filter((r) => query.source === undefined || puzzleSource(r) === query.source)
+      .filter((_) => query.status === undefined || query.status === "not-started")
+      .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1));
+    return {
+      items: matching
+        .slice(query.offset, query.offset + query.limit)
+        .map((record) => ({ record, creatorName: null, progress: null })),
+      total: matching.length,
+    };
   }
 
   findByClues(puzzle: Puzzle): PuzzleRecord | null {
@@ -466,8 +488,11 @@ export class FakeAccountTokenRepository implements AccountTokenRepository {
   }
 }
 
+/** Saved progress in a map. Listing looks puzzles up in `puzzles`; none is a daily puzzle. */
 export class FakeProgressRepository implements ProgressRepository {
   readonly records = new Map<string, ProgressRecord>();
+
+  constructor(private readonly puzzles: PuzzleRepository) {}
 
   get(userId: string, puzzleId: string): ProgressRecord | null {
     return this.records.get(`${userId}/${puzzleId}`) ?? null;
@@ -481,11 +506,21 @@ export class FakeProgressRepository implements ProgressRepository {
     this.records.delete(`${userId}/${puzzleId}`);
   }
 
-  listUnsolved(userId: string, limit: number): ProgressRecord[] {
-    return [...this.records.values()]
+  listUnsolved(
+    userId: string,
+    page: { offset: number; limit: number },
+    now: number,
+  ): InProgressPage {
+    const items = [...this.records.values()]
       .filter((r) => r.userId === userId && !r.solved)
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .slice(0, limit);
+      .flatMap((record) => {
+        const p = this.puzzles.get(record.puzzleId);
+        if (p?.status !== "published" || (p.releaseAt !== null && p.releaseAt > now)) return [];
+        const { width, height } = p.puzzle.grid;
+        return [{ record, width, height, source: puzzleSource(p), level: p.level, daily: null }];
+      });
+    return { items: items.slice(page.offset, page.offset + page.limit), total: items.length };
   }
 }
 

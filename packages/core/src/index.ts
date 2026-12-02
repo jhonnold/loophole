@@ -1,5 +1,6 @@
 export * from "./analyze.ts";
 export * from "./bruteforce.ts";
+export * from "./builtins.ts";
 export * from "./format.ts";
 export * from "./generate.ts";
 export * from "./grid.ts";
