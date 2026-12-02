@@ -108,7 +108,7 @@ test("progress follows the account to another browser (FR-21)", async ({
   // Another browser, with nothing stored: the home page offers the puzzle, and it opens as left.
   const other = await (await browser.newContext()).newPage();
   await logIn(other, email);
-  await other.getByRole("link", { name: /5×5.*In progress/ }).click();
+  await other.getByRole("link", { name: /^Practice · \w+ 5×5 \d\d:\d\d$/ }).click();
   await expect(other).toHaveURL(`/play/${puzzleId}`);
   await expect(lines(other)).toHaveCount(1);
   await drawAndSync(other, 5, 4);

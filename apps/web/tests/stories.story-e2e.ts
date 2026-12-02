@@ -170,7 +170,7 @@ test("as a player, I can leave a puzzle and resume it on another device", async 
 
   const laptop = await newPage(browser, DESKTOP);
   await logIn(laptop, email);
-  await laptop.getByRole("link", { name: /5×5.*In progress/ }).click();
+  await laptop.getByRole("link", { name: /^Practice · \w+ 5×5 \d\d:\d\d$/ }).click();
   await expect(laptop).toHaveURL(`/play/${id}`);
   await expect(lines(laptop)).toHaveCount(1);
   await laptop.context().close();
