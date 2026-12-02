@@ -16,17 +16,36 @@ The artboards came from a Claude design canvas. Their format is `<x-dc>` markup 
 
 ## Screens
 
+Sizes are the artboards' sizes on the canvas. Phone pages taller than 664 scroll; the desktop boards are fluid and shown at 1440 wide.
+
 | File | Size | Shows | PRD |
 |---|---|---|---|
-| `Main.dc.html` | 1280×1680 | Style sheet: logo, colours, type, board anatomy, components | §13, NFR-5 |
-| `Home.dc.html` | 390 wide, scrolls | Today's daily puzzles as book covers, streak, practice | FR-22, FR-24 |
-| `Play.dc.html` | 390×664 | Playable 7×7: tap to cycle edges, undo/redo, clear, pause, timer, errors, hints, solve detection | FR-12–17 |
-| `Hint.dc.html` | 390×664 | Hint card, with the rule pattern drawn small | FR-12 |
-| `Solved.dc.html` | 390 wide, scrolls | Solved stamp, time, rank, leaderboard for the area bucket | FR-23, FR-24 |
-| `Night.dc.html` | 390×664 | Dark theme, zoomed 10×10 with overview map and two rule errors | FR-13, FR-15, FR-16 |
-| `Small.dc.html` | 360×560 | Smallest supported phone: 7×7 at 44px cells | NFR-2, FR-13 |
-| `Desktop.dc.html` | fluid, 1440 shown | Desktop play with keyboard cursor and shortcuts | NFR-5 |
-| `Editor.dc.html` | fluid, 1440 shown | Puzzle editor; verifier reports `multiple` with both answers | FR-26, FR-27 |
+| `Main.dc.html` | 1280×1900 | Style sheet: logo, colours, type, board anatomy (shades included), pieces | §13, NFR-5 |
+| `Home.dc.html` | 390×1960 | Home: today's daily puzzles as book covers, streak, Continue, Practice, the built-in library | FR-21, FR-22, FR-24 |
+| `Play.dc.html` | 390×664 | Playable 7×7 practice: tap to cycle edges, undo/redo, Shade, Hint, clear, pause, timer, errors, solve detection, print | FR-12–17 |
+| `Hint.dc.html` | 390×664 | Hint card with steps, apply or draw it yourself; the rule pattern at 72px | FR-12 |
+| `Solved.dc.html` | 390×1060 | Ranked daily solved: stamp, time, rank, best, leaderboard for the area bucket | FR-23, FR-24 |
+| `Night.dc.html` | 390×664 | Dark theme, zoomed 10×10 filling the spare height, overview map and two rule errors | FR-13, FR-15, FR-16 |
+| `Small.dc.html` | 360×560 | Smallest supported phone: 7×7 at 44px cells, shorter tip | NFR-2, FR-13 |
+| `Ranked.dc.html` | 390×664 | Ranked start: one try, the clock runs from Start | FR-17, FR-23, FR-25 |
+| `Techniques.dc.html` | 390×1440 | Techniques: every rule by level, a step at a time | FR-31 |
+| `Account.dc.html` | 390×1220 | Account: name on leaderboards, your puzzles, delete the account | FR-23, FR-27, NFR-6 |
+| `Login.dc.html` | 390×844 | Log in; sign up and reset use the same form | FR-18, FR-20 |
+| `Desktop.dc.html` | fluid, 1440×980 shown | Desktop practice play: keyboard cursor and shortcuts, copy link, report | NFR-5, FR-28 |
+| `Editor.dc.html` | fluid, 1440×900 shown | Puzzle editor; the verifier reports `multiple` with both answers | FR-26, FR-27 |
+| `HomeDesktop.dc.html` | fluid, 1440×1260 shown | Home on a desktop | FR-22, FR-24 |
+| `Leaderboards.dc.html` | fluid, 1440×900 shown | Ranks: leaderboards by size, today or all time | FR-23 |
+
+The last row of the canvas, "Home v2 & Puzzles", is a proposal that follow-up pull requests build. Home v2 replaces `Home` and `HomeDesktop`; the puzzle library has no PRD requirement yet.
+
+| File | Size | Shows | PRD |
+|---|---|---|---|
+| `HomeV2.dc.html` | 390×1430 | Home v2, logged in: streak line, daily covers, resume, Continue with ×, New puzzle, Browse puzzles, Techniques | FR-21, FR-22, FR-24 |
+| `HomeV2Guest.dc.html` | 390×1310 | Home v2 for a guest: sign-up and "New to Slitherlink?" cards, no Continue | FR-22, FR-31 |
+| `InProgress.dc.html` | 390×844 | Every puzzle in progress, newest first, each with × | FR-21 |
+| `HomeV2Desktop.dc.html` | fluid, 1440×900 shown | Home v2 on a desktop, two columns | FR-21, FR-22, FR-24 |
+| `Puzzles.dc.html` | 390×1200 | Puzzles: browse by size, level, source and status | none yet |
+| `PuzzlesDesktop.dc.html` | fluid, 1440×900 shown | Puzzles on a desktop, filters beside the results | none yet |
 
 All puzzles shown are real and have exactly one solution. The editor's example is a real puzzle with one clue removed, which leaves two solutions.
 
@@ -45,8 +64,8 @@ Colours that must be told apart also differ in lightness or shape, not just hue.
 | Errors, seals, the logo's closing stroke | Shu 朱 `#C23B22` | `#F2785E` |
 | Hints, keyboard focus | Ai 藍 `#2E4C8A` | `#8FB1F0` |
 | Solved inside wash | `#F8E1E6` | — |
-| Hint: inside the loop | Ochre `rgb(201 138 30 / 0.3)` | `rgb(232 176 82 / 0.26)` |
-| Hint: outside the loop (hatched, `rgb(30 28 25 / 0.35)` / `rgb(236 228 211 / 0.35)`) | Slate `rgb(92 104 122 / 0.2)` | `rgb(167 175 191 / 0.16)` |
+| Hint and shade: inside the loop | Kohaku (ochre) `rgb(201 138 30 / 0.3)` | `rgb(232 176 82 / 0.26)` |
+| Hint and shade: outside the loop (hatched, `rgb(30 28 25 / 0.35)` / `rgb(236 228 211 / 0.35)`) | Nezumi (slate) `rgb(92 104 122 / 0.2)` | `rgb(167 175 191 / 0.16)` |
 | Hint: sides known only relative to each other (the second hatched the other way) | Ai `rgb(46 76 138 / 0.16)` | `rgb(143 177 240 / 0.2)` |
 | Hint: the marks a side chain runs along | Ai `rgb(46 76 138 / 0.3)` | `rgb(143 177 240 / 0.34)` |
 

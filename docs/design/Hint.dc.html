@@ -22,8 +22,11 @@ a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
     </a>
     <div style="flex: 1 1 auto; display: flex; flex-direction: column; line-height: 1.2">
       <span style="font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 20px">Small · 7×7</span>
-      <span style="font-size: 13px; color: #5B554B; font-weight: 500">Daily · 25 Oct · 今日の問題</span>
+      <span style="font-size: 13px; color: #5B554B; font-weight: 500">Practice · 練習</span>
     </div>
+    <button type="button" aria-label="Print the blank puzzle" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; color: #1E1C19; display: flex; align-items: center; justify-content: center; padding: 0; flex: 0 0 auto">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>
+    </button>
     <div style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 5px 0 14px; box-sizing: border-box; border-radius: 999px; background: #FFFDF8; border: 2px solid #1E1C19; flex: 0 0 auto">
       <span style="font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums">05:47</span>
       <button type="button" aria-label="Pause" style="width: 32px; height: 32px; border-radius: 50%; border: 0; background: #1E1C19; color: #FFFDF8; display: flex; align-items: center; justify-content: center; padding: 0">
@@ -34,7 +37,7 @@ a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
 
   <div style="height: 24px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: #5B554B">
     <span><b style="color: #1E1C19">{{b.analysis.satisfied}}</b> of {{b.analysis.clueCount}} clues satisfied</span>
-    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 6px; background: rgba(46,76,138,0.12); color: #2E4C8A; font-weight: 700; font-size: 13px">Hint used · unranked</span>
+    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 6px; background: rgba(46,76,138,0.12); color: #2E4C8A; font-weight: 700; font-size: 13px">Hint used</span>
   </div>
 
   <div style="align-self: center; flex: 0 0 auto; position: relative; background: #FFFDF8; border: 2px solid #1E1C19; box-shadow: 4px 4px 0 #1E1C19; width: 312px; height: 312px">
@@ -48,30 +51,37 @@ a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
     </div>
   </div>
 
-  <section aria-labelledby="hint-title" style="flex: 1 1 auto; box-sizing: border-box; background: #FFFDF8; border: 2px solid #2E4C8A; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+  <section aria-labelledby="hint-title" style="flex: 1 1 auto; box-sizing: border-box; background: #FFFDF8; border: 2px solid #2E4C8A; border-radius: 10px; padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px">
     <div style="display: flex; gap: 12px; align-items: flex-start">
-      <div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px">
-        <span style="display: flex; align-items: center; gap: 6px; color: #2E4C8A; font-size: 13px; font-weight: 700">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg>
-          ヒント · next forced move
-        </span>
-        <h2 id="hint-title" style="margin: 0; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 20px; line-height: 1.2">Clue saturated</h2>
-        <p style="margin: 0; font-size: 15px; line-height: 1.45">Three sides of the highlighted <b>1</b> are crossed, so its last open side must be its line.</p>
-      </div>
-      <figure style="margin: 0; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px">
-        <div style="position: relative; width: 72px; height: 72px; background: #F4EFE3; border-radius: 6px">
-          <sc-for list="{{rule.washes}}" as="w"><div style="{{w.style}}"></div></sc-for>
-          <sc-for list="{{rule.ghosts}}" as="g"><div style="{{g.style}}">{{g.txt}}</div></sc-for>
-          <sc-for list="{{rule.xs}}" as="x"><div style="{{x.style}}">×</div></sc-for>
-          <sc-for list="{{rule.dots}}" as="d"><div style="{{d.style}}"></div></sc-for>
-          <sc-for list="{{rule.clues}}" as="q"><div style="{{q.style}}">{{q.txt}}</div></sc-for>
+      <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+          <span style="display: flex; align-items: center; gap: 6px; color: #2E4C8A; font-size: 13px; font-weight: 700">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg>
+            ヒント · next forced move
+          </span>
+          <a href="Techniques.dc.html" style="font-size: 13px; font-weight: 700; color: #2E4C8A; text-decoration: underline">More↗</a>
         </div>
-        <figcaption style="font-size: 12px; color: #5B554B">the pattern</figcaption>
-      </figure>
+        <h2 id="hint-title" style="margin: 0; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 20px; line-height: 1.2">Clue saturated</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 1.45">This number needs every side that is still open, so those sides are all lines.</p>
+        <span style="font-size: 12px; font-weight: 700; color: #5B554B">Step 2 of 2</span>
+      </div>
+      <div aria-hidden="true" style="position: relative; flex: 0 0 auto; width: 72px; height: 72px; background: #F4EFE3; border-radius: 6px; margin-top: 22px">
+        <sc-for list="{{rule.washes}}" as="w"><div style="{{w.style}}"></div></sc-for>
+        <sc-for list="{{rule.ghosts}}" as="g"><div style="{{g.style}}">{{g.txt}}</div></sc-for>
+        <sc-for list="{{rule.xs}}" as="x"><div style="{{x.style}}">×</div></sc-for>
+        <sc-for list="{{rule.dots}}" as="d"><div style="{{d.style}}"></div></sc-for>
+        <sc-for list="{{rule.clues}}" as="q"><div style="{{q.style}}">{{q.txt}}</div></sc-for>
+      </div>
     </div>
-    <div style="display: flex; gap: 10px; margin-top: auto">
-      <button type="button" style="flex: 1 1 0; height: 48px; border-radius: 999px; border: 0; background: #2E4C8A; color: #FFFDF8; font-family: inherit; font-size: 16px; font-weight: 700">Apply move</button>
-      <button type="button" style="flex: 1 1 0; height: 48px; border-radius: 999px; border: 2px solid #1E1C19; background: transparent; color: #1E1C19; font-family: inherit; font-size: 16px; font-weight: 700">I'll draw it</button>
+    <div style="display: flex; align-items: center; gap: 8px; margin-top: auto">
+      <button type="button" aria-label="Previous step" style="flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #2E4C8A; background: transparent; color: #2E4C8A; display: flex; align-items: center; justify-content: center; padding: 0">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button type="button" style="flex: 1 1 0; height: 44px; border-radius: 999px; border: 0; background: #2E4C8A; color: #FFFDF8; font-family: inherit; font-size: 15px; font-weight: 700">Apply move</button>
+      <button type="button" style="flex: 1 1 0; height: 44px; border-radius: 999px; border: 2px solid #1E1C19; background: transparent; color: #1E1C19; font-family: inherit; font-size: 15px; font-weight: 700">I'll draw it</button>
+      <button type="button" aria-label="Next step" disabled style="flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #DDD3C0; background: transparent; color: #A69E90; display: flex; align-items: center; justify-content: center; padding: 0">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
     </div>
   </section>
 </div>

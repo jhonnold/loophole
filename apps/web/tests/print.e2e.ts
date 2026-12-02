@@ -20,7 +20,7 @@ async function stubPrint(page: Page) {
 }
 
 const sheet = (page: Page) => page.locator("body > .print-sheet");
-const printButton = (page: Page) => page.getByRole("button", { name: "Print puzzle" });
+const printButton = (page: Page) => page.getByRole("button", { name: "Print the blank puzzle" });
 
 for (const viewport of [
   { width: 360, height: 560 },

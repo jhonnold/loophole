@@ -24,8 +24,11 @@ a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
       </a>
       <div style="flex: 1 1 auto; display: flex; flex-direction: column; line-height: 1.2">
         <span style="font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 20px">Small · 7×7</span>
-        <span style="font-size: 13px; color: #5B554B; font-weight: 500">Daily · 25 Oct · 今日の問題</span>
+        <span style="font-size: 13px; color: #5B554B; font-weight: 500">Practice · 練習</span>
       </div>
+      <button type="button" aria-label="Print the blank puzzle" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; color: #1E1C19; display: flex; align-items: center; justify-content: center; padding: 0; flex: 0 0 auto; cursor: pointer">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>
+      </button>
       <div style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 5px 0 14px; box-sizing: border-box; border-radius: 999px; background: #FFFDF8; border: 2px solid #1E1C19; flex: 0 0 auto">
         <span style="font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums">{{clock}}</span>
         <button type="button" aria-label="{{pauseLabel}}" onClick="{{togglePause}}" style="width: 32px; height: 32px; border-radius: 50%; border: 0; background: #1E1C19; color: #FFFDF8; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer">
@@ -38,7 +41,7 @@ a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
     <div style="height: 24px; display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: #5B554B">
       <span><b style="color: #1E1C19">{{satisfied}}</b> of {{clueCount}} clues satisfied</span>
       <sc-if value="{{assisted}}" hint-placeholder-val="{{ false }}">
-        <span style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 6px; background: rgba(46,76,138,0.12); color: #2E4C8A; font-weight: 700; font-size: 13px">Hint used · unranked</span>
+        <span style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 6px; background: rgba(46,76,138,0.12); color: #2E4C8A; font-weight: 700; font-size: 13px">Hint used</span>
       </sc-if>
     </div>
 
@@ -52,6 +55,7 @@ a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
         <sc-for list="{{b.clues}}" as="q"><div style="{{q.style}}">{{q.txt}}</div></sc-for>
         <sc-for list="{{b.rings}}" as="rg"><div style="{{rg.style}}"></div></sc-for>
         <sc-for list="{{b.hits}}" as="hb"><button type="button" aria-label="{{hb.label}}" style="{{hb.style}}" onClick="{{hb.tap}}"></button></sc-for>
+        <sc-for list="{{b.cellHits}}" as="cb"><button type="button" aria-label="{{cb.label}}" style="{{cb.style}}" onClick="{{cb.tap}}"></button></sc-for>
       </div>
       <sc-if value="{{paused}}" hint-placeholder-val="{{ false }}">
         <div style="position: absolute; inset: 0; background: #FFFDF8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px">
@@ -74,7 +78,7 @@ a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
             <span style="font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 22px">Solved in {{clock}}</span>
             <span style="font-size: 14px; color: #5B554B">{{solvedNote}}</span>
           </div>
-          <a href="Solved.dc.html" style="flex: 0 0 auto; height: 44px; padding: 0 18px; border-radius: 999px; background: #1E1C19; color: #FFFDF8; display: flex; align-items: center; font-weight: 700; font-size: 15px">Ranks</a>
+          <button type="button" onClick="{{startOver}}" style="flex: 0 0 auto; height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: #1E1C19; color: #FFFDF8; font-family: inherit; font-weight: 700; font-size: 15px; cursor: pointer">Start over</button>
         </div>
       </sc-if>
       <sc-if value="{{showError}}" hint-placeholder-val="{{ false }}">
@@ -84,25 +88,32 @@ a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
         </div>
       </sc-if>
       <sc-if value="{{showHint}}" hint-placeholder-val="{{ false }}">
-        <div style="flex: 1 1 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 10px; background: #FFFDF8; border: 2px solid #2E4C8A">
-          <div style="display: flex; align-items: center; gap: 8px; color: #2E4C8A; font-size: 14px; font-weight: 700">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg>
-            ヒント · {{hintRule}}
+        <section aria-labelledby="play-hint-title" style="flex: 1 1 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-radius: 10px; background: #FFFDF8; border: 2px solid #2E4C8A">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+            <span style="display: flex; align-items: center; gap: 6px; color: #2E4C8A; font-size: 13px; font-weight: 700">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg>
+              ヒント · next forced move
+            </span>
+            <a href="Techniques.dc.html" style="font-size: 13px; font-weight: 700; color: #2E4C8A; text-decoration: underline">More↗</a>
           </div>
-          <span style="font-size: 14px; line-height: 1.45">{{hintText}}</span>
+          <span id="play-hint-title" style="font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 19px; line-height: 1.2">{{hintRule}}</span>
+          <span style="font-size: 14px; line-height: 1.4">{{hintText}}</span>
           <div style="display: flex; gap: 8px; margin-top: auto">
             <sc-if value="{{hintCanApply}}" hint-placeholder-val="{{ true }}">
               <button type="button" onClick="{{applyHint}}" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: #2E4C8A; color: #FFFDF8; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer">Apply move</button>
             </sc-if>
-            <button type="button" onClick="{{dismissHint}}" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 2px solid #DDD3C0; background: transparent; color: #1E1C19; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer">Got it</button>
+            <button type="button" onClick="{{dismissHint}}" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 2px solid #1E1C19; background: transparent; color: #1E1C19; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer">I'll draw it</button>
           </div>
-        </div>
+        </section>
       </sc-if>
       <sc-if value="{{showIdle}}" hint-placeholder-val="{{ true }}">
-        <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #5B554B">Tap an edge between two dots: <b style="color: #1E1C19">line</b>, then <b style="color: #1E1C19">×</b>, then empty. Only definite rule breaks are flagged.</p>
+        <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #5B554B">Tap an edge between two dots: <b style="color: #1E1C19">line</b>, then <b style="color: #1E1C19">×</b>, then empty. Drag to draw a run of lines.</p>
+      </sc-if>
+      <sc-if value="{{showShadeIdle}}" hint-placeholder-val="{{ false }}">
+        <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #5B554B">Shading: tap a cell for <b style="color: #1E1C19">inside</b>, then <b style="color: #1E1C19">outside</b>, then none. Drag to shade a run.</p>
       </sc-if>
       <sc-if value="{{showTools}}" hint-placeholder-val="{{ true }}">
-      <nav aria-label="Puzzle tools" style="margin-top: auto; height: 68px; box-sizing: border-box; background: #FFFDF8; border: 2px solid #1E1C19; border-radius: 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px">
+      <nav aria-label="Puzzle tools" style="margin-top: auto; height: 68px; box-sizing: border-box; background: #FFFDF8; border: 2px solid #1E1C19; border-radius: 12px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px">
     <button type="button" onClick="{{undo}}" disabled="{{noUndo}}" style="{{undoStyle}}">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo
     </button>
@@ -111,6 +122,9 @@ a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
     </button>
     <button type="button" onClick="{{askHint}}" disabled="{{noHint}}" style="{{hintStyle}}">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg>Hint
+    </button>
+    <button type="button" onClick="{{toggleShade}}" aria-pressed="{{shading}}" style="{{shadeStyle}}">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 14l10-10M4 20L20 4M10 20l10-10"/></svg>Shade
     </button>
     <button type="button" onClick="{{clear}}" disabled="{{noClear}}" style="{{clearStyle}}">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Clear
@@ -203,7 +217,7 @@ function lpSimpleHint(p, s) {
   for (r = 0; r < H; r++) for (c = 0; c < W; c++) {
     if (p.clue[r * W + c] !== 0) continue;
     n = lpTally(p, s, lpCellEdges(p, r, c));
-    if (n.open.length) return { rule: 'Zero', cells: [r * W + c], edges: setAll(n.open, 2), text: 'A 0 has no lines around it, so every side of this cell gets a cross.' };
+    if (n.open.length) return { rule: 'A zero', cells: [r * W + c], edges: setAll(n.open, 2), text: 'A 0 has no lines around it, so all four of its sides are crossed.' };
   }
   for (r = 0; r < H; r++) for (c = 0; c < W; c++) {
     if (p.clue[r * W + c] !== 3 || !cornerOf(r, c)) continue;
@@ -211,17 +225,17 @@ function lpSimpleHint(p, s) {
       var d = lpEdgeDots(p, e[0], e[1]);
       return d.some(function (x) { return (x[0] === 0 || x[0] === H) && (x[1] === 0 || x[1] === W); });
     }).filter(function (e) { return s[e[0]][e[1]] === 0; });
-    if (outer.length) return { rule: '3 in a corner', cells: [r * W + c], edges: setAll(outer, 1), text: 'The corner dot can only be reached by these two sides. A 3 skips just one side, so both corner sides are lines.' };
+    if (outer.length) return { rule: '3 in a corner', cells: [r * W + c], edges: setAll(outer, 1), text: 'The loop cannot enter this corner from outside, and a 3 must use at least one side there, so both are lines.' };
   }
   for (r = 0; r < H; r++) for (c = 0; c < W; c++) {
     if (p.clue[r * W + c] !== 3) continue;
     if (c + 1 < W && p.clue[r * W + c + 1] === 3) {
       var ev = [['v', r * (W + 1) + c], ['v', r * (W + 1) + c + 1], ['v', r * (W + 1) + c + 2]].filter(function (e) { return s.v[e[1]] === 0; });
-      if (ev.length) return { rule: 'Adjacent 3s', cells: [r * W + c, r * W + c + 1], edges: setAll(ev, 1), text: 'Two 3s side by side always take the wall between them and both outer walls parallel to it.' };
+      if (ev.length) return { rule: '3s side by side', cells: [r * W + c, r * W + c + 1], edges: setAll(ev, 1), text: 'Two 3s side by side always take the wall between them and both outer walls parallel to it.' };
     }
     if (r + 1 < H && p.clue[(r + 1) * W + c] === 3) {
       var eh = [['h', r * W + c], ['h', (r + 1) * W + c], ['h', (r + 2) * W + c]].filter(function (e) { return s.h[e[1]] === 0; });
-      if (eh.length) return { rule: 'Adjacent 3s', cells: [r * W + c, (r + 1) * W + c], edges: setAll(eh, 1), text: 'Two stacked 3s always take the wall between them and both outer walls parallel to it.' };
+      if (eh.length) return { rule: '3s side by side', cells: [r * W + c, (r + 1) * W + c], edges: setAll(eh, 1), text: 'Two stacked 3s always take the wall between them and both outer walls parallel to it.' };
     }
   }
   for (r = 0; r < H; r++) for (c = 0; c < W; c++) {
@@ -229,15 +243,15 @@ function lpSimpleHint(p, s) {
     if (k === null) continue;
     n = lpTally(p, s, lpCellEdges(p, r, c));
     if (!n.open.length) continue;
-    if (n.line === k) return { rule: 'Clue satisfied', cells: [r * W + c], edges: setAll(n.open, 2), text: k === 1 ? 'This 1 already has its line, so its other sides are crossed.' : 'This ' + k + ' already has ' + k + ' lines, so its open sides are crossed.' };
-    if (n.line + n.open.length === k) return { rule: 'Clue saturated', cells: [r * W + c], edges: setAll(n.open, 1), text: k === 1 ? 'Three sides of this 1 are crossed, so the last open side must be its line.' : 'This ' + k + ' has only ' + k + ' sides that are not crossed, so all of them are lines.' };
+    if (n.line === k) return { rule: 'Clue complete', cells: [r * W + c], edges: setAll(n.open, 2), text: 'This number already has that many lines around it, so its remaining sides are crossed.' };
+    if (n.line + n.open.length === k) return { rule: 'Clue saturated', cells: [r * W + c], edges: setAll(n.open, 1), text: 'This number needs every side that is still open, so those sides are all lines.' };
   }
   for (r = 0; r <= H; r++) for (c = 0; c <= W; c++) {
     n = lpTally(p, s, lpDotEdges(p, r, c));
     if (!n.open.length) continue;
-    if (n.line === 2) return { rule: 'Dot already used', dots: [r * (W + 1) + c], edges: setAll(n.open, 2), text: 'Two lines already meet at this dot. A loop never branches, so the other ways out are crossed.' };
-    if (n.line === 1 && n.open.length === 1) return { rule: 'Keep going', dots: [r * (W + 1) + c], edges: setAll(n.open, 1), text: 'A line arrives at this dot and has only one way to continue.' };
-    if (n.line === 0 && n.open.length === 1) return { rule: 'Dead end', dots: [r * (W + 1) + c], edges: setAll(n.open, 2), text: 'Only one way in or out of this dot is left, so a line here would dead-end.' };
+    if (n.line === 2) return { rule: 'Dot full', dots: [r * (W + 1) + c], edges: setAll(n.open, 2), text: 'Two lines already meet at this dot, so its other edges are crossed.' };
+    if (n.line === 1 && n.open.length === 1) return { rule: 'Line goes on', dots: [r * (W + 1) + c], edges: setAll(n.open, 1), text: 'The line that reaches this dot has to go on, and only one edge is left open.' };
+    if (n.line === 0 && n.open.length === 1) return { rule: 'Dead end', dots: [r * (W + 1) + c], edges: setAll(n.open, 2), text: 'No line reaches this dot and only one edge is open, so the loop cannot pass through it.' };
   }
   var root = lpRoots(p, s), kinds = ['h', 'v'];
   for (var q = 0; q < 2; q++) for (var i = 0; i < s[kinds[q]].length; i++) {
@@ -247,7 +261,7 @@ function lpSimpleHint(p, s) {
     if (ra === null || ra !== rb) continue;
     var trial = { h: s.h.slice(), v: s.v.slice() };
     trial[t][i] = 1;
-    if (!lpAnalyze(p, trial).solved) return { rule: 'No early loop', dots: [d[0][0] * (W + 1) + d[0][1], d[1][0] * (W + 1) + d[1][1]], edges: [[t, i, 2]], text: 'These dots are the two ends of one line. Joining them would close a loop that does not solve the puzzle, so this side is crossed.' };
+    if (!lpAnalyze(p, trial).solved) return { rule: 'No small loops', dots: [d[0][0] * (W + 1) + d[0][1], d[1][0] * (W + 1) + d[1][1]], edges: [[t, i, 2]], text: 'This edge would close a loop while other lines or numbers still need it, so it is crossed.' };
   }
   return null;
 }
@@ -277,8 +291,8 @@ function lpHint(p, s) {
       }
       if (lpBroken(p, trial)) {
         var d = lpEdgeDots(p, t, i);
-        return { rule: 'Look ahead', dots: [d[0][0] * (p.W + 1) + d[0][1], d[1][0] * (p.W + 1) + d[1][1]], edges: [[t, i, 3 - val]],
-          text: val === 1 ? 'Suppose this side were a line: following the forced moves from there breaks a rule, so it must be crossed.' : 'Suppose this side were crossed: following the forced moves from there breaks a rule, so it must be a line.' };
+        return { rule: 'Try and see', dots: [d[0][0] * (p.W + 1) + d[0][1], d[1][0] * (p.W + 1) + d[1][1]], edges: [[t, i, 3 - val]],
+          text: 'Trying the other choice for this edge quickly leads to a contradiction, so it must be this way.' };
       }
     }
   }
@@ -290,7 +304,7 @@ function lpLayout(p, s, o) {
   var hint = o.hint || null;
   var hintCells = {}, hintDots = {};
   if (hint) { (hint.cells || []).forEach(function (i) { hintCells[i] = 1; }); (hint.dots || []).forEach(function (i) { hintDots[i] = 1; }); }
-  var out = { dots: [], clues: [], lines: [], xs: [], washes: [], ghosts: [], hits: [], rings: [] };
+  var out = { dots: [], clues: [], lines: [], xs: [], washes: [], ghosts: [], hits: [], rings: [], cellHits: [] };
   var px = function (n) { return Math.round(n * 10) / 10 + 'px'; };
   for (r = 0; r < H; r++) for (c = 0; c < W; c++) {
     var i = r * W + c, k = p.clue[i];
@@ -298,6 +312,9 @@ function lpLayout(p, s, o) {
     var inside = o.inside && +o.inside[r][c];
     if (hintCells[i]) out.washes.push({ style: 'position:absolute;left:' + px(x + 2) + ';top:' + px(y + 2) + ';width:' + px(S - 4) + ';height:' + px(S - 4) + ';background:' + o.c.hintWash + ';border-radius:3px' });
     else if (inside && a.solved) out.washes.push({ style: 'position:absolute;left:' + px(x) + ';top:' + px(y) + ';width:' + px(S) + ';height:' + px(S) + ';background:' + o.c.solvedWash });
+    var sh = o.shades ? o.shades[i] : 0;
+    if (sh && !a.solved) out.washes.push({ style: 'position:absolute;left:' + px(x + 3) + ';top:' + px(y + 3) + ';width:' + px(S - 6) + ';height:' + px(S - 6) + ';border-radius:3px;background:' + (sh === 1 ? o.c.sideIn : 'repeating-linear-gradient(45deg,' + o.c.sideHatch + ' 0 1.5px,transparent 1.5px 7px),' + o.c.sideOut) });
+    if (o.onShade) out.cellHits.push({ label: 'Cell at row ' + (r + 1) + ', column ' + (c + 1) + ': ' + ['not shaded', 'inside', 'outside'][sh], tap: o.onShade(i), style: 'position:absolute;left:' + px(x) + ';top:' + px(y) + ';width:' + px(S) + ';height:' + px(S) + ';padding:0;margin:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent' });
     if (k === null) continue;
     var err = !!a.errCells[i];
     out.clues.push({ txt: String(k), style: 'position:absolute;left:' + px(x) + ';top:' + px(y) + ';width:' + px(S) + ';height:' + px(S) + ';display:flex;align-items:center;justify-content:center;font-size:' + px(S * 0.56) + ';font-weight:500;line-height:1;pointer-events:none;color:' + (err ? o.c.err : o.c.ink) });
@@ -351,7 +368,8 @@ var START = {
   h: '22212221122020121200022220000020020000002020000002200000',
   v: '22211222121100000022000000220000000002202000000022000000'
 };
-var PAPER = { ink: '#1E1C19', dot: '#1E1C19', line: '#1E1C19', x: '#8C8476', err: '#C23B22', hint: '#2E4C8A', hintWash: 'rgba(46,76,138,0.14)', solvedWash: '#F8E1E6' };
+var PAPER = { ink: '#1E1C19', dot: '#1E1C19', line: '#1E1C19', x: '#8C8476', err: '#C23B22', hint: '#2E4C8A', hintWash: 'rgba(46,76,138,0.16)', solvedWash: '#F8E1E6', sideIn: 'rgba(201,138,30,0.3)', sideOut: 'rgba(92,104,122,0.2)', sideHatch: 'rgba(30,28,25,0.35)' };
+var NO_SHADES = []; for (var z = 0; z < 49; z++) NO_SHADES.push(0);
 var INSIDE = ['0001000', '1101001', '0111101', '0111111', '0111111', '0001011', '0000000'];
 
 class Component extends DCLogic {
@@ -359,7 +377,7 @@ class Component extends DCLogic {
     super(props);
     this.state = {
       h: START.h.split('').map(Number), v: START.v.split('').map(Number),
-      past: [], future: [], hint: null, assisted: false, paused: false, seconds: 252
+      past: [], future: [], hint: null, assisted: false, paused: false, seconds: 252, cells: NO_SHADES.slice(), shading: false
     };
   }
   componentDidMount() {
@@ -380,8 +398,15 @@ class Component extends DCLogic {
     var s = { h: st.h, v: st.v };
     var a = lpAnalyze(PUZZLE, s);
     var b = lpLayout(PUZZLE, s, {
-      S: 46, M: 16, t: 5, c: PAPER, analysis: a, inside: INSIDE, hint: st.hint,
-      onTap: function (t, i) {
+      S: 46, M: 16, t: 5, c: PAPER, analysis: a, inside: INSIDE, hint: st.hint, shades: st.cells,
+      onShade: st.shading && !a.solved && !st.paused ? function (i) {
+        return function () {
+          var cells = self.state.cells.slice();
+          cells[i] = (cells[i] + 1) % 3;
+          self.setState({ cells: cells });
+        };
+      } : null,
+      onTap: st.shading ? null : function (t, i) {
         return function () {
           if (self.state.paused || lpAnalyze(PUZZLE, self.state).solved) return;
           var next = { h: self.state.h.slice(), v: self.state.v.slice() };
@@ -409,12 +434,19 @@ class Component extends DCLogic {
       satisfied: a.satisfied, clueCount: a.clueCount,
       assisted: st.assisted, solved: a.solved,
       showSolved: a.solved,
-      solvedNote: st.assisted ? 'Hint used, so this one is unranked.' : 'Ranked in the 49-cell bucket.',
+      solvedNote: 'Saved on this device.',
       showError: !a.solved && !!errorTitle && !st.hint, errorTitle: errorTitle, errorText: errorText,
       showHint: !!st.hint && !a.solved,
       hintRule: st.hint ? st.hint.rule : '', hintText: st.hint ? st.hint.text : '',
       hintCanApply: !!(st.hint && st.hint.edges.length),
-      showIdle: !a.solved && !errorTitle && !st.hint,
+      showIdle: !a.solved && !errorTitle && !st.hint && !st.shading,
+      showShadeIdle: !a.solved && !errorTitle && !st.hint && st.shading,
+      shading: st.shading,
+      toggleShade: function () { self.setState({ shading: !self.state.shading, hint: null }); },
+      shadeStyle: tool(!a.solved) + (st.shading ? ';background:rgba(46,76,138,0.12);border-radius:8px;color:#2E4C8A' : ''),
+      startOver: function () {
+        self.setState({ h: START.h.split('').map(Number), v: START.v.split('').map(Number), past: [], future: [], hint: null, assisted: false, paused: false, seconds: 0, cells: NO_SHADES.slice(), shading: false });
+      },
       showTools: !a.solved && !st.hint,
       togglePause: function () { self.setState({ paused: !self.state.paused }); },
       askHint: function () {

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loophole log in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&amp;family=Zen+Maru+Gothic:wght@500;700;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 844px; box-sizing: border-box; background: #F4EFE3; color: #1E1C19; font-family: 'Zen Kaku Gothic New', system-ui, sans-serif">
+  <header style="background: #FFFDF8; border-bottom: 2px solid #1E1C19">
+    <div style="max-width: 960px; margin: 0 auto; min-height: 56px; box-sizing: border-box; padding: 6px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px">
+        <a href="Home.dc.html" style="display: flex; align-items: center; gap: 10px; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 24px; letter-spacing: -0.01em">
+        <svg width="24" height="30" viewBox="0 0 196 252" aria-hidden="true">
+          <polyline points="14,14 182,14 182,126 126,126 126,238 70,238 70,126 14,126" fill="none" stroke="#1E1C19" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="14" y1="126" x2="14" y2="14" stroke="#C23B22" stroke-width="24" stroke-linecap="round"/>
+        </svg><span>Loophole</span></a>
+        <nav aria-label="Main" style="display: flex; gap: 4px">
+          <a href="Home.dc.html" style="height: 44px; padding: 0 6px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 700; color: #5B554B; border-bottom: 3px solid transparent">Today</a>
+          <a href="Editor.dc.html" style="height: 44px; padding: 0 6px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 700; color: #5B554B; border-bottom: 3px solid transparent">Create</a>
+          <a href="Leaderboards.dc.html" style="height: 44px; padding: 0 6px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 700; color: #5B554B; border-bottom: 3px solid transparent">Ranks</a>
+        </nav>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+        <a href="Login.dc.html" style="height: 40px; padding: 0 14px; box-sizing: border-box; border: 2px solid #1E1C19; border-radius: 999px; background: #FFFDF8; display: inline-flex; align-items: center; font-size: 14px; font-weight: 700">Log in</a>
+        <div role="group" aria-label="Theme" style="display: flex; padding: 3px; border: 2px solid #1E1C19; border-radius: 999px; gap: 2px">
+          <button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: #1E1C19; font-family: inherit; font-size: 14px; font-weight: 700">紙 Paper</button>
+          <button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: #1E1C19; font-family: inherit; font-size: 14px; font-weight: 700">夜 Night</button>
+          <button type="button" aria-pressed="true" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: #1E1C19; color: #FFFDF8; font-family: inherit; font-size: 14px; font-weight: 700">System</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main style="max-width: 440px; margin: 0 auto; box-sizing: border-box; padding: 20px 16px 32px; display: flex; flex-direction: column; gap: 14px">
+    <h1 style="margin: 0; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 32px">Log in</h1>
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 700">Email<input type="email" value="" style="height: 48px; box-sizing: border-box; border: 2px solid #1E1C19; border-radius: 6px; background: #FFFDF8; padding: 0 12px; font-family: inherit; font-size: 16px; color: #1E1C19"></label>
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 700">Password<input type="password" value="" style="height: 48px; box-sizing: border-box; border: 2px solid #1E1C19; border-radius: 6px; background: #FFFDF8; padding: 0 12px; font-family: inherit; font-size: 16px; color: #1E1C19"></label>
+    <button type="button" style="align-self: flex-start; height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: #1E1C19; color: #FFFDF8; font-family: inherit; font-size: 15px; font-weight: 700">Log in</button>
+    <a href="Login.dc.html" style="font-size: 15px; font-weight: 700; color: #2E4C8A">Forgot your password?</a>
+    <p style="margin: 0; font-size: 15px; color: #5B554B">New here? <a href="Login.dc.html" style="font-weight: 700; color: #2E4C8A">Sign up</a></p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

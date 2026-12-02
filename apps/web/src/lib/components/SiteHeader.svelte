@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
+  import { NAV, navCurrent } from "../nav.ts";
   import AccountLink from "./AccountLink.svelte";
   import ThemeSwitch from "./ThemeSwitch.svelte";
 
@@ -18,9 +19,9 @@
         <span>Loophole</span>
       </a>
       <nav class="main" aria-label="Main">
-        <a href="/" aria-current={page.url.pathname === "/" ? "page" : undefined}>Today</a>
-        <a href="/create" aria-current={page.url.pathname === "/create" ? "page" : undefined}>Create</a>
-        <a href="/leaderboard" aria-current={page.url.pathname === "/leaderboard" ? "page" : undefined}>Ranks</a>
+        {#each NAV as item (item.href)}
+          <a href={item.href} aria-current={navCurrent(item, page.url.pathname)}>{item.label}</a>
+        {/each}
       </nav>
     </div>
     <nav class="nav">
@@ -82,7 +83,7 @@
     gap: 4px;
   }
 
-  /* Main navigation (Editor artboard): the current page is underlined in shu. */
+  /* Main navigation (Editor artboard): the current page's section is underlined in shu. */
   .main a {
     height: 44px;
     padding: 0 6px;
@@ -94,7 +95,7 @@
     border-bottom: 3px solid transparent;
   }
 
-  .main a[aria-current="page"] {
+  .main a[aria-current] {
     color: var(--ink);
     border-bottom-color: var(--shu);
   }

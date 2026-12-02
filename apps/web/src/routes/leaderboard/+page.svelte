@@ -80,7 +80,7 @@
   {#if missing}
     <p class="soft">Today's {sizeName(size)} puzzle isn't ready yet.</p>
   {:else}
-    <LeaderboardCard {board} caption="{size * size} cells · {scope === 'all' ? 'all time' : 'today'}" />
+    <LeaderboardCard --rank-width="52px" {board} caption="{size * size} cells · {scope === 'all' ? 'all time' : 'today'}" />
   {/if}
   {#if scope === "all"}
     <p class="soft">Each player's best time on any daily puzzle of this size.</p>
@@ -94,7 +94,15 @@
     padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
+  }
+
+  /* Leaderboards artboard. */
+  @media (min-width: 900px) {
+    .page {
+      padding-top: 20px;
+      padding-bottom: calc(40px + env(safe-area-inset-bottom));
+    }
   }
 
   h1 {
@@ -107,12 +115,12 @@
 
   .choices {
     margin: 0;
-    padding: 0 0 2px;
+    padding: 0;
     border: 0;
     min-width: 0;
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
-    overflow-x: auto;
   }
 
   /* Size chips (Home artboard, Practice). */
