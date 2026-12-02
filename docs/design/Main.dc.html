@@ -15,7 +15,7 @@ body{margin:0}
 a{color:#2E4C8A}a:hover{color:#1E1C19}
 </style>
 </helmet>
-<div style="width: 1280px; height: 1680px; box-sizing: border-box; padding: 56px; background: #F4EFE3; color: #1E1C19; font-family: 'Zen Kaku Gothic New', system-ui, sans-serif; display: flex; flex-direction: column; gap: 40px">
+<div style="width: 1280px; height: 1900px; box-sizing: border-box; padding: 56px; background: #F4EFE3; color: #1E1C19; font-family: 'Zen Kaku Gothic New', system-ui, sans-serif; display: flex; flex-direction: column; gap: 40px">
 
   <section style="display: flex; gap: 48px; align-items: stretch">
     <div style="flex: 1 1 0; display: flex; flex-direction: column; justify-content: center; gap: 18px">
@@ -49,23 +49,23 @@ a{color:#2E4C8A}a:hover{color:#1E1C19}
   <section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
     <div style="background: #FFFDF8; border: 2px solid #1E1C19; padding: 22px; display: flex; flex-direction: column; gap: 14px">
       <div style="display: flex; align-items: baseline; justify-content: space-between"><h2 style="margin: 0; font-family: 'Zen Maru Gothic', sans-serif; font-size: 22px; font-weight: 900">紙 Paper</h2><span style="font-size: 13px; color: #5B554B">light theme</span></div>
-      <sc-for list="{{paper}}" as="sw" hint-placeholder-count="8">
+      <sc-for list="{{paper}}" as="sw" hint-placeholder-count="10">
         <div style="display: flex; align-items: center; gap: 12px">
           <span style="{{sw.chip}}"></span>
           <span style="flex: 1 1 auto; font-size: 15px; font-weight: 700">{{sw.name}}</span>
           <span style="font-size: 13px; color: #5B554B">{{sw.role}}</span>
-          <code style="font-size: 12px; color: #5B554B; width: 64px; text-align: right">{{sw.hex}}</code>
+          <code style="font-size: 12px; color: #5B554B; width: 84px; text-align: right">{{sw.hex}}</code>
         </div>
       </sc-for>
     </div>
     <div style="background: #1A2438; border: 2px solid #1E1C19; padding: 22px; display: flex; flex-direction: column; gap: 14px; color: #ECE4D3">
       <div style="display: flex; align-items: baseline; justify-content: space-between"><h2 style="margin: 0; font-family: 'Zen Maru Gothic', sans-serif; font-size: 22px; font-weight: 900">夜 Night</h2><span style="font-size: 13px; color: #A7AFBF">dark theme</span></div>
-      <sc-for list="{{night}}" as="sw" hint-placeholder-count="8">
+      <sc-for list="{{night}}" as="sw" hint-placeholder-count="10">
         <div style="display: flex; align-items: center; gap: 12px">
           <span style="{{sw.chip}}"></span>
           <span style="flex: 1 1 auto; font-size: 15px; font-weight: 700">{{sw.name}}</span>
           <span style="font-size: 13px; color: #A7AFBF">{{sw.role}}</span>
-          <code style="font-size: 12px; color: #A7AFBF; width: 64px; text-align: right">{{sw.hex}}</code>
+          <code style="font-size: 12px; color: #A7AFBF; width: 84px; text-align: right">{{sw.hex}}</code>
         </div>
       </sc-for>
     </div>
@@ -103,8 +103,8 @@ a{color:#2E4C8A}a:hover{color:#1E1C19}
 
   <section style="display: flex; flex-direction: column; gap: 16px">
     <div style="display: flex; align-items: baseline; gap: 14px"><h2 style="margin: 0; font-family: 'Zen Maru Gothic', sans-serif; font-size: 26px; font-weight: 900">Board anatomy</h2><span style="font-size: 15px; color: #5B554B">盤面 · every state also differs in shape, not just colour</span></div>
-    <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 16px">
-      <sc-for list="{{specs}}" as="sp" hint-placeholder-count="7">
+    <div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 16px">
+      <sc-for list="{{specs}}" as="sp" hint-placeholder-count="8">
         <div style="display: flex; flex-direction: column; gap: 10px">
           <div style="background: #FFFDF8; border: 2px solid #1E1C19; height: 150px; display: flex; align-items: center; justify-content: center">
             <div style="{{sp.boxStyle}}">
@@ -130,14 +130,26 @@ a{color:#2E4C8A}a:hover{color:#1E1C19}
   <section style="display: flex; flex-direction: column; gap: 16px">
     <h2 style="margin: 0; font-family: 'Zen Maru Gothic', sans-serif; font-size: 26px; font-weight: 900">Pieces</h2>
     <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 20px">
-      <button type="button" style="height: 52px; padding: 0 26px; border-radius: 999px; border: 0; background: #1E1C19; color: #FFFDF8; font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer">Start today's puzzle</button>
-      <button type="button" style="height: 52px; padding: 0 24px; border-radius: 999px; border: 2px solid #1E1C19; background: #FFFDF8; color: #1E1C19; font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer">New 10×10</button>
-      <button type="button" style="height: 52px; padding: 0 24px; border-radius: 999px; border: 0; background: #C23B22; color: #FFFDF8; font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer">Publish puzzle</button>
-      <div style="display: flex; gap: 8px">
-        <button type="button" aria-pressed="false" style="height: 44px; min-width: 64px; padding: 0 14px; border-radius: 8px; border: 2px solid #DDD3C0; background: #FFFDF8; font-family: inherit; font-size: 15px; font-weight: 700; color: #1E1C19">7×7</button>
-        <button type="button" aria-pressed="true" style="height: 44px; min-width: 64px; padding: 0 14px; border-radius: 8px; border: 2px solid #1E1C19; background: #1E1C19; font-family: inherit; font-size: 15px; font-weight: 700; color: #FFFDF8">10×10</button>
-        <button type="button" aria-pressed="false" style="height: 44px; min-width: 64px; padding: 0 14px; border-radius: 8px; border: 2px solid #DDD3C0; background: #FFFDF8; font-family: inherit; font-size: 15px; font-weight: 700; color: #1E1C19">20×20</button>
+      <button type="button" style="height: 52px; padding: 0 26px; border-radius: 999px; border: 0; background: #1E1C19; color: #FFFDF8; font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer">New hard 7×7 puzzle</button>
+      <button type="button" style="height: 52px; padding: 0 24px; border-radius: 999px; border: 2px solid #1E1C19; background: transparent; color: #1E1C19; font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer">All-time board</button>
+      <button type="button" disabled style="height: 52px; padding: 0 24px; border-radius: 999px; border: 0; background: #DDD3C0; color: #5B554B; font-family: inherit; font-size: 17px; font-weight: 700">Publish — needs a unique answer</button>
+      <div role="group" aria-label="Size" style="display: flex; gap: 8px">
+        <button type="button" aria-pressed="false" style="height: 44px; min-width: 56px; padding: 0 14px; border-radius: 8px; border: 2px solid #DDD3C0; background: #FFFDF8; font-family: inherit; font-size: 15px; font-weight: 700; color: #1E1C19">5×5</button>
+        <button type="button" aria-pressed="true" style="height: 44px; min-width: 56px; padding: 0 14px; border-radius: 8px; border: 2px solid #1E1C19; background: #1E1C19; font-family: inherit; font-size: 15px; font-weight: 700; color: #FFFDF8">7×7</button>
+        <button type="button" aria-pressed="false" style="height: 44px; min-width: 56px; padding: 0 14px; border-radius: 8px; border: 2px solid #DDD3C0; background: #FFFDF8; font-family: inherit; font-size: 15px; font-weight: 700; color: #1E1C19">10×10</button>
       </div>
+      <div role="group" aria-label="Level" style="display: flex; gap: 8px">
+        <button type="button" aria-pressed="false" style="height: 44px; min-width: 56px; padding: 0 14px; border-radius: 8px; border: 2px solid #DDD3C0; background: #FFFDF8; font-family: inherit; font-size: 15px; font-weight: 700; color: #1E1C19">Easy</button>
+        <button type="button" aria-pressed="false" style="height: 44px; min-width: 56px; padding: 0 14px; border-radius: 8px; border: 2px solid #DDD3C0; background: #FFFDF8; font-family: inherit; font-size: 15px; font-weight: 700; color: #1E1C19">Medium</button>
+        <button type="button" aria-pressed="true" style="height: 44px; min-width: 56px; padding: 0 14px; border-radius: 8px; border: 2px solid #1E1C19; background: #1E1C19; font-family: inherit; font-size: 15px; font-weight: 700; color: #FFFDF8">Hard</button>
+      </div>
+      <div role="group" aria-label="Theme" style="display: flex; padding: 3px; border: 2px solid #1E1C19; border-radius: 999px; gap: 2px; background: #FFFDF8">
+        <button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: #1E1C19; font-family: inherit; font-size: 14px; font-weight: 700">紙 Paper</button>
+        <button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: #1E1C19; font-family: inherit; font-size: 14px; font-weight: 700">夜 Night</button>
+        <button type="button" aria-pressed="true" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: #1E1C19; color: #FFFDF8; font-family: inherit; font-size: 14px; font-weight: 700">System</button>
+      </div>
+      <a href="Account.dc.html" style="height: 40px; padding: 0 14px; box-sizing: border-box; border: 2px solid #1E1C19; border-radius: 999px; background: #FFFDF8; color: #1E1C19; text-decoration: none; display: inline-flex; align-items: center; font-size: 14px; font-weight: 700">Account</a>
+      <span style="display: inline-flex; align-items: center; font-size: 13px; font-weight: 700; padding: 2px 9px; border: 1.5px solid #1E1C19; border-radius: 999px; background: #F2C4CE">Hard</span>
       <div style="display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 6px 0 16px; border-radius: 999px; background: #FFFDF8; border: 2px solid #1E1C19">
         <span style="font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums">04:12</span>
         <button type="button" aria-label="Pause" style="width: 34px; height: 34px; border-radius: 50%; border: 0; background: #1E1C19; color: #FFFDF8; display: flex; align-items: center; justify-content: center; padding: 0">
@@ -155,7 +167,7 @@ a{color:#2E4C8A}a:hover{color:#1E1C19}
   </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1680}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1900}}'>
 function lpParse(W, H, clues) {
   return { W: W, H: H, clue: clues.split('').map(function (ch) { return ch === '.' ? null : +ch; }) };
 }
@@ -280,13 +292,15 @@ class Component extends DCLogic {
     var paper = [
       ['Washi', 'ground', '#F4EFE3'], ['Sheet', 'puzzle paper', '#FFFDF8'], ['Sumi', 'lines · clues · dots', '#1E1C19'],
       ['Usuzumi', 'secondary text', '#5B554B'], ['Pencil', 'crosses', '#8C8476'], ['Hairline', 'dividers', '#DDD3C0'],
-      ['Shu 朱', 'errors · seals', '#C23B22'], ['Ai 藍', 'hints · focus', '#2E4C8A']
-    ].map(function (x) { return { name: x[0], role: x[1], hex: x[2], chip: chip(x[2], 'rgba(30,28,25,0.25)') }; });
+      ['Shu 朱', 'errors · seals', '#C23B22'], ['Ai 藍', 'hints · focus', '#2E4C8A'],
+      ['Kohaku', 'shaded inside', '#C98A1E 30%', 'rgba(201,138,30,0.3)'], ['Nezumi', 'shaded outside', '#5C687A 20%', 'rgba(92,104,122,0.2)']
+    ].map(function (x) { return { name: x[0], role: x[1], hex: x[2], chip: chip(x[3] || x[2], 'rgba(30,28,25,0.25)') }; });
     var night = [
       ['Yoru', 'ground', '#111827'], ['Sheet', 'puzzle paper', '#1A2438'], ['Gofun', 'lines · clues · dots', '#ECE4D3'],
       ['Mist', 'secondary text', '#A7AFBF'], ['Pencil', 'crosses', '#6F7A8F'], ['Hairline', 'dividers', '#2C3850'],
-      ['Shu 朱', 'errors · seals', '#F2785E'], ['Ai 藍', 'hints · focus', '#8FB1F0']
-    ].map(function (x) { return { name: x[0], role: x[1], hex: x[2], chip: chip(x[2], 'rgba(236,228,211,0.3)') }; });
+      ['Shu 朱', 'errors · seals', '#F2785E'], ['Ai 藍', 'hints · focus', '#8FB1F0'],
+      ['Kohaku', 'shaded inside', '#E8B052 26%', 'rgba(232,176,82,0.26)'], ['Nezumi', 'shaded outside', '#A7AFBF 16%', 'rgba(167,175,191,0.16)']
+    ].map(function (x) { return { name: x[0], role: x[1], hex: x[2], chip: chip(x[3] || x[2], 'rgba(236,228,211,0.3)') }; });
     var covers = [['7×7', 'Sakura', '#F2C4CE'], ['10×10', 'Kinari', '#E8DFC4'], ['20×20', 'Sora', '#C8DAE6'], ['40×40', 'Wakaba', '#D5E3C2']]
       .map(function (x) { return { size: x[0], name: x[1], hex: x[2], style: 'background:' + x[2] + ';border-radius:4px;padding:14px;display:flex;flex-direction:column;gap:4px;min-height:74px;box-sizing:border-box;justify-content:flex-end' }; });
 
@@ -305,7 +319,14 @@ class Component extends DCLogic {
       { title: 'Hint', jp: 'ヒント', note: 'Ai wash on the cells involved; the forced move is a dashed ghost.', b: mk('3...', '100000', '120000', { hint: { cells: [0], edges: [['h', 2, 1]] } }) },
       { title: 'Solved', jp: '完成', note: 'The inside of the loop washes sakura, then the seal lands.', b: mk('2222', '110011', '101101', { inside: ['11', '11'] }) },
       { title: 'Focus', jp: 'キー操作', note: 'Keyboard cursor: an ai capsule around the current edge.', b: mk('.2..', '000000', '000000'), focus: true,
-        focusStyle: 'position:absolute;left:' + (14 + 44 - 6) + 'px;top:' + (14 + 44 - 11) + 'px;width:' + (44 + 12) + 'px;height:22px;box-sizing:border-box;border:2.5px solid #2E4C8A;border-radius:11px' }
+        focusStyle: 'position:absolute;left:' + (14 + 44 - 6) + 'px;top:' + (14 + 44 - 11) + 'px;width:' + (44 + 12) + 'px;height:22px;box-sizing:border-box;border:2.5px solid #2E4C8A;border-radius:11px' },
+      { title: 'Shade', jp: '内・外', note: 'Players shade cells: amber for inside, hatched slate for outside. Hints tint them too.', b: (function () {
+        var b = mk('2...', '000000', '000000');
+        b.washes.push({ style: 'position:absolute;left:17px;top:17px;width:38px;height:38px;border-radius:3px;background:rgba(201,138,30,0.3)' });
+        b.washes.push({ style: 'position:absolute;left:61px;top:17px;width:38px;height:38px;border-radius:3px;background:rgba(201,138,30,0.3)' });
+        b.washes.push({ style: 'position:absolute;left:17px;top:61px;width:38px;height:38px;border-radius:3px;background:repeating-linear-gradient(45deg,rgba(30,28,25,0.35) 0 1.5px,transparent 1.5px 7px),rgba(92,104,122,0.2)' });
+        return b;
+      })() }
     ].map(function (sp) { sp.boxStyle = box; sp.focus = !!sp.focus; sp.focusStyle = sp.focusStyle || ''; return sp; });
     return { paper: paper, night: night, covers: covers, specs: specs };
   }

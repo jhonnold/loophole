@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loophole puzzles</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&amp;family=Zen+Maru+Gothic:wght@500;700;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1200px; box-sizing: border-box; background: #F4EFE3; color: #1E1C19; font-family: 'Zen Kaku Gothic New', system-ui, sans-serif">
+  <header style="background: #FFFDF8; border-bottom: 2px solid #1E1C19">
+    <div style="max-width: 960px; margin: 0 auto; height: 56px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 10px">
+      <a href="HomeV2.dc.html" aria-label="Loophole home" style="display: flex; align-items: center; gap: 10px; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 24px; letter-spacing: -0.01em; flex: 0 0 auto"><svg width="24" height="30" viewBox="0 0 196 252" aria-hidden="true">
+          <polyline points="14,14 182,14 182,126 126,126 126,238 70,238 70,126 14,126" fill="none" stroke="#1E1C19" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="14" y1="126" x2="14" y2="14" stroke="#C23B22" stroke-width="24" stroke-linecap="round"/>
+        </svg></a>
+      <nav aria-label="Main" style="display: flex; gap: 2px; flex: 1 1 auto">
+        <a href="HomeV2.dc.html" style="height: 44px; padding: 0 4px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 700; color: #5B554B; border-bottom: 3px solid transparent">Today</a>
+        <a href="Puzzles.dc.html" aria-current="page" style="height: 44px; padding: 0 4px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 700; color: #1E1C19; border-bottom: 3px solid #C23B22">Puzzles</a>
+        <a href="Editor.dc.html" style="height: 44px; padding: 0 4px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 700; color: #5B554B; border-bottom: 3px solid transparent">Create</a>
+        <a href="Leaderboards.dc.html" style="height: 44px; padding: 0 4px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 700; color: #5B554B; border-bottom: 3px solid transparent">Ranks</a>
+      </nav>
+      <a href="Account.dc.html" aria-label="Account" style="width: 40px; height: 40px; box-sizing: border-box; border: 2px solid #1E1C19; border-radius: 50%; background: #FFFDF8; color: #1E1C19; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></a>
+    </div>
+  </header>
+  <main style="max-width: 960px; margin: 0 auto; box-sizing: border-box; padding: 16px 16px 28px; display: flex; flex-direction: column; gap: 22px; gap: 16px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h1 style="margin: 0; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 30px; line-height: 1.15">Puzzles <span style="font-size: 15px; color: #5B554B; font-weight: 700">問題集</span></h1>
+      <span style="font-size: 14px; line-height: 1.5; color: #5B554B">Built-in and player-made puzzles, each proven to have one answer. For a fresh one at your size and level, use <a href="HomeV2.dc.html" style="color: #2E4C8A; font-weight: 700">New puzzle</a>.</span>
+    </div>
+    <form aria-label="Filter puzzles" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 10px">
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #5B554B">Size<select style="height: 44px; box-sizing: border-box; width: 100%; border: 2px solid #1E1C19; border-radius: 8px; background: #FFFDF8; padding: 0 10px; font-family: inherit; font-size: 15px; font-weight: 700; color: #1E1C19"><option>Any</option><option>5–7</option><option>8–15</option><option>16–30</option><option>Over 30</option></select></label><label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #5B554B">Level<select style="height: 44px; box-sizing: border-box; width: 100%; border: 2px solid #1E1C19; border-radius: 8px; background: #FFFDF8; padding: 0 10px; font-family: inherit; font-size: 15px; font-weight: 700; color: #1E1C19"><option>Any</option><option>Easy</option><option>Medium</option><option>Hard</option></select></label><label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #5B554B">Source<select style="height: 44px; box-sizing: border-box; width: 100%; border: 2px solid #1E1C19; border-radius: 8px; background: #FFFDF8; padding: 0 10px; font-family: inherit; font-size: 15px; font-weight: 700; color: #1E1C19"><option>Any</option><option>Built-in</option><option>Player-made</option></select></label><label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #5B554B">Status<select style="height: 44px; box-sizing: border-box; width: 100%; border: 2px solid #1E1C19; border-radius: 8px; background: #FFFDF8; padding: 0 10px; font-family: inherit; font-size: 15px; font-weight: 700; color: #1E1C19"><option>Any</option><option>Not started</option><option>In progress</option><option>Solved</option></select></label>
+    </form>
+    <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; color: #5B554B"><span><b style="color: #1E1C19">64</b> puzzles · newest first</span><span>Showing 1–8</span></div>
+    <ul aria-label="Puzzles" style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+      <li><a href="Play.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box; padding: 8px 12px 8px 8px; border: 2px solid #1E1C19; border-radius: 8px; background: #FFFDF8; color: #1E1C19">
+          <span aria-hidden="true" style="flex: 0 0 auto; width: 56px; height: 56px; border-radius: 5px; background: #E8DFC4; display: flex; align-items: center; justify-content: center; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 14px">12×12</span>
+          <span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+            <span style="display: flex; align-items: center; gap: 8px"><b style="font-size: 16px">12×12</b><span style="font-size: 12px; font-weight: 700; padding: 1px 7px; border: 1.5px solid #1E1C19; border-radius: 999px; line-height: 1.3">Hard</span></span>
+            <span style="font-size: 13px; color: #5B554B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Player-made · by tsuru · 30 Nov</span>
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><span style="width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #1E1C19; border-radius: 50%; flex: 0 0 auto"></span>New</span>
+          </span>
+        </a></li><li><a href="Play.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box; padding: 8px 12px 8px 8px; border: 2px solid #1E1C19; border-radius: 8px; background: #FFFDF8; color: #1E1C19">
+          <span aria-hidden="true" style="flex: 0 0 auto; width: 56px; height: 56px; border-radius: 5px; background: #F2C4CE; display: flex; align-items: center; justify-content: center; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 16px">7×7</span>
+          <span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+            <span style="display: flex; align-items: center; gap: 8px"><b style="font-size: 16px">7×7</b><span style="font-size: 12px; font-weight: 700; padding: 1px 7px; border: 1.5px solid #1E1C19; border-radius: 999px; line-height: 1.3">Easy</span></span>
+            <span style="font-size: 13px; color: #5B554B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Built-in</span>
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 2px solid #C23B22; border-radius: 4px; color: #C23B22; font-size: 10px; display: flex; align-items: center; justify-content: center; font-family: 'Zen Maru Gothic', sans-serif; flex: 0 0 auto">完</span>Solved · 00:58</span>
+          </span>
+        </a></li><li><a href="Play.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box; padding: 8px 12px 8px 8px; border: 2px solid #1E1C19; border-radius: 8px; background: #FFFDF8; color: #1E1C19">
+          <span aria-hidden="true" style="flex: 0 0 auto; width: 56px; height: 56px; border-radius: 5px; background: #E8DFC4; display: flex; align-items: center; justify-content: center; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 14px">10×10</span>
+          <span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+            <span style="display: flex; align-items: center; gap: 8px"><b style="font-size: 16px">10×10</b><span style="font-size: 12px; font-weight: 700; padding: 1px 7px; border: 1.5px solid #1E1C19; border-radius: 999px; line-height: 1.3">Medium</span></span>
+            <span style="font-size: 13px; color: #5B554B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Player-made · by inkwell · 29 Nov</span>
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><span style="width: 8px; height: 8px; border-radius: 50%; background: #2E4C8A; flex: 0 0 auto"></span>In progress · 03:40</span>
+          </span>
+        </a></li><li><a href="Play.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box; padding: 8px 12px 8px 8px; border: 2px solid #1E1C19; border-radius: 8px; background: #FFFDF8; color: #1E1C19">
+          <span aria-hidden="true" style="flex: 0 0 auto; width: 56px; height: 56px; border-radius: 5px; background: #E8DFC4; display: flex; align-items: center; justify-content: center; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 14px">15×15</span>
+          <span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+            <span style="display: flex; align-items: center; gap: 8px"><b style="font-size: 16px">15×15</b><span style="font-size: 12px; font-weight: 700; padding: 1px 7px; border: 1.5px solid #1E1C19; border-radius: 999px; line-height: 1.3">Hard</span></span>
+            <span style="font-size: 13px; color: #5B554B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Player-made · by kuroneko · 29 Nov</span>
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><span style="width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #1E1C19; border-radius: 50%; flex: 0 0 auto"></span>New</span>
+          </span>
+        </a></li><li><a href="Play.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box; padding: 8px 12px 8px 8px; border: 2px solid #1E1C19; border-radius: 8px; background: #FFFDF8; color: #1E1C19">
+          <span aria-hidden="true" style="flex: 0 0 auto; width: 56px; height: 56px; border-radius: 5px; background: #E8DFC4; display: flex; align-items: center; justify-content: center; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 14px">8×12</span>
+          <span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+            <span style="display: flex; align-items: center; gap: 8px"><b style="font-size: 16px">8×12</b><span style="font-size: 12px; font-weight: 700; padding: 1px 7px; border: 1.5px solid #1E1C19; border-radius: 999px; line-height: 1.3">Medium</span></span>
+            <span style="font-size: 13px; color: #5B554B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Player-made · Anonymous · 28 Nov</span>
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><span style="width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #1E1C19; border-radius: 50%; flex: 0 0 auto"></span>New</span>
+          </span>
+        </a></li><li><a href="Play.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box; padding: 8px 12px 8px 8px; border: 2px solid #1E1C19; border-radius: 8px; background: #FFFDF8; color: #1E1C19">
+          <span aria-hidden="true" style="flex: 0 0 auto; width: 56px; height: 56px; border-radius: 5px; background: #F2C4CE; display: flex; align-items: center; justify-content: center; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 16px">5×5</span>
+          <span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+            <span style="display: flex; align-items: center; gap: 8px"><b style="font-size: 16px">5×5</b><span style="font-size: 12px; font-weight: 700; padding: 1px 7px; border: 1.5px solid #1E1C19; border-radius: 999px; line-height: 1.3">Easy</span></span>
+            <span style="font-size: 13px; color: #5B554B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Built-in</span>
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><span style="width: 18px; height: 18px; box-sizing: border-box; border: 2px solid #C23B22; border-radius: 4px; color: #C23B22; font-size: 10px; display: flex; align-items: center; justify-content: center; font-family: 'Zen Maru Gothic', sans-serif; flex: 0 0 auto">完</span>Solved · 00:41</span>
+          </span>
+        </a></li><li><a href="Desktop.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box; padding: 8px 12px 8px 8px; border: 2px solid #1E1C19; border-radius: 8px; background: #FFFDF8; color: #1E1C19">
+          <span aria-hidden="true" style="flex: 0 0 auto; width: 56px; height: 56px; border-radius: 5px; background: #C8DAE6; display: flex; align-items: center; justify-content: center; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 14px">20×20</span>
+          <span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+            <span style="display: flex; align-items: center; gap: 8px"><b style="font-size: 16px">20×20</b><span style="font-size: 12px; font-weight: 700; padding: 1px 7px; border: 1.5px solid #1E1C19; border-radius: 999px; line-height: 1.3">Medium</span></span>
+            <span style="font-size: 13px; color: #5B554B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Player-made · by loop_de_loop · 27 Nov</span>
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><span style="width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #1E1C19; border-radius: 50%; flex: 0 0 auto"></span>New</span>
+          </span>
+        </a></li><li><a href="Desktop.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 72px; box-sizing: border-box; padding: 8px 12px 8px 8px; border: 2px solid #1E1C19; border-radius: 8px; background: #FFFDF8; color: #1E1C19">
+          <span aria-hidden="true" style="flex: 0 0 auto; width: 56px; height: 56px; border-radius: 5px; background: #D5E3C2; display: flex; align-items: center; justify-content: center; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 14px">30×30</span>
+          <span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+            <span style="display: flex; align-items: center; gap: 8px"><b style="font-size: 16px">30×30</b><span style="font-size: 12px; font-weight: 700; padding: 1px 7px; border: 1.5px solid #1E1C19; border-radius: 999px; line-height: 1.3">Hard</span></span>
+            <span style="font-size: 13px; color: #5B554B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Built-in</span>
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><span style="width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #1E1C19; border-radius: 50%; flex: 0 0 auto"></span>New · best on a big screen</span>
+          </span>
+        </a></li>
+    </ul>
+    <button type="button" style="align-self: center; height: 48px; padding: 0 28px; border-radius: 999px; border: 2px solid #1E1C19; background: transparent; color: #1E1C19; font-family: inherit; font-size: 15px; font-weight: 700">Load more</button>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

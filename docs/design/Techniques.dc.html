@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loophole techniques</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&amp;family=Zen+Maru+Gothic:wght@500;700;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1E1C19;text-decoration:none}a:hover{color:#2E4C8A}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1440px; box-sizing: border-box; background: #F4EFE3; color: #1E1C19; font-family: 'Zen Kaku Gothic New', system-ui, sans-serif">
+  <header style="background: #FFFDF8; border-bottom: 2px solid #1E1C19">
+    <div style="max-width: 960px; margin: 0 auto; min-height: 56px; box-sizing: border-box; padding: 6px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px">
+        <a href="Home.dc.html" style="display: flex; align-items: center; gap: 10px; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 24px; letter-spacing: -0.01em">
+        <svg width="24" height="30" viewBox="0 0 196 252" aria-hidden="true">
+          <polyline points="14,14 182,14 182,126 126,126 126,238 70,238 70,126 14,126" fill="none" stroke="#1E1C19" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="14" y1="126" x2="14" y2="14" stroke="#C23B22" stroke-width="24" stroke-linecap="round"/>
+        </svg><span>Loophole</span></a>
+        <nav aria-label="Main" style="display: flex; gap: 4px">
+          <a href="Home.dc.html" aria-current="page" style="height: 44px; padding: 0 6px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 700; color: #1E1C19; border-bottom: 3px solid #C23B22">Today</a>
+          <a href="Editor.dc.html" style="height: 44px; padding: 0 6px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 700; color: #5B554B; border-bottom: 3px solid transparent">Create</a>
+          <a href="Leaderboards.dc.html" style="height: 44px; padding: 0 6px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 700; color: #5B554B; border-bottom: 3px solid transparent">Ranks</a>
+        </nav>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+        <a href="Login.dc.html" style="height: 40px; padding: 0 14px; box-sizing: border-box; border: 2px solid #1E1C19; border-radius: 999px; background: #FFFDF8; display: inline-flex; align-items: center; font-size: 14px; font-weight: 700">Log in</a>
+        <div role="group" aria-label="Theme" style="display: flex; padding: 3px; border: 2px solid #1E1C19; border-radius: 999px; gap: 2px">
+          <button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: #1E1C19; font-family: inherit; font-size: 14px; font-weight: 700">紙 Paper</button>
+          <button type="button" aria-pressed="false" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: #1E1C19; font-family: inherit; font-size: 14px; font-weight: 700">夜 Night</button>
+          <button type="button" aria-pressed="true" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: #1E1C19; color: #FFFDF8; font-family: inherit; font-size: 14px; font-weight: 700">System</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main style="max-width: 720px; margin: 0 auto; box-sizing: border-box; padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 16px">
+    <h1 style="margin: 0; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 32px; line-height: 1.15">Techniques</h1>
+    <p style="margin: 0; font-size: 15px; line-height: 1.5">Draw one loop along the lines between the dots. It never crosses or touches itself. A number says how many of its four sides the loop uses; a cell without one can use any number. Mark an edge you know is empty with a ×. Each technique below forces one move, and they run from the easiest to the hardest. Step through the pictures: the reason is shaded, the move is dashed.</p>
+    <nav aria-label="Techniques" style="display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: #FFFDF8; border: 2px solid #DDD3C0; border-radius: 6px">
+      <div><a href="#easy" style="font-weight: 700">Easy</a><ul style="margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 14px"><li><a href="#easy" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">A zero</a></li><li><a href="#easy" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Clue complete</a></li><li><a href="#easy" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Clue saturated</a></li><li><a href="#easy" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Dot full</a></li><li><a href="#easy" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Dead end</a></li><li><a href="#easy" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Line goes on</a></li><li><a href="#easy" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">No small loops</a></li><li><a href="#easy" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">1 in a corner</a></li><li><a href="#easy" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">3 in a corner</a></li><li><a href="#easy" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">3s side by side</a></li><li><a href="#easy" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">3s corner to corner</a></li><li><a href="#easy" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Loop complete</a></li></ul></div><div><a href="#medium" style="font-weight: 700">Medium</a><ul style="margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 14px"><li><a href="#medium" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Line into a 1's corner</a></li><li><a href="#medium" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Line into a 3's corner</a></li><li><a href="#medium" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">1s side by side</a></li><li><a href="#medium" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">3 diagonal to a 1</a></li><li><a href="#medium" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">2 in a corner</a></li><li><a href="#medium" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">A 2 passes it on</a></li><li><a href="#medium" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Corners pass along</a></li><li><a href="#medium" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Inside and outside</a></li></ul></div><div><a href="#hard" style="font-weight: 700">Hard</a><ul style="margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 14px"><li><a href="#hard" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Sides around a 1</a></li><li><a href="#hard" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Sides around a 2</a></li><li><a href="#hard" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Sides around a 3</a></li><li><a href="#hard" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Sides pass along</a></li><li><a href="#hard" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Out of reach</a></li><li><a href="#hard" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">One way in</a></li><li><a href="#hard" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Only ways across</a></li><li><a href="#hard" style="display: inline-block; min-height: 24px; line-height: 24px; color: #5B554B; text-decoration: underline; text-decoration-color: #DDD3C0">Try and see</a></li></ul></div>
+    </nav>
+    <section id="easy" aria-labelledby="easy-h" style="display: flex; flex-direction: column; gap: 12px; border-top: 2px solid #1E1C19; padding-top: 14px">
+      <h2 id="easy-h" style="margin: 0; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 24px">Easy <span style="font-size: 14px; font-weight: 700; color: #5B554B">初級</span></h2>
+      <p style="margin: 0; font-size: 14px; color: #5B554B">Every easy puzzle can be solved with these alone.</p>
+      <section aria-labelledby="zero-h" style="background: #FFFDF8; border: 2px solid #DDD3C0; border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+        <h3 id="zero-h" style="margin: 0; font-family: 'Zen Maru Gothic', sans-serif; font-weight: 900; font-size: 20px; line-height: 1.2">A zero</h3>
+        <p style="margin: 0; font-size: 15px; line-height: 1.5">A 0 has no lines around it, so all four of its sides are crossed.</p>
+        <figure style="margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px">
+          <div role="img" aria-label="A zero, step 2 of 4" style="position: relative; width: 168px; height: 168px; background: #F4EFE3; border-radius: 6px">
+            <span style="position: absolute; left: 20px; top: 20px; width: 62px; height: 62px; border-radius: 3px; background: rgba(46,76,138,0.16)"></span>
+            <span style="position: absolute; left: 15px; top: 15px; width: 6px; height: 6px; border-radius: 50%; background: #1E1C19"></span><span style="position: absolute; left: 15px; top: 81px; width: 6px; height: 6px; border-radius: 50%; background: #1E1C19"></span><span style="position: absolute; left: 15px; top: 147px; width: 6px; height: 6px; border-radius: 50%; background: #1E1C19"></span><span style="position: absolute; left: 81px; top: 15px; width: 6px; height: 6px; border-radius: 50%; background: #1E1C19"></span><span style="position: absolute; left: 81px; top: 81px; width: 6px; height: 6px; border-radius: 50%; background: #1E1C19"></span><span style="position: absolute; left: 81px; top: 147px; width: 6px; height: 6px; border-radius: 50%; background: #1E1C19"></span><span style="position: absolute; left: 147px; top: 15px; width: 6px; height: 6px; border-radius: 50%; background: #1E1C19"></span><span style="position: absolute; left: 147px; top: 81px; width: 6px; height: 6px; border-radius: 50%; background: #1E1C19"></span><span style="position: absolute; left: 147px; top: 147px; width: 6px; height: 6px; border-radius: 50%; background: #1E1C19"></span>
+            <span style="position: absolute; left: 18px; top: 18px; width: 66px; height: 66px; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 500; line-height: 1">0</span>
+            <span style="position: absolute; left: 41px; top: 7px; width: 20px; height: 22px; display: flex; align-items: center; justify-content: center; color: #2E4C8A; font-size: 20px; font-weight: 700">×</span>
+            <span style="position: absolute; left: 41px; top: 73px; width: 20px; height: 22px; display: flex; align-items: center; justify-content: center; color: #2E4C8A; font-size: 20px; font-weight: 700">×</span>
+            <span style="position: absolute; left: 8px; top: 40px; width: 20px; height: 22px; display: flex; align-items: center; justify-content: center; color: #2E4C8A; font-size: 20px; font-weight: 700">×</span>
+            <span style="position: absolute; left: 74px; top: 40px; width: 20px; height: 22px; display: flex; align-items: center; justify-content: center; color: #2E4C8A; font-size: 20px; font-weight: 700">×</span>
+          </div>
+          <figcaption style="align-self: stretch; font-size: 14px; line-height: 1.5">All four sides of the 0 are crossed.</figcaption>
+        </figure>
+        <div style="display: flex; align-items: center; justify-content: center; gap: 12px">
+          <button type="button" aria-label="Previous step" style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid #2E4C8A; background: transparent; color: #2E4C8A; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <span style="font-size: 14px; font-weight: 700; color: #5B554B">Step 2 of 4</span>
+          <button type="button" aria-label="Next step" style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid #2E4C8A; background: transparent; color: #2E4C8A; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+      </section>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1440}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

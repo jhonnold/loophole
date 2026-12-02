@@ -101,8 +101,9 @@
     background: var(--ai-wash);
   }
 
+  /* The leaderboard page widens the column (Leaderboards artboard); Solved keeps 44px. */
   .rank {
-    width: 44px;
+    width: var(--rank-width, 44px);
     flex: 0 0 auto;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
@@ -119,7 +120,7 @@
   }
 
   .name.anonymous {
-    font-weight: 500;
+    font-weight: 400;
     color: var(--ink-soft);
   }
 
