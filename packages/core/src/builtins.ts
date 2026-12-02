@@ -14,7 +14,8 @@ export interface BuiltinPuzzle {
  * The built-in puzzles in wire format (docs/FORMAT.md), each with exactly one solution. The 7×7 is
  * the one on the Play artboard and the 10×10 the one on the Night and Desktop artboards. The large
  * ones (20×20 to 100×100) are for layout and performance work and show every clue. Plain data: no
- * solutions ship with them.
+ * solutions ship with them. Each has its level in `meta.level`, as generated puzzles do: the easiest
+ * level whose rules solve it (`builtins.test.ts` checks it), left out at hard, the default.
  */
 export const BUILTIN_PUZZLES: readonly BuiltinPuzzle[] = [
   {
