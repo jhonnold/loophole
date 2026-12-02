@@ -89,19 +89,22 @@ export class PuzzleManager {
 
   /**
    * Stores the built-in puzzles that aren't stored yet, under their own ids, as published, with
-   * their level (`puzzleLevel`) and a fixed creation time (`BUILTINS_CREATED_AT`). Each solution
-   * is worked out here (a few ms each) and goes to the blob store first, as in `saveGenerated`; no
-   * trace is kept. Puzzles already stored are skipped without touching the blob store, so this runs
-   * on every start of the API. A puzzle that fails (the blob store is down) is logged and left for
-   * the next start. Returns the ids stored now.
+   * their level (`puzzleLevel`: core grades each one) and a fixed creation time
+   * (`BUILTINS_CREATED_AT`). Each solution is worked out here (a few ms each) and goes to the blob
+   * store first, as in `saveGenerated`; no trace is kept. Puzzles already stored are skipped without
+   * touching the blob store, so this runs on every start of the API; only their level is brought up
+   * to date (one UPDATE each, which changes nothing once it matches). A puzzle that fails (the blob
+   * store is down) is logged and left for the next start. Returns the ids stored now.
    */
   async seedBuiltins(builtins: readonly BuiltinPuzzle[]): Promise<string[]> {
     const { puzzles, blobs } = this.#deps;
     const stored: string[] = [];
     for (const [i, builtin] of builtins.entries()) {
+      const puzzle = parsePuzzle(builtin.wire);
+      // Stored before core graded the built-ins, every one of them as hard.
+      puzzles.setBuiltinLevel(builtin.id, puzzleLevel(puzzle));
       if (puzzles.get(builtin.id) !== null) continue;
       try {
-        const puzzle = parsePuzzle(builtin.wire);
         const result = verify(puzzle);
         if (result.status !== "unique") throw new Error(`${result.status}, not one solution`);
         const solutionKey = `puzzles/${builtin.id}/solution.txt`;

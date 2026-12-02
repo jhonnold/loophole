@@ -92,6 +92,7 @@ export class SqlitePuzzleRepository implements PuzzleRepository {
   readonly #countLibrary;
   readonly #findByClues;
   readonly #setStatus;
+  readonly #setBuiltinLevel;
 
   constructor(db: Database) {
     this.#insert = db.query<void, PuzzleRow>(
@@ -113,6 +114,9 @@ export class SqlitePuzzleRepository implements PuzzleRepository {
     );
     this.#setStatus = db.query<void, { id: string; status: PuzzleStatus }>(
       "UPDATE puzzles SET status = $status WHERE id = $id",
+    );
+    this.#setBuiltinLevel = db.query<void, { id: string; level: Level }>(
+      "UPDATE puzzles SET level = $level WHERE id = $id AND builtin = 1 AND level <> $level",
     );
   }
 
@@ -157,6 +161,10 @@ export class SqlitePuzzleRepository implements PuzzleRepository {
 
   setStatus(id: string, status: PuzzleStatus): boolean {
     return this.#setStatus.run({ id, status }).changes === 1;
+  }
+
+  setBuiltinLevel(id: string, level: Level): boolean {
+    return this.#setBuiltinLevel.run({ id, level }).changes === 1;
   }
 }
 

@@ -117,6 +117,13 @@ export class FakePuzzleRepository implements PuzzleRepository {
     this.records.set(id, { ...record, status });
     return true;
   }
+
+  setBuiltinLevel(id: string, level: Level): boolean {
+    const record = this.records.get(id);
+    if (record === undefined || !record.builtin || record.level === level) return false;
+    this.records.set(id, { ...record, level });
+    return true;
+  }
 }
 
 export class FakeSubmissionRepository implements SubmissionRepository {
