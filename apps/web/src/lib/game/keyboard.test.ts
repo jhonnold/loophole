@@ -107,6 +107,13 @@ describe("screenCommand", () => {
     expect(screenCommand(key("s", { ctrlKey: true }))).toBeNull();
   });
 
+  test("maps C to a check, leaving Ctrl/⌘+C to copy", () => {
+    expect(screenCommand(key("c"))).toEqual({ type: "check" });
+    expect(screenCommand(key("C", { shiftKey: true }))).toEqual({ type: "check" });
+    expect(screenCommand(key("c", { ctrlKey: true }))).toBeNull();
+    expect(screenCommand(key("c", { metaKey: true }))).toBeNull();
+  });
+
   test("maps H to a hint and Escape to closing it", () => {
     expect(screenCommand(key("h"))).toEqual({ type: "hint" });
     expect(screenCommand(key("H", { shiftKey: true }))).toEqual({ type: "hint" });

@@ -8,6 +8,8 @@ import {
   dotPoints,
   edgePoint,
   lines,
+  NO_CROSSES,
+  playSettings,
   savedLines,
   scrollsSideways,
   touchDrag,
@@ -180,6 +182,7 @@ test.describe("phone 360×560, zoomable boards (FR-13, NFR-2)", () => {
   });
 
   test("one error keeps the board's height and the tool tray on screen", async ({ page }) => {
+    await playSettings(page, NO_CROSSES);
     await page.goto("/play/medium-10");
     const before = (await boardView(page)).box.height;
     // Three lines at dot (4, 4).

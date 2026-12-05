@@ -124,3 +124,20 @@ export async function scrollsSideways(page: Page): Promise<boolean> {
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );
 }
+
+/**
+ * Saves play settings (FR-33) before the page loads. Tests about something other than the
+ * settings turn the automatic crosses off, so a tap lands on the edge state the test expects.
+ */
+export async function playSettings(
+  page: Page,
+  settings: { crossClues?: boolean; crossDots?: boolean; mistakes?: "live" | "ask" },
+) {
+  await page.addInitScript(
+    (s) => localStorage.setItem("loophole:settings", JSON.stringify(s)),
+    settings,
+  );
+}
+
+/** Plays with the automatic crosses off. */
+export const NO_CROSSES = { crossClues: false, crossDots: false } as const;

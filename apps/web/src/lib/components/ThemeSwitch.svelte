@@ -32,27 +32,31 @@
 </fieldset>
 
 <style>
+  /* The Settings artboard's segmented control, full width. */
   .switch {
-    display: inline-flex;
+    display: flex;
     margin: 0;
     min-width: 0;
     padding: 3px;
     gap: 2px;
     border: 2px solid var(--ink);
-    border-radius: 999px;
+    border-radius: 9px;
+    background: var(--ground);
   }
 
   button {
-    height: 34px;
-    padding: 0 14px;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 40px;
     border: 0;
-    border-radius: 999px;
+    border-radius: 6px;
     background: transparent;
     color: var(--ink);
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 700;
     white-space: nowrap;
     cursor: pointer;
+    touch-action: manipulation;
   }
 
   button[aria-pressed="true"] {

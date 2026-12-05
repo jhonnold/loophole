@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { analyzeBoard } from "@loophole/core";
+  import { analyzeBoard, type BoardAnalysis } from "@loophole/core";
   import { flushSync, mount, onDestroy, onMount, tick, unmount } from "svelte";
   import type { RankedPlay } from "../daily/view.ts";
+  import { autoCrosses, withChanges } from "../game/assists.ts";
   import {
     applyChanges,
     applyShades,
@@ -25,7 +26,7 @@
   import { type HintView, hintCurrent, hintView } from "../game/hint.ts";
   import { type Command, screenCommand } from "../game/keyboard.ts";
   import { violationMessages } from "../game/messages.ts";
-  import type { Progress } from "../game/progress.ts";
+  import { browserStorage, type Progress } from "../game/progress.ts";
   import {
     createStopwatch,
     elapsed,
@@ -37,6 +38,7 @@
   } from "../game/timer.ts";
   import { clampView, type View, viewLayout, zoomLimits } from "../game/viewport.ts";
   import { type PuzzleEntry, puzzleSource, puzzleSubtitle, puzzleTitle } from "../puzzles/index.ts";
+  import { readSettings } from "../settings.ts";
   import { openSaves, type PuzzleSaves } from "../sync/index.ts";
   import BoardView from "./BoardView.svelte";
   import HintCard from "./HintCard.svelte";
@@ -55,6 +57,8 @@
   }
 
   let { entry, ranked }: Props = $props();
+
+  const NO_VIOLATIONS = { dots: [], overfullCells: [], starvedCells: [], loopEdges: [] };
 
   const puzzle = $derived(entry.puzzle);
   const grid = $derived(puzzle.grid);
@@ -93,9 +97,20 @@
     destroyed = true;
   });
 
+  // The play settings (FR-33). The Settings page is another route, so reading them once is enough.
+  const settings = readSettings(browserStorage());
+  // With mistakes shown "when I ask", Check shows the rule breaks on this board; any change to the
+  // board (a new `Board`) hides them again.
+  let checkedBoard: Board | null = $state.raw(null);
+  const checking = $derived(checkedBoard === board);
+
   const analysis = $derived(analyzeBoard(puzzle, board.edges));
   const solved = $derived(analysis.solved);
-  const messages = $derived(solved ? [] : violationMessages(analysis.violations));
+  // What the board and the error card show; `analysis` itself still decides solved and the counts.
+  const shown: BoardAnalysis = $derived(
+    settings.mistakes === "ask" && !checking ? { ...analysis, violations: NO_VIOLATIONS } : analysis,
+  );
+  const messages = $derived(solved ? [] : violationMessages(shown.violations));
   const clock = $derived(formatClock(elapsed(watch, now)));
   const locked = $derived(paused || solved || !ready);
   // The board shows the page on show, or with the card closed the last page: the whole move.
@@ -183,7 +198,9 @@
   function edit(changes: EdgeChange[], merge: boolean) {
     if (locked) return;
     const join = merge && board.past.at(-1) === lastEdit;
-    update(applyChanges(board, changes, join));
+    // The settings' crosses join the move, so one undo takes them back with it.
+    const crosses = autoCrosses(puzzle, withChanges(board.edges, changes), changes, settings);
+    update(applyChanges(board, [...changes, ...crosses], join));
     lastEdit = board.past.at(-1);
   }
 
@@ -302,6 +319,7 @@
     else if (cmd.type === "redo") update(redo(board));
     else if (cmd.type === "hint") askHint();
     else if (cmd.type === "shade") shading = !shading;
+    else if (cmd.type === "check" && settings.mistakes === "ask") checkedBoard = board;
     else if (cmd.type === "close" && hintOpen) closeHint();
   }
 
@@ -454,7 +472,7 @@
               edges={board.edges}
               shades={board.cells}
               {shading}
-              {analysis}
+              analysis={shown}
               layout={frame.layout}
               view={frame.view}
               port={frame.port}
@@ -508,6 +526,8 @@
               <p class="error"><span class="ring" aria-hidden="true"></span><span><b>{m.title}</b> {m.detail}</span></p>
             {/each}
           </div>
+        {:else if checking}
+          <p class="idle" role="status">Nothing breaks the rules so far.</p>
         {:else if shading}
           <p class="idle">
             Shading: tap a cell for <b>inside</b>, then <b>outside</b>, then none. Drag to shade a run.
@@ -530,11 +550,14 @@
           canRedo={!locked && board.future.length > 0}
           canHint={!locked && !hintBusy}
           canClear={!locked && hasMarks(board)}
+          showCheck={settings.mistakes === "ask"}
+          canCheck={!locked}
           {shading}
           onshade={() => run({ type: "shade" })}
           onundo={() => run({ type: "undo" })}
           onredo={() => run({ type: "redo" })}
           onhint={() => run({ type: "hint" })}
+          oncheck={() => run({ type: "check" })}
           onclear={clear}
         />
       {/if}
@@ -548,6 +571,7 @@
           <dt>Backspace</dt><dd>clear the edge</dd>
           <dt>Z / Y</dt><dd>undo / redo</dd>
           <dt>H</dt><dd>hint</dd>
+          {#if settings.mistakes === "ask"}<dt>C</dt><dd>check for mistakes</dd>{/if}
           <dt>S</dt><dd>shade cells on or off</dd>
           <dt>P</dt><dd>pause</dd>
           {#if zoomable && !solved}<dt>+ / −</dt><dd>zoom in / out</dd>{/if}

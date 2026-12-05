@@ -2,7 +2,6 @@
   import { page } from "$app/state";
   import { NAV, navCurrent } from "../nav.ts";
   import AccountLink from "./AccountLink.svelte";
-  import ThemeSwitch from "./ThemeSwitch.svelte";
 
   // The editor's page (`wide`) and the Home and Puzzles pages (`broad`) are wider than the play
   // pages; the header lines up with the page content.
@@ -26,8 +25,6 @@
       </nav>
     </div>
     <div class="account"><AccountLink /></div>
-    <!-- Wraps onto a row of its own when the first is full (phones), at its right. -->
-    <div class="theme"><ThemeSwitch /></div>
   </div>
 </header>
 
@@ -106,13 +103,8 @@
     border-bottom-color: var(--shu);
   }
 
-  .account,
-  .theme {
+  .account {
     display: flex;
-  }
-
-  .theme {
-    margin-left: auto;
   }
 
   /* Phones (HomeV2 artboard): the logo alone, a screen reader still hears its name, and tighter
