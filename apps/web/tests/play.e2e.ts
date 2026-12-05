@@ -138,7 +138,7 @@ test.describe("blocked browser storage (FR-21)", () => {
     await expect(page.getByRole("button", { name: "夜 Night" })).toBeVisible();
     await expect(page.getByRole("switch", { name: "Cross full dots" })).toHaveAttribute(
       "aria-checked",
-      "true",
+      "false",
     );
     expect(errors).toEqual([]);
   });

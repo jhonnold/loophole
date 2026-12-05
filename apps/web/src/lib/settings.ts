@@ -12,9 +12,10 @@ export interface PlaySettings {
   readonly mistakes: "live" | "ask";
 }
 
+// The crosses are off until the player turns them on: they change how a tap plays.
 export const DEFAULT_SETTINGS: PlaySettings = {
-  crossClues: true,
-  crossDots: true,
+  crossClues: false,
+  crossDots: false,
   mistakes: "live",
 };
 

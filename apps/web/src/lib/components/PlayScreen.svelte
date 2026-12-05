@@ -2,7 +2,7 @@
   import { analyzeBoard, type BoardAnalysis } from "@loophole/core";
   import { flushSync, mount, onDestroy, onMount, tick, unmount } from "svelte";
   import type { RankedPlay } from "../daily/view.ts";
-  import { autoCrosses, withChanges } from "../game/assists.ts";
+  import { assist } from "../game/assists.ts";
   import {
     applyChanges,
     applyShades,
@@ -195,12 +195,17 @@
   // starts a new step instead, so one undo never removes the stroke and an earlier move together.
   let lastEdit: Move | undefined;
 
+  // Crosses the settings placed since the last undo, redo, clear or new board. Each goes again once
+  // nothing forces it, as when the next tap turns its line into a cross (FR-33).
+  let crossed: ReadonlySet<number> = new Set();
+
   function edit(changes: EdgeChange[], merge: boolean) {
     if (locked) return;
     const join = merge && board.past.at(-1) === lastEdit;
-    // The settings' crosses join the move, so one undo takes them back with it.
-    const crosses = autoCrosses(puzzle, withChanges(board.edges, changes), changes, settings);
-    update(applyChanges(board, [...changes, ...crosses], join));
+    // The settings' crosses, placed and cleared, join the move, so one undo takes them back with it.
+    const move = assist(puzzle, board.edges, changes, crossed, settings);
+    update(applyChanges(board, move.changes, join));
+    crossed = move.crossed;
     lastEdit = board.past.at(-1);
   }
 
@@ -217,6 +222,7 @@
     if (!ready || destroyed) return;
     board = createBoard(grid.edgeCount, saved?.edges, grid.cellCount, saved?.shades);
     lastEdit = undefined;
+    crossed = new Set();
     hint = null;
     hintOpen = false;
     assisted = saved?.assisted ?? false;
@@ -315,8 +321,13 @@
   function run(cmd: Command) {
     if (cmd.type === "pause") setPaused(!paused);
     else if (locked) return;
-    else if (cmd.type === "undo") update(undo(board));
-    else if (cmd.type === "redo") update(redo(board));
+    else if (cmd.type === "undo") {
+      crossed = new Set();
+      update(undo(board));
+    } else if (cmd.type === "redo") {
+      crossed = new Set();
+      update(redo(board));
+    }
     else if (cmd.type === "hint") askHint();
     else if (cmd.type === "shade") shading = !shading;
     else if (cmd.type === "check" && settings.mistakes === "ask") checkedBoard = board;
@@ -335,13 +346,16 @@
   }
 
   function clear() {
-    if (!locked) update(clearAll(board));
+    if (locked) return;
+    crossed = new Set();
+    update(clearAll(board));
   }
 
   function startOver() {
     saves?.clear();
     remoteNote = false;
     board = createBoard(grid.edgeCount, undefined, grid.cellCount);
+    crossed = new Set();
     now = performance.now();
     watch = start(createStopwatch(), now);
     paused = false;
