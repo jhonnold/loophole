@@ -15,13 +15,13 @@ test.describe("settings page (FR-33)", () => {
     await page.goto("/settings");
     const clues = page.getByRole("switch", { name: "Cross finished clues" });
     const dots = page.getByRole("switch", { name: "Cross full dots" });
-    await expect(clues).toHaveAttribute("aria-checked", "true");
-    await expect(dots).toHaveAttribute("aria-checked", "true");
+    await expect(clues).toHaveAttribute("aria-checked", "false");
+    await expect(dots).toHaveAttribute("aria-checked", "false");
     await clues.click();
     await page.getByRole("button", { name: "When I ask" }).click();
     await page.reload();
-    await expect(clues).toHaveAttribute("aria-checked", "false");
-    await expect(dots).toHaveAttribute("aria-checked", "true");
+    await expect(clues).toHaveAttribute("aria-checked", "true");
+    await expect(dots).toHaveAttribute("aria-checked", "false");
     await expect(page.getByRole("button", { name: "When I ask" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -41,6 +41,7 @@ test.describe("settings page (FR-33)", () => {
 
 test.describe("automatic crosses (FR-33)", () => {
   test("a finished clue's other sides are crossed; one undo takes them back", async ({ page }) => {
+    await playSettings(page, { crossClues: true });
     await page.goto("/play/small-7");
     await click(page, hEdgeIndex(grid7, 0, 1));
     await expect(lines(page)).toHaveCount(1);
@@ -51,7 +52,7 @@ test.describe("automatic crosses (FR-33)", () => {
   });
 
   test("a dot with two lines has its other edges crossed", async ({ page }) => {
-    await playSettings(page, { crossClues: false });
+    await playSettings(page, { crossDots: true });
     await page.goto("/play/small-7");
     await click(page, hEdgeIndex(grid7, 6, 1));
     await expect(crosses(page)).toHaveCount(0);
@@ -60,8 +61,17 @@ test.describe("automatic crosses (FR-33)", () => {
     await expect(crosses(page)).toHaveCount(2);
   });
 
-  test("with both off, nothing is crossed", async ({ page }) => {
-    await playSettings(page, NO_CROSSES);
+  test("tapping through line to cross takes the crosses back", async ({ page }) => {
+    await playSettings(page, { crossClues: true, crossDots: true });
+    await page.goto("/play/small-7");
+    await click(page, hEdgeIndex(grid7, 0, 1));
+    await expect(crosses(page)).toHaveCount(3);
+    await click(page, hEdgeIndex(grid7, 0, 1));
+    await expect(lines(page)).toHaveCount(0);
+    await expect(crosses(page)).toHaveCount(1);
+  });
+
+  test("off by default: nothing is crossed", async ({ page }) => {
     await page.goto("/play/small-7");
     await click(page, hEdgeIndex(grid7, 0, 1));
     await expect(lines(page)).toHaveCount(1);
