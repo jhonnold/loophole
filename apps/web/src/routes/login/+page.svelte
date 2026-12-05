@@ -49,4 +49,6 @@
   </form>
   <p><a href="/forgot-password">Forgot your password?</a></p>
   <p>New here? <a href="/signup">Sign up</a></p>
+  <!-- A guest has no account page, so the theme and play settings are reached from here. -->
+  <p>Playing without an account? <a href="/settings">Settings</a> has the theme and how play works.</p>
 </main>

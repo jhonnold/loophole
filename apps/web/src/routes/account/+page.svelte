@@ -116,6 +116,7 @@
     <GuestImport />
     <p><button class="primary" type="button" onclick={() => logOut(user.id)}>Log out</button></p>
     {#if logOutError}<p class="error" role="alert">{logOutError}</p>{/if}
+    <p><a href="/settings">Settings: theme, crosses and mistakes</a></p>
     {#if user.isAdmin}<p><a href="/admin">Admin: system health and reported puzzles</a></p>{/if}
 
     <section class="part" aria-labelledby="name">

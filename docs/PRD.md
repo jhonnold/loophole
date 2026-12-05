@@ -106,6 +106,7 @@ Priority: **P0** = required for launch, **P1** = soon after.
 
 ### 7.9 Puzzle library
 - FR-32 (P1). A Puzzles page lists every published puzzle that isn't a daily: built-in, player-made and generated, newest first, a page at a time (added 2026-12-02). Players filter by size (by the larger side: 5–7, 8–15, 16–30, over 30), level and source, and logged-in players also by status (not started, in progress, solved). The filters are part of the page's address. Each puzzle shows its size, level, where it came from (a player-made one with its maker's display name and date) and the player's status.
+- FR-33 (P1). A Settings page, kept per browser so guests have it too, holds the theme override (FR-16, moved from the header) and how play behaves (added 2026-12-05): "Cross finished clues" crosses a clue's other sides once it has all its lines, "Cross full dots" crosses a dot's other edges once two lines meet there (both on by default; the crosses are part of the move that caused them, so one undo takes them back), and "Show mistakes" is either as they happen (default) or when the player asks, which hides the error highlighting of FR-15 until a Check button shows it. These apply to ranked dailies too and do not mark a solve as assisted, since they only mark what the clues already force.
 
 ## 8. Non-functional requirements
 

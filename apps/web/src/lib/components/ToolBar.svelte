@@ -4,17 +4,34 @@
     canRedo: boolean;
     canHint: boolean;
     canClear: boolean;
+    /** Mistakes are shown "when I ask" (FR-33): the tray has a Check button. */
+    showCheck?: boolean;
+    canCheck?: boolean;
     /** Shade mode is on: taps shade cells. */
     shading: boolean;
     onshade: () => void;
     onundo: () => void;
     onredo: () => void;
     onhint: () => void;
+    oncheck?: () => void;
     onclear: () => void;
   }
 
-  let { canUndo, canRedo, canHint, canClear, shading, onshade, onundo, onredo, onhint, onclear }: Props =
-    $props();
+  let {
+    canUndo,
+    canRedo,
+    canHint,
+    canClear,
+    showCheck = false,
+    canCheck = false,
+    shading,
+    onshade,
+    onundo,
+    onredo,
+    onhint,
+    oncheck,
+    onclear,
+  }: Props = $props();
 </script>
 
 <!-- Phones: the tray under the board from the Play artboard. Wide screens: the button grid from the
@@ -35,6 +52,13 @@
       ><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z" /></svg
     >Hint <kbd>H</kbd>
   </button>
+  {#if showCheck}
+    <button type="button" disabled={!canCheck} onclick={oncheck}>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+        ><circle cx="12" cy="12" r="9" /><path d="M8 12.5l3 3 5-6" /></svg
+      >Check <kbd>C</kbd>
+    </button>
+  {/if}
   <button type="button" class="shade" aria-pressed={shading} onclick={onshade}>
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
       ><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 14l10-10M4 20L20 4M10 20l10-10" /></svg
@@ -54,7 +78,9 @@
     border: 2px solid var(--ink);
     border-radius: 12px;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    /* One column per button: five, or six with Check. */
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     padding: 4px;
   }
 
@@ -99,6 +125,7 @@
       padding: 0;
       border: 0;
       background: none;
+      grid-auto-flow: row;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
     }

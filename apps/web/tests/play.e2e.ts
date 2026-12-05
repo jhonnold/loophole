@@ -7,6 +7,8 @@ import {
   dotPoints,
   edgePoint,
   lines,
+  NO_CROSSES,
+  playSettings,
   scrollsSideways,
   touchDrag,
 } from "./board.ts";
@@ -71,6 +73,9 @@ for (const [width, height] of [
     });
 
     test("flags a dot with three lines (FR-15)", async ({ page }) => {
+      // Crossing the dot after its second line would leave the third tap a cross-to-empty.
+      await playSettings(page, NO_CROSSES);
+      await page.reload();
       for (const e of [hEdgeIndex(grid7, 3, 2), hEdgeIndex(grid7, 3, 3), vEdgeIndex(grid7, 3, 3)]) {
         const p = await edgePoint(page, grid7, e);
         await page.touchscreen.tap(p.x, p.y);
@@ -128,7 +133,13 @@ test.describe("blocked browser storage (FR-21)", () => {
     await page.goto("/play/small-7");
     await expect(board(page)).toHaveAttribute("tabindex", "0");
     await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Today's puzzles" })).toBeVisible();
+    await page.goto("/settings");
     await expect(page.getByRole("button", { name: "夜 Night" })).toBeVisible();
+    await expect(page.getByRole("switch", { name: "Cross full dots" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
     expect(errors).toEqual([]);
   });
 });
@@ -139,6 +150,7 @@ test.describe("desktop keyboard (NFR-5)", () => {
   test("arrows move the cursor; Space, X and Backspace mark; Z and Y undo and redo", async ({
     page,
   }) => {
+    await playSettings(page, NO_CROSSES);
     await page.goto("/play/small-7");
     const surface = board(page);
     await surface.focus();
@@ -219,7 +231,7 @@ test.describe("desktop keyboard (NFR-5)", () => {
 test.describe("theme (FR-16)", () => {
   test("follows the system and remembers an override", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.goto("/");
+    await page.goto("/settings");
     const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(await ground()).toBe("rgb(17, 24, 39)");
     await page.getByRole("button", { name: "紙 Paper" }).click();

@@ -14,7 +14,8 @@ export type Command =
         | "pause"
         | "hint"
         | "close"
-        | "shade";
+        | "shade"
+        | "check";
     };
 
 /**
@@ -78,7 +79,8 @@ export interface KeyInput {
 
 /**
  * Shortcuts that work anywhere on the play screen: Z undo, Y redo, P pause, H hint, S shade mode
- * on or off, Escape to close the hint card, plus Ctrl/⌘ forms of undo and redo.
+ * on or off, C check for mistakes, Escape to close the hint card, plus Ctrl/⌘ forms of undo and
+ * redo.
  */
 export function screenCommand(e: KeyInput): Command | null {
   if (e.altKey) return null;
@@ -93,6 +95,7 @@ export function screenCommand(e: KeyInput): Command | null {
   if (key === "p") return { type: "pause" };
   if (key === "h") return { type: "hint" };
   if (key === "s") return { type: "shade" };
+  if (key === "c") return { type: "check" };
   if (key === "escape") return { type: "close" };
   return null;
 }

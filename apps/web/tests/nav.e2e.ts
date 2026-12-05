@@ -30,7 +30,7 @@ for (const [path, label, current] of [
 test("the account page underlines nothing", async ({ page }) => {
   await mockDailyApi(page, { user: true });
   await page.goto("/account");
-  await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "Main" }).locator("[aria-current]"),
   ).toHaveCount(0);
