@@ -32,7 +32,6 @@ Existing Slitherlink sites and apps are either ad-heavy, desktop-oriented, limit
 - Native apps, offline/PWA install, real-time multiplayer.
 - Monetization.
 - Human moderation of submissions.
-- Difficulty ratings for player-made puzzles: they count as hard (FR-29). Generated puzzles have levels (FR-7).
 - Submission rate limits and size limits beyond the 100-per-side cap (deferred; small user base).
 
 ## 5. Users
@@ -102,7 +101,7 @@ Priority: **P0** = required for launch, **P1** = soon after.
 - FR-28 (P1). Users can report puzzles; admins can unpublish.
 
 ### 7.8 Levels
-- FR-29 (P1). Puzzles have a level: easy, medium or hard (FR-3, FR-7). A generated puzzle keeps the level it was made at, a submitted one counts as hard, a built-in one has the easiest level whose rules solve it, and the player sees a puzzle's level in the library (FR-32) and a generated puzzle's while playing. Players choose the level of a new practice puzzle. Each daily size class has one level, hard for every size in v1, and leaderboards are bucketed by it (FR-23).
+- FR-29 (P1). Puzzles have a level: easy, medium or hard (FR-3, FR-7). A generated puzzle keeps the level it was made at, a submitted or built-in one has the easiest level whose rules solve it (submitted ones since 2026-12-28; those from before count as hard), and the player sees a puzzle's level in the library (FR-32) and while playing. The editor shows the level of a puzzle with one answer before it is published. Players choose the level of a new practice puzzle. Each daily size class has one level, hard for every size in v1, and leaderboards are bucketed by it (FR-23).
 
 ### 7.9 Puzzle library
 - FR-32 (P1). A Puzzles page lists every published puzzle that isn't a daily: built-in, player-made and generated, newest first, a page at a time (added 2026-12-02). Players filter by size (by the larger side: 5–7, 8–15, 16–30, over 30), level and source, and logged-in players also by status (not started, in progress, solved). The filters are part of the page's address. Each puzzle shows its size, level, where it came from (a player-made one with its maker's display name and date) and the player's status.

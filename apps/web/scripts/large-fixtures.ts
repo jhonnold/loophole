@@ -17,10 +17,7 @@ import {
   EdgeState,
   encodeEdges,
   type Grid,
-  LEVEL_SETTINGS,
-  LEVELS,
-  lookaheadBudget,
-  solve,
+  gradeLevel,
 } from "@loophole/core";
 
 interface Spec {
@@ -100,18 +97,12 @@ function make(spec: Spec) {
   const edges = loopEdges(grid, inside);
   const derived = deriveClues(grid, edges);
   const clues = Array.from(derived, (n) => String(n)).join("");
-  return { spec, clues, level: easiestLevel(grid, derived), solution: encodeEdges(edges) };
-}
-
-/** The easiest level whose rules, lookahead within its budget, solve the clues; else the default. */
-function easiestLevel(grid: Grid, clues: Int8Array) {
-  const puzzle = createPuzzle(grid.width, grid.height, clues);
-  const solves = (level: (typeof LEVELS)[number]) => {
-    const { minClueShare, cellsPerLookahead, ...rules } = LEVEL_SETTINGS[level];
-    const maxLookahead = lookaheadBudget(level, grid.cellCount);
-    return solve(puzzle, { ...rules, maxLookahead, steps: false }).status === "solved";
+  return {
+    spec,
+    clues,
+    level: gradeLevel(createPuzzle(W, H, derived)),
+    solution: encodeEdges(edges),
   };
-  return LEVELS.find(solves) ?? DEFAULT_LEVEL;
 }
 
 const made = SPECS.map(make);

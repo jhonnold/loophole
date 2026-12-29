@@ -80,8 +80,9 @@ export interface PuzzleRecord {
   readonly builtin: boolean;
   readonly status: PuzzleStatus;
   /**
-   * The level a generated puzzle was made at (PRD FR-7), as the generator reported it. Submitted
-   * puzzles and those from before levels are hard (core's `DEFAULT_LEVEL`).
+   * The level a generated puzzle was made at (PRD FR-7), as the generator reported it, or the one
+   * the worker graded a submitted puzzle at. Puzzles from before levels, and submitted ones from
+   * before grading, are hard (core's `DEFAULT_LEVEL`).
    */
   readonly level: Level;
   /** Blob key of the solution, in the wire format's edge-state encoding. */
@@ -182,6 +183,8 @@ export interface VerifyOutcome {
   readonly solutions: readonly string[];
   /** For a `unique` puzzle, the rule solver's steps from an empty board (for hints); else empty. */
   readonly steps: readonly Step[];
+  /** For a `unique` puzzle, the easiest level whose rules solve it (core's `gradeLevel`); else null. */
+  readonly level: Level | null;
 }
 
 export type TaskOutput =

@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { BUILTIN_PUZZLES } from "./builtins.ts";
 import { parsePuzzle } from "./format.ts";
-import { DEFAULT_LEVEL, LEVELS, puzzleLevel } from "./level.ts";
-import { solve } from "./solver.ts";
-import { levelSolveOptions } from "./test-support/levels.ts";
+import { gradeLevel } from "./grade.ts";
+import { puzzleLevel } from "./level.ts";
 import { verify } from "./verify.ts";
 
 describe("built-in puzzles", () => {
@@ -26,13 +25,7 @@ describe("built-in puzzles", () => {
   test("each stores the easiest level that solves it", () => {
     for (const b of BUILTIN_PUZZLES) {
       const puzzle = parsePuzzle(b.wire);
-      const graded =
-        LEVELS.find(
-          (level) =>
-            solve(puzzle, { ...levelSolveOptions(level, puzzle.grid.cellCount), steps: false })
-              .status === "solved",
-        ) ?? DEFAULT_LEVEL;
-      expect([b.id, puzzleLevel(puzzle)]).toEqual([b.id, graded]);
+      expect([b.id, puzzleLevel(puzzle)]).toEqual([b.id, gradeLevel(puzzle)]);
     }
   });
 });

@@ -3,6 +3,7 @@ export * from "./bruteforce.ts";
 export * from "./builtins.ts";
 export * from "./format.ts";
 export * from "./generate.ts";
+export * from "./grade.ts";
 export * from "./grid.ts";
 export * from "./hint.ts";
 export * from "./level.ts";

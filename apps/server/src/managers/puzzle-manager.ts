@@ -73,18 +73,19 @@ export class PuzzleManager {
   /**
    * Stores a player's verified puzzle under `id` as published, with `creatorId` as its creator
    * (PRD FR-27). Like `saveGenerated`: blobs first, and saving the same id again changes nothing.
-   * Only its clues are kept, and its level is hard whatever its `meta` says: the level of a
-   * submitted puzzle is never taken from the player.
+   * Only its clues are kept, with `level`, which the server graded it at: the level of a submitted
+   * puzzle is never taken from the player's `meta`.
    */
   async saveSubmitted(
     id: string,
     puzzle: Puzzle,
+    level: Level,
     solution: string,
     steps: readonly Step[],
     creatorId: string,
   ): Promise<string> {
-    const clues = cluesOnly(serializePuzzle(puzzle), DEFAULT_LEVEL);
-    return this.#save(id, clues, DEFAULT_LEVEL, solution, steps, "submitted", creatorId, null);
+    const clues = cluesOnly(serializePuzzle(puzzle), level);
+    return this.#save(id, clues, level, solution, steps, "submitted", creatorId, null);
   }
 
   /**

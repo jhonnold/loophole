@@ -1,4 +1,4 @@
-import { type Puzzle, serializePuzzle } from "@loophole/core";
+import { DEFAULT_LEVEL, type Puzzle, serializePuzzle } from "@loophole/core";
 import type { PuzzleRecord, SubmissionRecord, VerifyOutcome } from "../domain.ts";
 import type {
   Clock,
@@ -104,6 +104,7 @@ export class SubmissionManager {
     await puzzles.saveSubmitted(
       id,
       record.puzzle,
+      outcome.level ?? DEFAULT_LEVEL,
       outcome.solutions[0],
       outcome.steps,
       record.userId,

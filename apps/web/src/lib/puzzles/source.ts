@@ -12,8 +12,8 @@ export interface PuzzleSummary {
   /** Where a server puzzle came from; built-in puzzles have none. */
   readonly origin?: "generated" | "submitted";
   /**
-   * The level a generated server puzzle was made at (PRD FR-7). Built-in and player-made puzzles
-   * have none: they weren't made at a level.
+   * The level a server puzzle was made at, or rated at when a player made it (PRD FR-7, FR-29).
+   * Built-in puzzles have none here.
    */
   readonly level?: Level;
 }

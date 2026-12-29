@@ -49,7 +49,7 @@ Lengths are counted in UTF-16 code units (JavaScript string length).
 | Key | Meaning |
 |---|---|
 | `generator` | The generator version (`GENERATOR_VERSION`) of a generated puzzle. |
-| `level` | The difficulty level a generated puzzle was made at, `easy` or `medium`. Left out at the default level, `hard`. A puzzle without it, or with a value that names no level, counts as `hard` (`puzzleLevel`), and its hints use every rule. |
+| `level` | The difficulty level a generated puzzle was made at, or the one a submitted or built-in puzzle was graded at, `easy` or `medium`. Left out at the default level, `hard`. A puzzle without it, or with a value that names no level, counts as `hard` (`puzzleLevel`), and its hints use every rule. |
 
 A reader rejects a puzzle that breaks any rule, including one with a field not listed above. The error names the field (`width`, `clues`, `meta.title`) and says what was expected.
 

@@ -140,7 +140,7 @@ describe("JobRunManager.runNext", () => {
       status: "done",
       output: {
         kind: "verify",
-        verified: { status: "multiple", solutions: ["1", "2"], steps: [] },
+        verified: { status: "multiple", solutions: ["1", "2"], steps: [], level: null },
       },
     }));
     const { jobs, manager } = setup(runner);

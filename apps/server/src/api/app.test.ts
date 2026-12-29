@@ -246,9 +246,16 @@ describe("puzzles", () => {
     await logIn("bob");
     db.run("INSERT INTO display_names (user_id, name, updated_at) VALUES ('bob', 'tsuru', 0)");
     const puzzle = createPuzzle(2, 2, [2, 2, 2, 2]);
-    await puzzles.saveSubmitted("made", puzzle, SOLUTION, [], "bob");
+    await puzzles.saveSubmitted("made", puzzle, "hard", SOLUTION, [], "bob");
     clock.advance(1000);
-    await puzzles.saveSubmitted("anon", createPuzzle(2, 2, [2, 2, 2, -1]), SOLUTION, [], "ann");
+    await puzzles.saveSubmitted(
+      "anon",
+      createPuzzle(2, 2, [2, 2, 2, -1]),
+      "hard",
+      SOLUTION,
+      [],
+      "ann",
+    );
     db.query(
       "INSERT INTO progress (user_id, puzzle_id, edges, elapsed_ms, solved, assisted, version, device, created_at, updated_at) VALUES ('ann', 'made', $edges, 58000, 1, 0, 1, 'd', 0, 0)",
     ).run({ edges: SOLUTION });

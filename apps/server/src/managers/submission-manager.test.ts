@@ -27,6 +27,7 @@ const UNIQUE_OUTCOME: VerifyOutcome = {
   status: "unique",
   solutions: [SOLUTION],
   steps: [{ rule: "clue-satisfied", changes: [{ edge: 0, state: 1 }], cells: [0], dots: [] }],
+  level: "medium",
 };
 
 function setup() {
@@ -177,6 +178,7 @@ describe("SubmissionManager.complete", () => {
     expect(puzzleRepo.get("s-1")).toMatchObject({
       origin: "submitted",
       status: "published",
+      level: "medium",
       creatorId: "u1",
     });
     expect(await blobs.get("puzzles/s-1/solution.txt")).toBe(SOLUTION);
@@ -190,7 +192,7 @@ describe("SubmissionManager.complete", () => {
     for (const status of ["none", "multiple", "unknown"] as const) {
       const { puzzleRepo, manager } = setup();
       manager.submit("u1", OPEN);
-      await manager.complete("s-1", { status, solutions: [], steps: [] });
+      await manager.complete("s-1", { status, solutions: [], steps: [], level: null });
       expect(manager.get("s-1", "u1")).toMatchObject({ status: "rejected", verdict: status });
       expect(puzzleRepo.records.size).toBe(0);
     }
@@ -209,7 +211,7 @@ describe("SubmissionManager.complete", () => {
     const { repo, puzzleRepo, manager } = setup();
     await manager.complete("gone", UNIQUE_OUTCOME);
     manager.submit("u1", UNIQUE);
-    await manager.complete("s-1", { status: "multiple", solutions: [], steps: [] });
+    await manager.complete("s-1", { status: "multiple", solutions: [], steps: [], level: null });
     await manager.complete("s-1", UNIQUE_OUTCOME);
     expect(repo.get("s-1")?.verdict).toBe("multiple");
     expect(puzzleRepo.records.size).toBe(0);
@@ -249,7 +251,7 @@ describe("SubmissionManager.complete", () => {
   test("a retry after a crash between saving the puzzle and deciding publishes it, not a duplicate of itself", async () => {
     const { puzzles, manager } = setup();
     manager.submit("u1", UNIQUE);
-    await puzzles.saveSubmitted("s-1", UNIQUE, SOLUTION, UNIQUE_OUTCOME.steps, "u1");
+    await puzzles.saveSubmitted("s-1", UNIQUE, "hard", SOLUTION, UNIQUE_OUTCOME.steps, "u1");
     await manager.complete("s-1", UNIQUE_OUTCOME);
     expect(manager.get("s-1", "u1")).toMatchObject({
       status: "published",

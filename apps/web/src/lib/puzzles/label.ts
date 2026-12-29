@@ -11,8 +11,7 @@ type LibraryEntry = Schemas["PuzzleSummary"];
 
 /**
  * A saved puzzle's name in Continue and In progress: "Daily · 28 Nov · Small 7×7" for a daily,
- * "Player-made · 12×12" for a player's puzzle (not made at a level), otherwise
- * "Practice · Hard 10×10".
+ * "Player-made · Medium 12×12" for a player's puzzle, otherwise "Practice · Hard 10×10".
  */
 export function progressLabel(p: ProgressSummary): string {
   const dims = `${p.width}×${p.height}`;
@@ -21,8 +20,8 @@ export function progressLabel(p: ProgressSummary): string {
     const size = name === `${p.daily.size}×${p.daily.size}` ? dims : `${name} ${dims}`;
     return `Daily · ${shortDay(p.daily.day)} · ${size}`;
   }
-  if (p.source === "submitted") return `Player-made · ${dims}`;
-  return `Practice · ${levelName(p.level)} ${dims}`;
+  const kind = p.source === "submitted" ? "Player-made" : "Practice";
+  return `${kind} · ${levelName(p.level)} ${dims}`;
 }
 
 /** Where a saved puzzle is played: a daily on its own page, anything else on the play page. */
