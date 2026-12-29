@@ -7,12 +7,22 @@ import { OpenRouterError } from "@openrouter/sdk/models/errors/openroutererror.j
 import { z } from "zod";
 import type { PhotoReadResult, PuzzlePhotoReader } from "../../ports.ts";
 
-/** The model's answer. One entry per cell, not a string per row, so the columns stay aligned. */
+const PointSchema = z.object({ x: z.int(), y: z.int() });
+
+/**
+ * The model's answer. It gives places in the photo and not a grid: asked for rows of cells, the
+ * model skips empty ones and the columns shift (DECISIONS "Reading photos: places, not cells").
+ */
 const AnswerSchema = z.object({
-  found: z.boolean().describe("Whether the photo shows a Slitherlink grid."),
-  rows: z
-    .array(z.array(z.enum(["0", "1", "2", "3", ".", "?"])))
-    .describe("The grid's rows from top to bottom, one entry per cell from left to right."),
+  found: z.boolean(),
+  digit_tops_point_to: z.enum(["top", "right", "bottom", "left"]),
+  corners: z.object({
+    top_left: PointSchema,
+    top_right: PointSchema,
+    bottom_right: PointSchema,
+    bottom_left: PointSchema,
+  }),
+  digits: z.array(z.object({ v: z.enum(["0", "1", "2", "3", "?"]), x: z.int(), y: z.int() })),
 });
 
 const ANSWER_FORMAT = {
@@ -22,25 +32,23 @@ const ANSWER_FORMAT = {
   schema: z.toJSONSchema(AnswerSchema),
 };
 
-const INSTRUCTIONS = `You copy printed Slitherlink puzzles from photos.
+/** The model's places run from 0 to this along each edge. */
+const PLACE_SCALE = 1000;
 
-A Slitherlink grid is a rectangle of square cells marked out by dots at the corners. A cell holds one digit, 0, 1, 2 or 3, or is empty.
+const INSTRUCTIONS = `You find the printed digits of a Slitherlink puzzle in a photo.
 
-Report the grid exactly as it appears in the photo:
-- One row of the answer for each row of cells, from top to bottom, with one entry for each cell from left to right. Every row has the same number of entries.
-- "0", "1", "2" or "3" for a cell with that digit, "." for an empty cell, "?" for a cell you can't read, such as one that is blurred, covered or cut off.
-- Turn the photo in your mind until the digits are upright.
-- Count cells, not dots: a grid with 8 dots across has 7 cells across.
-- Ignore lines, crosses and other pencil marks someone drew while solving, and anything outside the grid.
-- Don't solve the puzzle, and don't guess a digit from its neighbours or from the rules.
-- If several grids are visible, report the one that fills most of the photo.
-- If there is no Slitherlink grid, answer with found false and no rows.`;
+A Slitherlink grid is a rectangle of square cells marked out by dots at the corners. A cell holds one printed digit, 0, 1, 2 or 3, or is empty. Ignore lines, crosses and other marks drawn by hand, headings, page numbers, and other grids at the edge of the photo.
 
-/**
- * Caps what one read can cost. A 30×30 grid is 900 entries, a few thousand tokens; the rest is for
- * the model's reasoning.
- */
-const MAX_OUTPUT_TOKENS = 32_000;
+Give positions as x and y from 0 to ${PLACE_SCALE}, x from the photo's left edge to its right edge and y from its top edge to its bottom edge, whichever way the page is turned.
+
+Answer with:
+- found: whether the photo shows a Slitherlink grid. If not, use zeros and no digits.
+- digit_tops_point_to: the edge of the photo that the tops of the printed digits point to. It is "top" when the page is upright, "right" when the page is turned clockwise, "left" when it is turned counterclockwise.
+- corners: the grid's four outermost corner dots, named by where they are in the photo.
+- digits: every printed digit in the grid with the position of its centre, going along the rows. Use "?" for one you can't read. Don't leave any out, and don't guess from the puzzle's rules.`;
+
+/** Caps what one read can cost. A 24×24 grid has some 260 digits, about 20 tokens each. */
+const MAX_OUTPUT_TOKENS = 12_000;
 
 /** Answers that mean "not now" rather than "this read failed": key, credit, limits, no provider. */
 const UNAVAILABLE_STATUSES = new Set([401, 402, 403, 404, 429, 503]);
@@ -62,8 +70,6 @@ export interface OpenRouterPhotoReaderOptions {
   readonly apiKey: string;
   /** An OpenRouter model id that takes images and JSON schemas. */
   readonly model: string;
-  /** How much the model reasons before it answers. */
-  readonly effort: "none" | "low" | "high";
   /** Default the global `fetch`. Tests pass their own. */
   readonly fetch?: typeof fetch;
   readonly timeoutMs?: number;
@@ -74,7 +80,6 @@ export interface OpenRouterPhotoReaderOptions {
 export class OpenRouterPhotoReader implements PuzzlePhotoReader {
   readonly #client: OpenRouterCore;
   readonly #model: string;
-  readonly #effort: OpenRouterPhotoReaderOptions["effort"];
   readonly #timeoutMs: number;
   readonly #onUsage: (usage: PhotoReadUsage) => void;
 
@@ -83,12 +88,11 @@ export class OpenRouterPhotoReader implements PuzzlePhotoReader {
     this.#client = new OpenRouterCore({
       apiKey: options.apiKey,
       httpClient: new HTTPClient({ fetcher: (input, init) => doFetch(input, init) }),
-      // One click is one paid call: the SDK would repeat a call that failed with a 5xx.
+      // The caller decides how many calls to pay for: the SDK would repeat one that failed.
       retryConfig: { strategy: "none" },
     });
     this.#model = options.model;
-    this.#effort = options.effort;
-    this.#timeoutMs = options.timeoutMs ?? 120_000;
+    this.#timeoutMs = options.timeoutMs ?? 45_000;
     this.#onUsage = options.onUsage ?? (() => {});
   }
 
@@ -113,7 +117,7 @@ export class OpenRouterPhotoReader implements PuzzlePhotoReader {
                 // Text before the image, as OpenRouter's image guide advises.
                 {
                   type: "input_text",
-                  text: `Copy the grid in this photo. It should be ${width} cells wide and ${height} cells high; if you see another size, report the grid you see and don't pad or trim it.`,
+                  text: `The grid is ${width} cells wide and ${height} cells high when the digits are upright.`,
                 },
                 {
                   type: "input_image",
@@ -124,7 +128,8 @@ export class OpenRouterPhotoReader implements PuzzlePhotoReader {
             },
           ],
           text: { format: ANSWER_FORMAT },
-          reasoning: { effort: this.#effort },
+          // Reasoning made it no better: slower, costlier, and often cut off before the answer.
+          reasoning: { effort: "none" },
           maxOutputTokens: MAX_OUTPUT_TOKENS,
           stream: false,
           provider: {
@@ -174,7 +179,7 @@ export class OpenRouterPhotoReader implements PuzzlePhotoReader {
   }
 }
 
-/** The grid in a finished response. Checked here too: not every provider enforces the schema. */
+/** What a finished response says. Checked here too: not every provider enforces the schema. */
 function parseAnswer(result: OpenResponsesResult): PhotoReadResult {
   if (result.status !== "completed") {
     console.error(
@@ -199,5 +204,23 @@ function parseAnswer(result: OpenResponsesResult): PhotoReadResult {
     console.error("Reading a photo gave an answer that doesn't fit the schema");
     return { kind: "failed" };
   }
-  return answer.data.found ? { kind: "read", rows: answer.data.rows } : { kind: "not-found" };
+  const { found, digit_tops_point_to, corners, digits } = answer.data;
+  if (!found) return { kind: "not-found" };
+  const place = ({ x, y }: { x: number; y: number }) => ({
+    x: x / PLACE_SCALE,
+    y: y / PLACE_SCALE,
+  });
+  return {
+    kind: "read",
+    reading: {
+      upright: digit_tops_point_to === "top",
+      corners: [
+        place(corners.top_left),
+        place(corners.top_right),
+        place(corners.bottom_right),
+        place(corners.bottom_left),
+      ],
+      digits: digits.map((digit) => ({ clue: digit.v, ...place(digit) })),
+    },
+  };
 }

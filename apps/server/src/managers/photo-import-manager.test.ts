@@ -1,19 +1,22 @@
 import { describe, expect, test } from "bun:test";
 import { MemoryRateLimiter } from "../adapters/rate-limiter.ts";
-import type { PhotoCell, PhotoReadOutcome } from "../ports.ts";
-import { FakeClock, FakePhotoReader } from "../test-support/fakes.ts";
+import type { PhotoReadOutcome } from "../ports.ts";
+import { FakeClock, FakePhotoReader, photoOf } from "../test-support/fakes.ts";
 import {
   PhotoBusyError,
   PhotoInProgressError,
   PhotoNotFoundError,
   PhotoReaderUnavailableError,
   PhotoReadFailedError,
+  PhotoSidewaysError,
   PhotoWrongSizeError,
   RateLimitedError,
 } from "./errors.ts";
 import { PhotoImportManager } from "./photo-import-manager.ts";
 
 const HOUR = 60 * 60 * 1000;
+/** Calls to the reader for each photo. */
+const READINGS = 5;
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff]);
 
 function setup(dailyLimit = 1000) {
@@ -31,11 +34,6 @@ function setup(dailyLimit = 1000) {
   return { clock, reader, outcomes, read };
 }
 
-const rows = (...lines: string[]) => ({
-  kind: "read" as const,
-  rows: lines.map((line) => [...line] as PhotoCell[]),
-});
-
 /** The error `read` rejects with. */
 async function refusal(read: Promise<unknown>): Promise<Error> {
   const outcome = await read.then(
@@ -49,44 +47,62 @@ async function refusal(read: Promise<unknown>): Promise<Error> {
 describe("PhotoImportManager: the answer", () => {
   test("gives the clues row by row and says which cells couldn't be read", async () => {
     const { reader, outcomes, read } = setup();
-    reader.result = rows("3.?", "?02");
+    reader.result = photoOf("3.?", "?02");
     expect(await read("u1", 3, 2)).toEqual({ clues: "3...02", unreadable: [2, 3] });
     expect(reader.reads[0]).toMatchObject({ jpeg: JPEG, width: 3, height: 2 });
     expect(outcomes).toEqual(["read"]);
   });
 
-  test("another size is refused, naming the size seen", async () => {
-    const { reader, outcomes, read } = setup();
-    reader.result = rows("3.1", "202");
-    const err = await refusal(read("u1", 2, 3));
-    expect(err).toBeInstanceOf(PhotoWrongSizeError);
-    expect(err.message).toContain("looks like 3×2, but you chose 2×3");
-    expect(outcomes).toEqual(["wrong-size"]);
+  test("a photo is read five times, and most readings win", async () => {
+    const { reader, read } = setup();
+    reader.result = photoOf("31", "02");
+    reader.next.push(photoOf("21", "02"), { kind: "failed" }, { kind: "not-found" });
+    expect(await read()).toEqual({ clues: "3102", unreadable: [] });
+    expect(reader.reads).toHaveLength(5);
   });
 
-  test("no grid, no rows or no clue at all is not found", async () => {
+  test("another size is refused, naming the size seen when it is clear", async () => {
     const { reader, outcomes, read } = setup();
-    for (const result of [{ kind: "not-found" as const }, rows(), rows("", ""), rows("..", ".?")]) {
+    reader.result = photoOf("3.12", "2023", ".1.2", "30.1");
+    const larger = await refusal(read("u1", 5, 4));
+    expect(larger).toBeInstanceOf(PhotoWrongSizeError);
+    expect(larger.message).toContain("looks like 4×4, but you chose 5×4");
+    const smaller = await refusal(read("u1", 4, 3));
+    expect(smaller).toBeInstanceOf(PhotoWrongSizeError);
+    expect(smaller.message).toContain("don't fit a 4×3 grid");
+    expect(outcomes).toEqual(["wrong-size", "wrong-size"]);
+  });
+
+  test("a turned page is refused", async () => {
+    const { reader, outcomes, read } = setup();
+    const photo = photoOf("22", "2.");
+    reader.result = { ...photo, reading: { ...photo.reading, upright: false } };
+    expect(await refusal(read())).toBeInstanceOf(PhotoSidewaysError);
+    expect(outcomes).toEqual(["sideways"]);
+  });
+
+  test("no grid, or one without digits, is not found", async () => {
+    const { reader, outcomes, read } = setup();
+    for (const result of [{ kind: "not-found" as const }, photoOf("..", "..")]) {
       reader.result = result;
       expect(await refusal(read())).toBeInstanceOf(PhotoNotFoundError);
     }
-    expect(outcomes).toEqual(["not-found", "not-found", "not-found", "not-found"]);
+    expect(outcomes).toEqual(["not-found", "not-found"]);
   });
 
-  test("rows of different lengths, a failed read and an unavailable reader are told apart", async () => {
+  test("failed readings and an unavailable reader are told apart; one good reading is not enough", async () => {
     const { reader, outcomes, read } = setup();
-    reader.result = rows("22", "2");
-    expect(await refusal(read())).toBeInstanceOf(PhotoReadFailedError);
     reader.result = { kind: "failed" };
+    reader.next.push(photoOf("22", "2."));
     expect(await refusal(read())).toBeInstanceOf(PhotoReadFailedError);
-    reader.result = { kind: "unavailable" };
+    reader.next.push({ kind: "unavailable" });
     expect(await refusal(read())).toBeInstanceOf(PhotoReaderUnavailableError);
-    expect(outcomes).toEqual(["failed", "failed", "unavailable"]);
+    expect(outcomes).toEqual(["failed", "unavailable"]);
   });
 });
 
 describe("PhotoImportManager: limits", () => {
-  test("an account has one read at a time, and the slot is freed when it ends or fails", async () => {
+  test("an account has one photo read at a time, and the slot is freed when it ends or fails", async () => {
     const { reader, outcomes, read } = setup();
     reader.held = true;
     const first = read();
@@ -96,12 +112,12 @@ describe("PhotoImportManager: limits", () => {
     reader.finish();
     await refusal(first);
     reader.held = false;
-    reader.result = rows("22", "2.");
+    reader.result = photoOf("22", "2.");
     expect((await read()).clues).toBe("222.");
-    expect(reader.reads).toHaveLength(2);
+    expect(reader.reads).toHaveLength(2 * READINGS);
   });
 
-  test("the site has four reads at a time", async () => {
+  test("the site has four photos read at a time", async () => {
     const { reader, outcomes, read } = setup();
     reader.held = true;
     const running = ["a", "b", "c", "d"].map((user) => read(user));
@@ -111,10 +127,10 @@ describe("PhotoImportManager: limits", () => {
     await Promise.all(running);
     reader.held = false;
     await read("e");
-    expect(reader.reads).toHaveLength(5);
+    expect(reader.reads).toHaveLength(5 * READINGS);
   });
 
-  test("an account has 10 reads an hour, failed ones included, and the window opens again", async () => {
+  test("an account has 10 photos an hour, failed ones included, and the window opens again", async () => {
     const { clock, reader, read } = setup();
     reader.result = { kind: "failed" };
     for (let i = 0; i < 10; i++) await refusal(read());
@@ -122,14 +138,14 @@ describe("PhotoImportManager: limits", () => {
     const err = await refusal(read());
     expect(err).toBeInstanceOf(RateLimitedError);
     expect((err as RateLimitedError).retryAfterMs).toBe((HOUR * 3) / 4);
-    expect(reader.reads).toHaveLength(10);
-    reader.result = rows("22", "2.");
+    expect(reader.reads).toHaveLength(10 * READINGS);
+    reader.result = photoOf("22", "2.");
     await read("u2");
     clock.advance((HOUR * 3) / 4);
     await read();
   });
 
-  test("an account has 30 reads a day", async () => {
+  test("an account has 30 photos a day", async () => {
     const { clock, reader, read } = setup();
     for (let hour = 0; hour < 3; hour++) {
       for (let i = 0; i < 10; i++) await read();
@@ -137,7 +153,7 @@ describe("PhotoImportManager: limits", () => {
     }
     const err = await refusal(read());
     expect((err as RateLimitedError).retryAfterMs).toBe(21 * HOUR);
-    expect(reader.reads).toHaveLength(30);
+    expect(reader.reads).toHaveLength(30 * READINGS);
     clock.advance(21 * HOUR);
     await read();
   });
@@ -158,7 +174,7 @@ describe("PhotoImportManager: limits", () => {
     const err = await refusal(read("d"));
     expect(err).toBeInstanceOf(RateLimitedError);
     expect((err as RateLimitedError).retryAfterMs).toBe(24 * HOUR);
-    expect(reader.reads).toHaveLength(12);
+    expect(reader.reads).toHaveLength(12 * READINGS);
     clock.advance(24 * HOUR);
     await read("d");
   });

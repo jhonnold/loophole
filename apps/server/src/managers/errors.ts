@@ -153,16 +153,28 @@ export class PhotoNotFoundError extends Error {
   }
 }
 
+/** The page is turned in the photo; digits are read upright only. */
+export class PhotoSidewaysError extends Error {
+  constructor() {
+    super("The page looks turned. Turn the photo until its numbers are upright, then try again.");
+    this.name = "PhotoSidewaysError";
+  }
+}
+
 interface GridSize {
   readonly width: number;
   readonly height: number;
 }
 
-/** The grid in the photo isn't the size the player chose. */
+/** The numbers in the photo don't fit a grid of the size the player chose. */
 export class PhotoWrongSizeError extends Error {
-  constructor(seen: GridSize, chosen: GridSize) {
+  /** `seen` is null when the grid is another size, but which one is unclear. */
+  constructor(seen: GridSize | null, chosen: GridSize) {
+    const size = `${chosen.width}×${chosen.height}`;
     super(
-      `The photo looks like ${seen.width}×${seen.height}, but you chose ${chosen.width}×${chosen.height}. Check the size, or get the whole grid in the photo.`,
+      seen === null
+        ? `The numbers in this photo don't fit a ${size} grid. Check the size, or take the photo from straight above with the whole grid in it.`
+        : `The photo looks like ${seen.width}×${seen.height}, but you chose ${size}. Check the size, or get the whole grid in the photo.`,
     );
     this.name = "PhotoWrongSizeError";
   }

@@ -164,12 +164,11 @@ const photoImport =
   config.photoImport === null
     ? undefined
     : {
-        maxSide: config.photoImport.maxSide,
+        maxCells: config.photoImport.maxCells,
         manager: new PhotoImportManager({
           reader: new OpenRouterPhotoReader({
             apiKey: config.photoImport.apiKey,
             model: config.photoImport.model,
-            effort: "low",
             onUsage: (usage) => console.log(`Read a puzzle photo: ${JSON.stringify(usage)}`),
           }),
           limiter: new MemoryRateLimiter(systemClock),
@@ -220,8 +219,8 @@ const server = Bun.serve({
   port: config.port,
   // Outer cap; the app itself refuses API bodies over 64 KiB, and photos over 3 MB.
   maxRequestBodySize: 4 * 1024 * 1024,
-  // In seconds. Bun's 10 would cut off a photo read, which gives up after 120.
-  idleTimeout: 150,
+  // In seconds. Bun's 10 would cut off a photo read, which gives up after 45.
+  idleTimeout: 60,
   fetch: app.fetch,
 });
 console.log(`API listening on ${server.url}`);

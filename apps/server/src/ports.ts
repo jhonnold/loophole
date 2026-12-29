@@ -373,12 +373,29 @@ export interface DailySeeder {
 /** One cell of a grid as read from a photo: a clue, "." for an empty cell, "?" for an unreadable one. */
 export type PhotoCell = "0" | "1" | "2" | "3" | "." | "?";
 
-/**
- * What reading a photo gave. `rows` is the grid the reader saw, whatever size was asked for.
- * `failed` is this read alone; `unavailable` means the next one would fail too for now.
- */
+/** A place in a photo: 0 to 1 from its left edge to its right one, and from its top to its bottom. */
+export interface PhotoPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** A printed digit with the place of its middle; "?" for one that can't be read. */
+export interface PhotoDigit extends PhotoPoint {
+  readonly clue: Exclude<PhotoCell, ".">;
+}
+
+/** What a reader saw in a photo. Places can be off, and whole readings wrong (`placeDigits`). */
+export interface PhotoReading {
+  /** Whether the digits stand upright in the photo. */
+  readonly upright: boolean;
+  /** The grid's outermost dots, clockwise from the top left one. */
+  readonly corners: readonly [PhotoPoint, PhotoPoint, PhotoPoint, PhotoPoint];
+  readonly digits: readonly PhotoDigit[];
+}
+
+/** What reading a photo gave. `failed` is this read alone; `unavailable` means the next one would fail too for now. */
 export type PhotoReadResult =
-  | { readonly kind: "read"; readonly rows: readonly (readonly PhotoCell[])[] }
+  | { readonly kind: "read"; readonly reading: PhotoReading }
   | { readonly kind: "not-found" }
   | { readonly kind: "failed" }
   | { readonly kind: "unavailable" };
@@ -398,6 +415,7 @@ export interface PuzzlePhotoReader {
 export type PhotoReadOutcome =
   | "read"
   | "not-found"
+  | "sideways"
   | "wrong-size"
   | "failed"
   | "unavailable"

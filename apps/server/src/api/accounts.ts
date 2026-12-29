@@ -36,7 +36,7 @@ export interface AccountRouteDeps {
   readonly turnstileSiteKey: string;
   /** Single sign-on, when it is set up; the login page shows a button named `name`. */
   readonly oidc?: { readonly manager: OidcLoginManager; readonly name: string };
-  /** Reading puzzles from photos, when it is set up; the editor offers it up to `maxSide`. */
+  /** Reading puzzles from photos, when it is set up; the editor offers it up to `maxCells`. */
   readonly photoImport?: PhotoImport;
 }
 
@@ -210,7 +210,8 @@ export function registerAccountRoutes(app: OpenAPIHono, deps: AccountRouteDeps):
       {
         turnstileSiteKey: deps.turnstileSiteKey,
         oidc: deps.oidc === undefined ? null : { name: deps.oidc.name },
-        photoImport: deps.photoImport === undefined ? null : { maxSide: deps.photoImport.maxSide },
+        photoImport:
+          deps.photoImport === undefined ? null : { maxCells: deps.photoImport.maxCells },
       },
       200,
     ),

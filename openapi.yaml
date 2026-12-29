@@ -770,11 +770,11 @@ components:
           anyOf:
             - type: object
               properties:
-                maxSide:
+                maxCells:
                   type: integer
-                  description: The longest side of a grid it reads.
+                  description: The most cells a grid it reads may have.
               required:
-                - maxSide
+                - maxCells
             - type: "null"
           description: Reading puzzles from photos (`/api/puzzle-photos`). Null when it
             isn't set up.
@@ -1200,7 +1200,8 @@ components:
           items:
             type: integer
             minimum: 0
-          description: Cells (row-major indexes) that couldn't be read; '.' in `clues`.
+          description: Cells (row-major indexes) that couldn't be read for sure; '.' in
+            `clues`.
       required:
         - clues
         - unreadable
@@ -2732,7 +2733,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "422":
-          description: The photo shows no Slitherlink grid, or one of another size.
+          description: The photo shows no Slitherlink grid, a turned one, or one of
+            another size.
           content:
             application/problem+json:
               schema:

@@ -1702,7 +1702,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description The photo shows no Slitherlink grid, or one of another size. */
+                /** @description The photo shows no Slitherlink grid, a turned one, or one of another size. */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -3090,8 +3090,8 @@ export interface components {
             } | null;
             /** @description Reading puzzles from photos (`/api/puzzle-photos`). Null when it isn't set up. */
             photoImport: {
-                /** @description The longest side of a grid it reads. */
-                maxSide: number;
+                /** @description The most cells a grid it reads may have. */
+                maxCells: number;
             } | null;
         };
         /** @description `user` is null when no one is logged in. */
@@ -3262,7 +3262,7 @@ export interface components {
         PhotoPuzzle: {
             /** @description One character per cell, row-major: 0-3 or '.' (docs/FORMAT.md). */
             clues: string;
-            /** @description Cells (row-major indexes) that couldn't be read; '.' in `clues`. */
+            /** @description Cells (row-major indexes) that couldn't be read for sure; '.' in `clues`. */
             unreadable: number[];
         };
         ReportRequest: {

@@ -44,11 +44,18 @@ function response(text: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
-const GRID = {
+const ANSWER = {
   found: true,
-  rows: [
-    ["3", "."],
-    ["?", "0"],
+  digit_tops_point_to: "top",
+  corners: {
+    top_left: { x: 100, y: 200 },
+    top_right: { x: 900, y: 210 },
+    bottom_right: { x: 890, y: 800 },
+    bottom_left: { x: 110, y: 790 },
+  },
+  digits: [
+    { v: "3", x: 300, y: 350 },
+    { v: "?", x: 700, y: 650 },
   ],
 };
 
@@ -70,7 +77,6 @@ function setup(status: number, body: unknown) {
   const reader = new OpenRouterPhotoReader({
     apiKey: "the-key",
     model: "vendor/model",
-    effort: "low",
     fetch: fake,
     onUsage: (u) => usage.push(u),
   });
@@ -86,14 +92,23 @@ describe("OpenRouterPhotoReader", () => {
     log.mockRestore();
   });
 
-  test("sends the photo with the size, the schema and the provider rules, and reads the grid", async () => {
-    const { sent, usage, read } = setup(200, response(JSON.stringify(GRID)));
+  test("sends the photo with the size, the schema and the provider rules, and reads the digits", async () => {
+    const { sent, usage, read } = setup(200, response(JSON.stringify(ANSWER)));
     expect(await read()).toEqual({
       kind: "read",
-      rows: [
-        ["3", "."],
-        ["?", "0"],
-      ],
+      reading: {
+        upright: true,
+        corners: [
+          { x: 0.1, y: 0.2 },
+          { x: 0.9, y: 0.21 },
+          { x: 0.89, y: 0.8 },
+          { x: 0.11, y: 0.79 },
+        ],
+        digits: [
+          { clue: "3", x: 0.3, y: 0.35 },
+          { clue: "?", x: 0.7, y: 0.65 },
+        ],
+      },
     });
     expect(sent).toHaveLength(1);
     expect(sent[0].url).toBe("https://openrouter.ai/api/v1/responses");
@@ -101,10 +116,14 @@ describe("OpenRouterPhotoReader", () => {
     const { input, ...rest } = sent[0].body;
     expect(rest).toMatchObject({
       model: "vendor/model",
-      reasoning: { effort: "low" },
+      reasoning: { effort: "none" },
       stream: false,
       text: {
-        format: { type: "json_schema", strict: true, schema: { required: ["found", "rows"] } },
+        format: {
+          type: "json_schema",
+          strict: true,
+          schema: { required: ["found", "digit_tops_point_to", "corners", "digits"] },
+        },
       },
       provider: { require_parameters: true, data_collection: "deny", quantizations: ["fp8"] },
     });
@@ -128,9 +147,18 @@ describe("OpenRouterPhotoReader", () => {
     ]);
   });
 
+  test("a turned page is not upright", async () => {
+    for (const edge of ["right", "bottom", "left"]) {
+      const answer = JSON.stringify({ ...ANSWER, digit_tops_point_to: edge });
+      expect(await setup(200, response(answer)).read()).toMatchObject({
+        reading: { upright: false },
+      });
+    }
+  });
+
   test("no grid in the photo", async () => {
-    const { read } = setup(200, response('{"found":false,"rows":[]}'));
-    expect(await read()).toEqual({ kind: "not-found" });
+    const answer = JSON.stringify({ ...ANSWER, found: false, digits: [] });
+    expect(await setup(200, response(answer)).read()).toEqual({ kind: "not-found" });
   });
 
   test("answers that don't fit the schema, are cut off, refused or empty are failed reads", async () => {
@@ -143,9 +171,9 @@ describe("OpenRouterPhotoReader", () => {
     };
     for (const body of [
       response("Here is the grid: 3."),
-      response('{"found":true,"rows":[["4"]]}'),
-      response('{"found":true,"rows":["3."]}'),
-      response('{"found":true,"rows":[["3"', {
+      response(JSON.stringify({ ...ANSWER, digits: [{ v: "4", x: 1, y: 1 }] })),
+      response(JSON.stringify({ ...ANSWER, corners: undefined })),
+      response(JSON.stringify(ANSWER).slice(0, 80), {
         status: "incomplete",
         incomplete_details: { reason: "max_output_tokens" },
       }),
@@ -180,7 +208,7 @@ describe("OpenRouterPhotoReader", () => {
         if (input.signal.aborted) stop();
         input.signal.addEventListener("abort", stop);
       })) as unknown as typeof fetch;
-    const options = { apiKey: "k", model: "m", effort: "low" as const, fetch: hang };
+    const options = { apiKey: "k", model: "m", fetch: hang };
     const slow = new OpenRouterPhotoReader({ ...options, timeoutMs: 20 });
     expect(await slow.read(JPEG, 2, 2, new AbortController().signal)).toEqual({ kind: "failed" });
     expect(log).toHaveBeenCalledTimes(1);

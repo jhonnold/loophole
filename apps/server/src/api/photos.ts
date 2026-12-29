@@ -11,8 +11,8 @@ export const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
 
 export interface PhotoImport {
   readonly manager: PhotoImportManager;
-  /** The longest side of a grid the reader is trusted with. */
-  readonly maxSide: number;
+  /** The most cells of a grid the reader is trusted with. */
+  readonly maxCells: number;
 }
 
 export interface PhotoRouteDeps {
@@ -29,7 +29,7 @@ const PhotoPuzzleSchema = z
       .string()
       .openapi({ description: "One character per cell, row-major: 0-3 or '.' (docs/FORMAT.md)." }),
     unreadable: z.array(z.int().min(0)).openapi({
-      description: "Cells (row-major indexes) that couldn't be read; '.' in `clues`.",
+      description: "Cells (row-major indexes) that couldn't be read for sure; '.' in `clues`.",
     }),
   })
   .openapi("PhotoPuzzle", { description: "A board read from a photo, for the player to check." });
@@ -61,7 +61,9 @@ const readRoute = createRoute({
     403: problemResponse("Email not confirmed, or sent from another site (CSRF protection)."),
     413: problemResponse("Photo larger than 3 MB."),
     415: problemResponse("The body is not a JPEG."),
-    422: problemResponse("The photo shows no Slitherlink grid, or one of another size."),
+    422: problemResponse(
+      "The photo shows no Slitherlink grid, a turned one, or one of another size.",
+    ),
     429: problemResponse(
       "Too many photos, or another one still being read; `Retry-After` says when to try again.",
     ),
@@ -88,9 +90,9 @@ export function registerPhotoRoutes(app: OpenAPIHono, deps: PhotoRouteDeps): voi
       });
     }
     const { width, height } = c.req.valid("query");
-    if (Math.max(width, height) > photoImport.maxSide) {
+    if (width * height > photoImport.maxCells) {
       return problem(c, 400, "Grid too large", {
-        detail: `Photos are read up to ${photoImport.maxSide} cells a side.`,
+        detail: `Photos are read up to ${photoImport.maxCells} cells, such as 20×20.`,
       });
     }
     const jpeg = new Uint8Array(await c.req.arrayBuffer());

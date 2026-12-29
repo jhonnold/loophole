@@ -52,7 +52,7 @@ export const AuthConfigSchema = z
     photoImport: z
       .union([
         z.object({
-          maxSide: z.int().openapi({ description: "The longest side of a grid it reads." }),
+          maxCells: z.int().openapi({ description: "The most cells a grid it reads may have." }),
         }),
         z.null(),
       ])

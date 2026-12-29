@@ -31,6 +31,7 @@ import {
   PhotoNotFoundError,
   PhotoReaderUnavailableError,
   PhotoReadFailedError,
+  PhotoSidewaysError,
   PhotoWrongSizeError,
   PuzzleNotFoundError,
   QueueFullError,
@@ -328,6 +329,8 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     }
     if (err instanceof PhotoNotFoundError)
       return problem(c, 422, "No grid found", { detail: err.message });
+    if (err instanceof PhotoSidewaysError)
+      return problem(c, 422, "Photo turned", { detail: err.message });
     if (err instanceof PhotoWrongSizeError)
       return problem(c, 422, "Another grid size", { detail: err.message });
     if (err instanceof PhotoReadFailedError)

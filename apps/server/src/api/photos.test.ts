@@ -9,7 +9,7 @@ import { PhotoImportManager } from "../managers/photo-import-manager.ts";
 import { PuzzleManager } from "../managers/puzzle-manager.ts";
 import { accountDeps } from "../test-support/accounts.ts";
 import { dailyDeps } from "../test-support/daily.ts";
-import { FakeClock, FakePhotoReader, sequentialIds } from "../test-support/fakes.ts";
+import { FakeClock, FakePhotoReader, photoOf, sequentialIds } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
 import { sqliteProgress } from "../test-support/progress.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
@@ -48,7 +48,7 @@ function setup(options: { on?: boolean } = {}) {
     progress: sqliteProgress(db, puzzles, clock),
     health: healthManager(db, clock),
     ...submissionDeps(db, clock, puzzles, jobs),
-    photoImport: (options.on ?? true) ? { manager, maxSide: 30 } : undefined,
+    photoImport: (options.on ?? true) ? { manager, maxCells: 400 } : undefined,
   });
   const logIn = async (id: string, confirmed = true) => {
     deps.users.insert({
@@ -87,13 +87,7 @@ async function detail(res: Response, status: number): Promise<string | undefined
 describe("POST /api/puzzle-photos", () => {
   test("a confirmed player gets the clues and the cells to check", async () => {
     const { reader, logIn, send } = setup();
-    reader.result = {
-      kind: "read",
-      rows: [
-        ["3", "?"],
-        [".", "1"],
-      ],
-    };
+    reader.result = photoOf("3?", ".1");
     const res = await send(await logIn("ann"));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ clues: "3..1", unreadable: [1] });
@@ -113,7 +107,7 @@ describe("POST /api/puzzle-photos", () => {
     const ann = await logIn("ann");
     await detail(await send(ann, { query: "width=2" }), 400);
     await detail(await send(ann, { query: "width=2.5&height=2" }), 400);
-    expect(await detail(await send(ann, { query: "width=31&height=2" }), 400)).toContain("30");
+    expect(await detail(await send(ann, { query: "width=21&height=20" }), 400)).toContain("400");
     await detail(await send(ann, { type: "image/png" }), 415);
     await detail(await send(ann, { body: new TextEncoder().encode("not a photo") }), 415);
     await detail(await send(ann, { body: new Uint8Array(3 * 1024 * 1024 + 1) }), 413);
@@ -139,8 +133,11 @@ describe("POST /api/puzzle-photos", () => {
     const ann = await logIn("ann");
     reader.result = { kind: "not-found" };
     expect(await detail(await send(ann), 422)).toContain("No Slitherlink grid");
-    reader.result = { kind: "read", rows: [["1", "2", "3"]] };
-    expect(await detail(await send(ann), 422)).toContain("looks like 3×1");
+    reader.result = photoOf("123", "321", "213");
+    expect(await detail(await send(ann), 422)).toContain("don't fit a 2×2 grid");
+    const { reading } = photoOf("22", "2.");
+    reader.result = { kind: "read", reading: { ...reading, upright: false } };
+    expect(await detail(await send(ann), 422)).toContain("Turn the photo");
     reader.result = { kind: "failed" };
     expect(await detail(await send(ann), 502)).toContain("could not be read");
     reader.result = { kind: "unavailable" };
@@ -153,8 +150,8 @@ describe("POST /api/puzzle-photos", () => {
     reader.held = true;
     const running = [send(ann)];
     for (const id of ["b", "c", "d"]) running.push(send(await logIn(id)));
-    // Wait until all four are with the reader.
-    while (reader.reads.length < 4) await Bun.sleep(1);
+    // Wait until all four are with the reader, five times each.
+    while (reader.reads.length < 20) await Bun.sleep(1);
     expect(await detail(await send(ann), 429)).toContain("still being read");
     const busy = await send(await logIn("e"));
     expect(busy.headers.get("Retry-After")).toBe("60");
@@ -175,6 +172,6 @@ describe("POST /api/puzzle-photos", () => {
       ((await (await app.request("/api/auth/config")).json()) as { photoImport: unknown })
         .photoImport;
     expect(await config(off.app)).toBeNull();
-    expect(await config(setup().app)).toEqual({ maxSide: 30 });
+    expect(await config(setup().app)).toEqual({ maxCells: 400 });
   });
 });

@@ -40,6 +40,7 @@ import type {
   OidcPending,
   OidcProvider,
   PasswordHasher,
+  PhotoDigit,
   PhotoReadResult,
   ProgressRepository,
   PuzzlePhotoReader,
@@ -728,15 +729,32 @@ export const noDailies = {
   },
 };
 
+/** What a reader that makes no mistakes sees in a straight photo of the grid with these rows. */
+export function photoOf(...rows: string[]): Extract<PhotoReadResult, { kind: "read" }> {
+  const place = (x: number, y: number) => ({
+    x: 0.1 + (0.8 * x) / rows[0].length,
+    y: 0.1 + (0.8 * y) / rows.length,
+  });
+  const [right, bottom] = [rows[0].length, rows.length];
+  return {
+    kind: "read",
+    reading: {
+      upright: true,
+      corners: [place(0, 0), place(right, 0), place(right, bottom), place(0, bottom)],
+      digits: rows.flatMap((row, y) =>
+        [...row].flatMap((c, x) =>
+          c === "." ? [] : [{ clue: c as PhotoDigit["clue"], ...place(x + 0.5, y + 0.5) }],
+        ),
+      ),
+    },
+  };
+}
+
 /** A photo reader whose reads give `result`, or wait for `finish` while `held` is true. */
 export class FakePhotoReader implements PuzzlePhotoReader {
-  result: PhotoReadResult = {
-    kind: "read",
-    rows: [
-      ["2", "2"],
-      ["2", "."],
-    ],
-  };
+  result: PhotoReadResult = photoOf("22", "2.");
+  /** Answers for the next reads, in order, before `result`. */
+  readonly next: PhotoReadResult[] = [];
   held = false;
   readonly reads: { jpeg: Uint8Array; width: number; height: number; signal: AbortSignal }[] = [];
   readonly #waiting: (() => void)[] = [];
@@ -749,7 +767,7 @@ export class FakePhotoReader implements PuzzlePhotoReader {
   ): Promise<PhotoReadResult> {
     this.reads.push({ jpeg, width, height, signal });
     if (this.held) await new Promise<void>((resolve) => this.#waiting.push(resolve));
-    return this.result;
+    return this.next.shift() ?? this.result;
   }
 
   /** Lets every waiting read end. */

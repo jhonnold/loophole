@@ -1,6 +1,7 @@
 import type {
   PhotoImportMetrics,
   PhotoReadOutcome,
+  PhotoReadResult,
   PuzzlePhotoReader,
   RateLimiter,
   RateRule,
@@ -11,25 +12,33 @@ import {
   PhotoNotFoundError,
   PhotoReaderUnavailableError,
   PhotoReadFailedError,
+  PhotoSidewaysError,
   PhotoWrongSizeError,
   RateLimitedError,
 } from "./errors.ts";
+import { placeDigits } from "./photo-grid.ts";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-/** Reads per account. Failed ones count: they cost money too. */
+/**
+ * How often the reader looks at one photo. Its readings differ, so they are compared; a cheap model
+ * asked five times at once beats one long look (DECISIONS "Reading photos: places, not cells").
+ */
+const READINGS = 5;
+
+/** Photos per account. Failed ones count: they cost money too. */
 const PER_HOUR: RateRule = { limit: 10, windowMs: HOUR };
 const PER_DAY: RateRule = { limit: 30, windowMs: DAY };
 
-/** Reads the whole site runs at once. */
+/** Photos the whole site reads at once. */
 const MAX_IN_PROGRESS = 4;
 
 export interface PhotoImportManagerDeps {
   readonly reader: PuzzlePhotoReader;
   /** Its own limiter: a flood of keys elsewhere must not push out the site's daily count. */
   readonly limiter: RateLimiter;
-  /** Reads the whole site may start in a day. */
+  /** Photos the whole site may read in a day. */
   readonly dailyLimit: number;
   readonly metrics?: PhotoImportMetrics;
 }
@@ -38,7 +47,7 @@ export interface PhotoImportManagerDeps {
 export interface PhotoPuzzle {
   /** One character per cell, row-major: 0-3 or '.' (docs/FORMAT.md). */
   readonly clues: string;
-  /** The cells that couldn't be read, in ascending order. They are '.' in `clues`. */
+  /** The cells that couldn't be read for sure, in ascending order. They are '.' in `clues`. */
   readonly unreadable: readonly number[];
 }
 
@@ -53,10 +62,10 @@ export class PhotoImportManager {
   }
 
   /**
-   * Reads the `width`×`height` grid in `jpeg`. Every read is a paid call, so the limits come first.
+   * Reads the `width`×`height` grid in `jpeg`. Every read is paid for, so the limits come first.
    * Throws `PhotoInProgressError`, `PhotoBusyError` or `RateLimitedError` when one is reached,
-   * `PhotoNotFoundError` or `PhotoWrongSizeError` when the photo doesn't show such a grid, and
-   * `PhotoReadFailedError` or `PhotoReaderUnavailableError` when it couldn't be read.
+   * `PhotoNotFoundError`, `PhotoSidewaysError` or `PhotoWrongSizeError` when the photo doesn't show
+   * such a grid upright, and `PhotoReadFailedError` or `PhotoReaderUnavailableError` when it couldn't be read.
    */
   async read(
     userId: string,
@@ -68,34 +77,35 @@ export class PhotoImportManager {
     this.#admit(userId);
     this.#reading.add(userId);
     try {
-      const result = await this.#deps.reader.read(jpeg, width, height, signal);
-      switch (result.kind) {
-        case "failed":
-          throw this.#count("failed", new PhotoReadFailedError());
-        case "unavailable":
+      const results = await Promise.all(
+        Array.from({ length: READINGS }, () => this.#deps.reader.read(jpeg, width, height, signal)),
+      );
+      const readings = results.flatMap((r) =>
+        r.kind === "read" && r.reading.digits.length > 0 ? [r.reading] : [],
+      );
+      const count = (kind: PhotoReadResult["kind"]) =>
+        results.filter((r) => r.kind === kind).length;
+      if (readings.length < 2) {
+        if (count("unavailable") > 0) {
           throw this.#count("unavailable", new PhotoReaderUnavailableError());
-        case "not-found":
+        }
+        // A photo without digits shows something else.
+        if (count("failed") * 2 < READINGS)
           throw this.#count("not-found", new PhotoNotFoundError());
-      }
-      const { rows } = result;
-      const seenWidth = rows[0]?.length ?? 0;
-      const cells = rows.flat();
-      // A grid without a single clue is a photo of something else.
-      if (cells.every((cell) => cell === "." || cell === "?")) {
-        throw this.#count("not-found", new PhotoNotFoundError());
-      }
-      // Rows of different lengths: the reader lost count, so no size it saw can be named.
-      if (rows.some((row) => row.length !== seenWidth)) {
         throw this.#count("failed", new PhotoReadFailedError());
       }
-      if (seenWidth !== width || rows.length !== height) {
-        const seen = { width: seenWidth, height: rows.length };
+      if (readings.filter((r) => r.upright).length * 2 < readings.length) {
+        throw this.#count("sideways", new PhotoSidewaysError());
+      }
+      const grid = placeDigits(readings, width, height);
+      if (grid.kind !== "placed") {
+        const seen = grid.kind === "smaller" ? grid : null;
         throw this.#count("wrong-size", new PhotoWrongSizeError(seen, { width, height }));
       }
       this.#deps.metrics?.photoRead("read");
       return {
-        clues: cells.map((cell) => (cell === "?" ? "." : cell)).join(""),
-        unreadable: cells.flatMap((cell, i) => (cell === "?" ? [i] : [])),
+        clues: grid.cells.map((cell) => (cell === "?" ? "." : cell)).join(""),
+        unreadable: grid.cells.flatMap((cell, i) => (cell === "?" ? [i] : [])),
       };
     } finally {
       this.#reading.delete(userId);
