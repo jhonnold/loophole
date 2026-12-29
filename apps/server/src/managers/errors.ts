@@ -1,3 +1,5 @@
+import type { GridSize } from "./photo-grid.ts";
+
 /** The job queue already holds as many queued jobs as allowed; try again later. */
 export class QueueFullError extends Error {
   constructor(limit: number) {
@@ -159,11 +161,6 @@ export class PhotoSidewaysError extends Error {
     super("The page looks turned. Turn the photo until its numbers are upright, then try again.");
     this.name = "PhotoSidewaysError";
   }
-}
-
-interface GridSize {
-  readonly width: number;
-  readonly height: number;
 }
 
 /** The numbers in the photo don't fit a grid of the size the player chose. */

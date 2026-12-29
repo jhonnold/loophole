@@ -2740,8 +2740,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "429":
-          description: Too many photos, or another one still being read; `Retry-After`
-            says when to try again.
+          description: "Too many photos: `Retry-After` says when to try again. Or, without
+            it, another one of yours is still being read."
           content:
             application/problem+json:
               schema:

@@ -48,7 +48,7 @@ function setup(options: { on?: boolean } = {}) {
     progress: sqliteProgress(db, puzzles, clock),
     health: healthManager(db, clock),
     ...submissionDeps(db, clock, puzzles, jobs),
-    photoImport: (options.on ?? true) ? { manager, maxCells: 400 } : undefined,
+    photoImport: (options.on ?? true) ? manager : undefined,
   });
   const logIn = async (id: string, confirmed = true) => {
     deps.users.insert({

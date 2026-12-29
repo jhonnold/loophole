@@ -47,7 +47,7 @@ Answer with:
 - corners: the grid's four outermost corner dots, named by where they are in the photo.
 - digits: every printed digit in the grid with the position of its centre, going along the rows. Use "?" for one you can't read. Don't leave any out, and don't guess from the puzzle's rules.`;
 
-/** Caps what one read can cost. A 24×24 grid has some 260 digits, about 20 tokens each. */
+/** Caps what one read can cost. A 20×20 grid has some 180 digits, about 20 tokens each. */
 const MAX_OUTPUT_TOKENS = 12_000;
 
 /** Answers that mean "not now" rather than "this read failed": key, credit, limits, no provider. */
@@ -84,10 +84,9 @@ export class OpenRouterPhotoReader implements PuzzlePhotoReader {
   readonly #onUsage: (usage: PhotoReadUsage) => void;
 
   constructor(options: OpenRouterPhotoReaderOptions) {
-    const doFetch = options.fetch ?? fetch;
     this.#client = new OpenRouterCore({
       apiKey: options.apiKey,
-      httpClient: new HTTPClient({ fetcher: (input, init) => doFetch(input, init) }),
+      httpClient: new HTTPClient({ fetcher: options.fetch }),
       // The caller decides how many calls to pay for: the SDK would repeat one that failed.
       retryConfig: { strategy: "none" },
     });

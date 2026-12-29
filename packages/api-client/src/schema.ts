@@ -1711,7 +1711,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Too many photos, or another one still being read; `Retry-After` says when to try again. */
+                /** @description Too many photos: `Retry-After` says when to try again. Or, without it, another one of yours is still being read. */
                 429: {
                     headers: {
                         [name: string]: unknown;

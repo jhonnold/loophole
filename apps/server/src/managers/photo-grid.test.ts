@@ -56,12 +56,12 @@ function misread(from: PhotoReading, index: number, clue: "0" | "?"): PhotoReadi
 const placed = (cells: string) => ({ kind: "placed" as const, cells: [...cells] as PhotoCell[] });
 
 describe("placeDigits", () => {
-  test("finds each digit's cell in a photo taken at an angle, with places a bit off", () => {
+  test("finds each digit's cell in a photo taken at an angle, with places a bit off", async () => {
     const readings = ["a", "b", "c"].map((seed) => reading({ seed, noise: 0.25 }));
-    expect(placeDigits(readings, WIDTH, HEIGHT)).toEqual(placed(CLUES));
+    expect(await placeDigits(readings, WIDTH, HEIGHT)).toEqual(placed(CLUES));
   });
 
-  test("corners up to a cell off don't move the digits", () => {
+  test("corners up to a cell off don't move the digits", async () => {
     const corners: [number, number][] = [
       [0.9, 0],
       [0, 0.9],
@@ -69,21 +69,21 @@ describe("placeDigits", () => {
       [0.3, -0.9],
     ];
     const readings = [reading({ corners }), reading({ corners: corners.toReversed() })];
-    expect(placeDigits(readings, WIDTH, HEIGHT)).toEqual(placed(CLUES));
+    expect(await placeDigits(readings, WIDTH, HEIGHT)).toEqual(placed(CLUES));
   });
 
-  test("most readings win a cell; without a majority it is unreadable", () => {
+  test("most readings win a cell; without a majority it is unreadable", async () => {
     const good = reading();
     const wrong = misread(good, 0, "0");
-    expect(placeDigits([good, wrong, good], WIDTH, HEIGHT)).toEqual(placed(CLUES));
-    expect(placeDigits([good, wrong], WIDTH, HEIGHT)).toEqual(placed(`?${CLUES.slice(1)}`));
+    expect(await placeDigits([good, wrong, good], WIDTH, HEIGHT)).toEqual(placed(CLUES));
+    expect(await placeDigits([good, wrong], WIDTH, HEIGHT)).toEqual(placed(`?${CLUES.slice(1)}`));
     const unread = misread(good, 0, "?");
-    expect(placeDigits([unread, unread, good], WIDTH, HEIGHT)).toEqual(
+    expect(await placeDigits([unread, unread, good], WIDTH, HEIGHT)).toEqual(
       placed(`?${CLUES.slice(1)}`),
     );
   });
 
-  test("a reading whose digits are all over the place has no vote", () => {
+  test("a reading whose digits are all over the place has no vote", async () => {
     const rng = createRng("nonsense");
     const nonsense = {
       ...reading(),
@@ -95,26 +95,28 @@ describe("placeDigits", () => {
     };
     const good = reading();
     const readings = [nonsense, good, nonsense, good, nonsense];
-    expect(placeDigits(readings, WIDTH, HEIGHT)).toEqual(placed(CLUES));
-    expect(placeDigits([nonsense, good, nonsense], WIDTH, HEIGHT)).toEqual({ kind: "no-fit" });
+    expect(await placeDigits(readings, WIDTH, HEIGHT)).toEqual(placed(CLUES));
+    expect(await placeDigits([nonsense, good, nonsense], WIDTH, HEIGHT)).toEqual({
+      kind: "no-fit",
+    });
   });
 
-  test("a grid larger than the given size doesn't fit it", () => {
+  test("a grid larger than the given size doesn't fit it", async () => {
     const readings = [reading(), reading()];
-    expect(placeDigits(readings, WIDTH - 1, HEIGHT)).toEqual({ kind: "no-fit" });
-    expect(placeDigits(readings, WIDTH, HEIGHT - 1)).toEqual({ kind: "no-fit" });
+    expect(await placeDigits(readings, WIDTH - 1, HEIGHT)).toEqual({ kind: "no-fit" });
+    expect(await placeDigits(readings, WIDTH, HEIGHT - 1)).toEqual({ kind: "no-fit" });
   });
 
-  test("a smaller grid is named by its corners", () => {
+  test("a smaller grid is named by its corners", async () => {
     const readings = [reading(), reading()];
     const smaller = { kind: "smaller" as const, width: WIDTH, height: HEIGHT };
-    expect(placeDigits(readings, WIDTH + 1, HEIGHT)).toEqual(smaller);
-    expect(placeDigits(readings, WIDTH, HEIGHT + 2)).toEqual(smaller);
-    expect(placeDigits(readings, WIDTH + 2, HEIGHT + 1)).toEqual(smaller);
+    expect(await placeDigits(readings, WIDTH + 1, HEIGHT)).toEqual(smaller);
+    expect(await placeDigits(readings, WIDTH, HEIGHT + 2)).toEqual(smaller);
+    expect(await placeDigits(readings, WIDTH + 2, HEIGHT + 1)).toEqual(smaller);
   });
 
-  test("readings without digits fit nothing", () => {
+  test("readings without digits fit nothing", async () => {
     const empty = { ...reading(), digits: [] };
-    expect(placeDigits([empty, empty], WIDTH, HEIGHT)).toEqual({ kind: "no-fit" });
+    expect(await placeDigits([empty, empty], WIDTH, HEIGHT)).toEqual({ kind: "no-fit" });
   });
 });

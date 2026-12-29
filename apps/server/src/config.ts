@@ -18,12 +18,6 @@ export const DEV_DAILY_SEED_SECRET = "loophole-dev-daily-seed-secret";
 /** Garage's development access key (scripts/garage-init.sh); public, so never for a real site. */
 export const DEV_S3_ACCESS_KEY_ID = "GK1a2b3c4d5e6f708192a3b4c5";
 
-/**
- * The largest grid photos are read at, in cells (20×20, or 14×24). Measured with
- * `scripts/eval-photo-reader.ts`: larger ones are mostly refused or misread.
- */
-const PHOTO_MAX_CELLS = 400;
-
 const DEFAULT_MAIL_FROM = "Loophole <no-reply@loophole.localhost>";
 
 const Port = z.coerce.number().int().min(1).max(65535);
@@ -135,7 +129,6 @@ export interface PhotoImportConfig {
   readonly model: string;
   /** Reads the whole site may start in a day. */
   readonly dailyLimit: number;
-  readonly maxCells: number;
 }
 
 export interface OidcConfig extends OidcSettings {
@@ -271,7 +264,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
             apiKey: e.OPENROUTER_API_KEY,
             model: e.PHOTO_MODEL,
             dailyLimit: e.PHOTO_DAILY_LIMIT,
-            maxCells: PHOTO_MAX_CELLS,
           },
   };
 }

@@ -6,6 +6,7 @@ import type {
   RateLimiter,
   RateRule,
 } from "../ports.ts";
+import { DAY_MS } from "./days.ts";
 import {
   PhotoBusyError,
   PhotoInProgressError,
@@ -16,10 +17,16 @@ import {
   PhotoWrongSizeError,
   RateLimitedError,
 } from "./errors.ts";
-import { placeDigits } from "./photo-grid.ts";
+import { MIN_TRUSTED, placeDigits } from "./photo-grid.ts";
 
 const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
+
+/**
+ * The largest grid photos are read at, in cells (20×20, or 14×24). Measured with
+ * `scripts/eval-photo-reader.ts`: larger ones are mostly refused or misread. The API checks it, so
+ * that the script can still measure larger grids.
+ */
+export const PHOTO_MAX_CELLS = 400;
 
 /**
  * How often the reader looks at one photo. Its readings differ, so they are compared; a cheap model
@@ -29,7 +36,7 @@ const READINGS = 5;
 
 /** Photos per account. Failed ones count: they cost money too. */
 const PER_HOUR: RateRule = { limit: 10, windowMs: HOUR };
-const PER_DAY: RateRule = { limit: 30, windowMs: DAY };
+const PER_DAY: RateRule = { limit: 30, windowMs: DAY_MS };
 
 /** Photos the whole site reads at once. */
 const MAX_IN_PROGRESS = 4;
@@ -85,7 +92,7 @@ export class PhotoImportManager {
       );
       const count = (kind: PhotoReadResult["kind"]) =>
         results.filter((r) => r.kind === kind).length;
-      if (readings.length < 2) {
+      if (readings.length < MIN_TRUSTED) {
         if (count("unavailable") > 0) {
           throw this.#count("unavailable", new PhotoReaderUnavailableError());
         }
@@ -97,7 +104,7 @@ export class PhotoImportManager {
       if (readings.filter((r) => r.upright).length * 2 < readings.length) {
         throw this.#count("sideways", new PhotoSidewaysError());
       }
-      const grid = placeDigits(readings, width, height);
+      const grid = await placeDigits(readings, width, height);
       if (grid.kind !== "placed") {
         const seen = grid.kind === "smaller" ? grid : null;
         throw this.#count("wrong-size", new PhotoWrongSizeError(seen, { width, height }));
@@ -123,7 +130,7 @@ export class PhotoImportManager {
     const rules: [string, RateRule][] = [
       [`photo-hour:${userId}`, PER_HOUR],
       [`photo-day:${userId}`, PER_DAY],
-      ["photo-site", { limit: dailyLimit, windowMs: DAY }],
+      ["photo-site", { limit: dailyLimit, windowMs: DAY_MS }],
     ];
     for (const [key, rule] of rules) {
       const decision = limiter.hit(key, rule);

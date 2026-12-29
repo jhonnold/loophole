@@ -1,5 +1,5 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
-import type { PhotoImportManager } from "../managers/photo-import-manager.ts";
+import { PHOTO_MAX_CELLS, type PhotoImportManager } from "../managers/photo-import-manager.ts";
 import type { SessionManager } from "../managers/session-manager.ts";
 import { problem, problemResponse } from "./problem.ts";
 import { currentUser } from "./session-cookie.ts";
@@ -9,16 +9,10 @@ export const PHOTO_PATH = "/api/puzzle-photos";
 /** Largest photo the API reads. The web app shrinks photos well below this before sending them. */
 export const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
 
-export interface PhotoImport {
-  readonly manager: PhotoImportManager;
-  /** The most cells of a grid the reader is trusted with. */
-  readonly maxCells: number;
-}
-
 export interface PhotoRouteDeps {
   readonly sessions: SessionManager;
   /** Undefined when no reader is set up. */
-  readonly photoImport?: PhotoImport;
+  readonly photoImport?: PhotoImportManager;
 }
 
 const Side = z.coerce.number().int().min(1).max(100);
@@ -65,7 +59,7 @@ const readRoute = createRoute({
       "The photo shows no Slitherlink grid, a turned one, or one of another size.",
     ),
     429: problemResponse(
-      "Too many photos, or another one still being read; `Retry-After` says when to try again.",
+      "Too many photos: `Retry-After` says when to try again. Or, without it, another one of yours is still being read.",
     ),
     502: problemResponse("The photo could not be read; another try may work."),
     503: problemResponse("Reading photos is not set up, busy or out of credit."),
@@ -90,9 +84,9 @@ export function registerPhotoRoutes(app: OpenAPIHono, deps: PhotoRouteDeps): voi
       });
     }
     const { width, height } = c.req.valid("query");
-    if (width * height > photoImport.maxCells) {
+    if (width * height > PHOTO_MAX_CELLS) {
       return problem(c, 400, "Grid too large", {
-        detail: `Photos are read up to ${photoImport.maxCells} cells, such as 20×20.`,
+        detail: `Photos are read up to ${PHOTO_MAX_CELLS} cells, such as 20×20.`,
       });
     }
     const jpeg = new Uint8Array(await c.req.arrayBuffer());
@@ -100,7 +94,7 @@ export function registerPhotoRoutes(app: OpenAPIHono, deps: PhotoRouteDeps): voi
       return problem(c, 415, "Not a JPEG", { detail: "Send the photo as a JPEG image." });
     }
     // Aborted when the player cancels or leaves, which stops the paid call too.
-    const puzzle = await photoImport.manager.read(user.id, jpeg, width, height, c.req.raw.signal);
+    const puzzle = await photoImport.read(user.id, jpeg, width, height, c.req.raw.signal);
     return c.json({ clues: puzzle.clues, unreadable: [...puzzle.unreadable] }, 200);
   });
 }

@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers/promises";
 import { createRng } from "@loophole/core";
 import type { PhotoCell, PhotoPoint, PhotoReading } from "../ports.ts";
 
@@ -19,7 +20,7 @@ export type PlacedGrid =
   | { readonly kind: "no-fit" };
 
 /** Readings that must fit before their vote counts: a single one can be wrong without a sign. */
-const MIN_TRUSTED = 2;
+export const MIN_TRUSTED = 2;
 /** The worst misfit (see `measure`) of a trusted reading. Random positions come to about 0.7. */
 const MAX_MISFIT = 0.25;
 /** The largest share of digits a trusted reading may have outside the grid or in a taken cell. */
@@ -38,18 +39,24 @@ interface Fit {
   readonly stray: number;
 }
 
-interface Size {
+export interface GridSize {
   readonly width: number;
   readonly height: number;
 }
 
-export function placeDigits(
+/** Takes a tenth of a second or so, and longer when nothing fits; other work goes on in between. */
+export async function placeDigits(
   readings: readonly PhotoReading[],
   width: number,
   height: number,
-): PlacedGrid {
+): Promise<PlacedGrid> {
   const size = { width, height };
-  const own = readings.map((reading) => searchView(reading, size));
+  const own: (Fit | null)[] = [];
+  for (const reading of readings) {
+    own.push(searchView(reading, size));
+    // A timer and not `setImmediate`, which Bun may run before the requests that wait.
+    await setTimeout(0);
+  }
   const trusted = readings.flatMap((reading) => {
     // They all show the same photo, so a view found from one may suit another better than its own.
     const fits = own.flatMap((fit) => (fit === null ? [] : [refine(fit.view, reading, size)]));
@@ -84,9 +91,11 @@ export function placeDigits(
 }
 
 /** The best view for one reading, starting from its corners and from places near them. */
-function searchView(reading: PhotoReading, size: Size): Fit | null {
-  if (reading.digits.length === 0) return null;
+function searchView(reading: PhotoReading, size: GridSize): Fit | null {
   const { width, height } = size;
+  const count = reading.digits.length;
+  // With far more digits than cells, too many are stray in any view.
+  if (count === 0 || count - width * height > MAX_STRAY * count) return null;
   const dots = [
     { x: 0, y: 0 },
     { x: width, y: 0 },
@@ -111,7 +120,7 @@ function searchView(reading: PhotoReading, size: Size): Fit | null {
 }
 
 /** Improves a view: solves it again with each digit in the middle of the cell it falls in. */
-function refine(start: View, reading: PhotoReading, size: Size): Fit {
+function refine(start: View, reading: PhotoReading, size: GridSize): Fit {
   let best = measure(start, reading, size);
   for (let i = 0; i < 6; i++) {
     const seen = reading.digits.map((digit) => look(best.view, digit));
@@ -131,26 +140,27 @@ function refine(start: View, reading: PhotoReading, size: Size): Fit {
  * How badly a view suits a reading: the digits' mean squared distance from the middle of their cell,
  * from 0 to 1 at half a cell or more, with 1 for a digit outside the grid or in a taken cell.
  */
-function measure(view: View, reading: PhotoReading, { width, height }: Size): Fit {
-  const taken = new Set<number>();
+function measure(view: View, reading: PhotoReading, { width, height }: GridSize): Fit {
+  const taken = new Uint8Array(width * height);
   let sum = 0;
   let stray = 0;
   for (const digit of reading.digits) {
     const p = look(view, digit);
     const cell = cellAt(p, width, height);
-    if (cell === null || taken.has(cell)) {
+    if (cell === null || taken[cell] === 1) {
       stray++;
       sum++;
       continue;
     }
-    taken.add(cell);
-    const middle = { x: (cell % width) + 0.5, y: Math.floor(cell / width) + 0.5 };
-    sum += Math.min(1, 4 * distance2(p, middle));
+    taken[cell] = 1;
+    const dx = p.x - Math.floor(p.x) - 0.5;
+    const dy = p.y - Math.floor(p.y) - 0.5;
+    sum += Math.min(1, 4 * (dx * dx + dy * dy));
   }
   return { view, misfit: sum / Math.max(1, reading.digits.length), stray };
 }
 
-function fill(reading: PhotoReading, view: View, { width, height }: Size): PhotoCell[] {
+function fill(reading: PhotoReading, view: View, { width, height }: GridSize): PhotoCell[] {
   const cells = Array<PhotoCell>(width * height).fill(".");
   for (const digit of reading.digits) {
     const cell = cellAt(look(view, digit), width, height);
@@ -166,7 +176,7 @@ function vote(grids: readonly (readonly PhotoCell[])[], cell: number): PhotoCell
 }
 
 /** The grid's size going by the corners a reading gave. */
-function cornerSpan({ corners }: PhotoReading, view: View): Size {
+function cornerSpan({ corners }: PhotoReading, view: View): GridSize {
   const [topLeft, topRight, bottomRight, bottomLeft] = corners.map((corner) => look(view, corner));
   return {
     width: (topRight.x + bottomRight.x - topLeft.x - bottomLeft.x) / 2,
@@ -175,7 +185,7 @@ function cornerSpan({ corners }: PhotoReading, view: View): Size {
 }
 
 /** The size of the smallest rectangle around every cell that isn't empty. */
-function usedSize(cells: readonly PhotoCell[], { width }: Size): Size {
+function usedSize(cells: readonly PhotoCell[], { width }: GridSize): GridSize {
   const filled = cells.flatMap((cell, i) => (cell === "." ? [] : [i]));
   const xs = filled.map((i) => i % width);
   const ys = filled.map((i) => Math.floor(i / width));

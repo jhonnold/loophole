@@ -29,7 +29,6 @@ import { OidcClient } from "../adapters/oidc/oidc-client.ts";
 import { argon2idHasher } from "../adapters/password-hasher.ts";
 import { randomToken } from "../adapters/random-token.ts";
 import { MemoryRateLimiter } from "../adapters/rate-limiter.ts";
-import { OpenRouterPhotoReader } from "../adapters/vision/openrouter-photo-reader.ts";
 import { loadConfig } from "../config.ts";
 import { AccountManager } from "../managers/account-manager.ts";
 import { AttemptManager } from "../managers/attempt-manager.ts";
@@ -160,22 +159,21 @@ const reports = new ReportManager({
   limiter,
   clock: systemClock,
 });
-const photoImport =
-  config.photoImport === null
-    ? undefined
-    : {
-        maxCells: config.photoImport.maxCells,
-        manager: new PhotoImportManager({
-          reader: new OpenRouterPhotoReader({
-            apiKey: config.photoImport.apiKey,
-            model: config.photoImport.model,
-            onUsage: (usage) => console.log(`Read a puzzle photo: ${JSON.stringify(usage)}`),
-          }),
-          limiter: new MemoryRateLimiter(systemClock),
-          dailyLimit: config.photoImport.dailyLimit,
-          metrics,
-        }),
-      };
+let photoImport: PhotoImportManager | undefined;
+if (config.photoImport !== null) {
+  // Loaded only when used: the OpenRouter SDK takes some 30 MB.
+  const { OpenRouterPhotoReader } = await import("../adapters/vision/openrouter-photo-reader.ts");
+  photoImport = new PhotoImportManager({
+    reader: new OpenRouterPhotoReader({
+      apiKey: config.photoImport.apiKey,
+      model: config.photoImport.model,
+      onUsage: (usage) => console.log(`Read a puzzle photo: ${JSON.stringify(usage)}`),
+    }),
+    limiter: new MemoryRateLimiter(systemClock),
+    dailyLimit: config.photoImport.dailyLimit,
+    metrics,
+  });
+}
 const health = new HealthManager({
   jobs: jobQueue,
   dailies: dailyRepo,

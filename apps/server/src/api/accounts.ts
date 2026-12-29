@@ -3,6 +3,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import type { UserRecord } from "../domain.ts";
 import type { AccountManager } from "../managers/account-manager.ts";
 import type { OidcLoginManager } from "../managers/oidc-login-manager.ts";
+import { PHOTO_MAX_CELLS, type PhotoImportManager } from "../managers/photo-import-manager.ts";
 import type { SessionManager } from "../managers/session-manager.ts";
 import type { RateLimiter, RateRule } from "../ports.ts";
 import {
@@ -17,7 +18,6 @@ import {
   VerifyEmailRequestSchema,
 } from "./account-schemas.ts";
 import { clientAddress, rateLimitKey } from "./client-address.ts";
-import type { PhotoImport } from "./photos.ts";
 import { problem, problemResponse } from "./problem.ts";
 import {
   clearSessionCookie,
@@ -36,8 +36,8 @@ export interface AccountRouteDeps {
   readonly turnstileSiteKey: string;
   /** Single sign-on, when it is set up; the login page shows a button named `name`. */
   readonly oidc?: { readonly manager: OidcLoginManager; readonly name: string };
-  /** Reading puzzles from photos, when it is set up; the editor offers it up to `maxCells`. */
-  readonly photoImport?: PhotoImport;
+  /** Reading puzzles from photos, when it is set up. */
+  readonly photoImport?: PhotoImportManager;
 }
 
 const MINUTE = 60_000;
@@ -210,8 +210,7 @@ export function registerAccountRoutes(app: OpenAPIHono, deps: AccountRouteDeps):
       {
         turnstileSiteKey: deps.turnstileSiteKey,
         oidc: deps.oidc === undefined ? null : { name: deps.oidc.name },
-        photoImport:
-          deps.photoImport === undefined ? null : { maxCells: deps.photoImport.maxCells },
+        photoImport: deps.photoImport === undefined ? null : { maxCells: PHOTO_MAX_CELLS },
       },
       200,
     ),
