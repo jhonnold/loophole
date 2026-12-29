@@ -46,8 +46,21 @@ describe("loadConfig", () => {
       dailies: { seedSecret: "loophole-dev-daily-seed-secret", daysAhead: 3, stockMs: 60_000 },
       version: "dev",
       metrics: { host: "127.0.0.1", apiPort: 0, workerPort: 0 },
+      photoImport: null,
     });
     expect(config.workerId).toContain(String(process.pid));
+  });
+
+  test("photo reading is on once it has a key; Compose's empty values count as unset", () => {
+    expect(loadConfig({ ...S3, OPENROUTER_API_KEY: "" }).photoImport).toBeNull();
+    expect(
+      loadConfig({ ...S3, OPENROUTER_API_KEY: "k", PHOTO_MODEL: "", PHOTO_DAILY_LIMIT: "" })
+        .photoImport,
+    ).toMatchObject({ apiKey: "k", model: "deepseek/deepseek-v4.1-flash-1214", dailyLimit: 100 });
+    expect(
+      loadConfig({ ...S3, OPENROUTER_API_KEY: "k", PHOTO_MODEL: "a/b", PHOTO_DAILY_LIMIT: "5" })
+        .photoImport,
+    ).toMatchObject({ model: "a/b", dailyLimit: 5 });
   });
 
   test("reads overrides", () => {

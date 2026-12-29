@@ -1,6 +1,13 @@
 import { Counter, collectDefaultMetrics, Gauge, Histogram, Registry } from "prom-client";
 import type { JobKind, SubmissionVerdict } from "../../domain.ts";
-import type { ApiMetrics, AuthFailure, JobEnd, WorkerMetrics } from "../../ports.ts";
+import type {
+  ApiMetrics,
+  AuthFailure,
+  JobEnd,
+  PhotoImportMetrics,
+  PhotoReadOutcome,
+  WorkerMetrics,
+} from "../../ports.ts";
 
 /**
  * A registry with the process's standard metrics (CPU, memory, event loop) and
@@ -19,12 +26,13 @@ export function createRegistry(version: string): Registry {
 }
 
 /** The API's counters. Mail failures and rate-limiter evictions come from adapter callbacks. */
-export class PrometheusApiMetrics implements ApiMetrics {
+export class PrometheusApiMetrics implements ApiMetrics, PhotoImportMetrics {
   readonly #requests: Counter<"method" | "route" | "status">;
   readonly #duration: Histogram<"method" | "route">;
   readonly #authFailures: Counter<"reason">;
   readonly #mailFailures: Counter;
   readonly #evictions: Counter;
+  readonly #photoReads: Counter<"outcome">;
 
   constructor(registry: Registry) {
     const registers = [registry];
@@ -57,6 +65,12 @@ export class PrometheusApiMetrics implements ApiMetrics {
       help: "Rate-limit counters dropped because too many clients were being counted (a flood).",
       registers,
     });
+    this.#photoReads = new Counter({
+      name: "loophole_photo_reads_total",
+      help: "Requests to read a puzzle photo, by outcome (limited and busy ones cost nothing).",
+      labelNames: ["outcome"],
+      registers,
+    });
   }
 
   request(method: string, route: string, status: number, seconds: number): void {
@@ -74,6 +88,10 @@ export class PrometheusApiMetrics implements ApiMetrics {
 
   rateLimitEviction(): void {
     this.#evictions.inc();
+  }
+
+  photoRead(outcome: PhotoReadOutcome): void {
+    this.#photoReads.inc({ outcome });
   }
 }
 

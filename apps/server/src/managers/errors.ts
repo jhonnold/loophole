@@ -1,3 +1,5 @@
+import type { GridSize } from "./photo-grid.ts";
+
 /** The job queue already holds as many queued jobs as allowed; try again later. */
 export class QueueFullError extends Error {
   constructor(limit: number) {
@@ -126,5 +128,75 @@ export class OidcLoginError extends Error {
   constructor(readonly reason: OidcLoginFailure) {
     super(`Single sign-on failed: ${reason}.`);
     this.name = "OidcLoginError";
+  }
+}
+
+/** This account is already having a photo read; one at a time. */
+export class PhotoInProgressError extends Error {
+  constructor() {
+    super("Another photo of yours is still being read. Wait for it to finish.");
+    this.name = "PhotoInProgressError";
+  }
+}
+
+/** The site is reading as many photos at once as it allows. */
+export class PhotoBusyError extends Error {
+  constructor() {
+    super("Other photos are being read right now. Try again in a minute.");
+    this.name = "PhotoBusyError";
+  }
+}
+
+/** The photo shows no Slitherlink grid, or one without clues. */
+export class PhotoNotFoundError extends Error {
+  constructor() {
+    super("No Slitherlink grid was found in this photo. Try a closer, sharper one.");
+    this.name = "PhotoNotFoundError";
+  }
+}
+
+/** The page is turned in the photo; digits are read upright only. */
+export class PhotoSidewaysError extends Error {
+  constructor() {
+    super("The page looks turned. Turn the photo until its numbers are upright, then try again.");
+    this.name = "PhotoSidewaysError";
+  }
+}
+
+/** The numbers in the photo don't fit a grid of the size the player chose. */
+export class PhotoWrongSizeError extends Error {
+  /** `seen` is null when the grid is another size, but which one is unclear. */
+  constructor(seen: GridSize | null, chosen: GridSize) {
+    const size = `${chosen.width}×${chosen.height}`;
+    super(
+      seen === null
+        ? `The numbers in this photo don't fit a ${size} grid. Check the size, or take the photo from straight above with the whole grid in it.`
+        : `The photo looks like ${seen.width}×${seen.height}, but you chose ${size}. Check the size, or get the whole grid in the photo.`,
+    );
+    this.name = "PhotoWrongSizeError";
+  }
+}
+
+/** The reader gave no usable answer. */
+export class PhotoReadFailedError extends Error {
+  constructor() {
+    super("The photo could not be read. Try again, or try a sharper photo.");
+    this.name = "PhotoReadFailedError";
+  }
+}
+
+/** The player stopped the read or left, so nobody sees this. */
+export class PhotoCancelledError extends Error {
+  constructor() {
+    super("Reading the photo was cancelled.");
+    this.name = "PhotoCancelledError";
+  }
+}
+
+/** The photo reader can't be used now: its credit is used up, it is overloaded or it is down. */
+export class PhotoReaderUnavailableError extends Error {
+  constructor() {
+    super("Reading photos isn't available right now. Try again later, or type the clues in.");
+    this.name = "PhotoReaderUnavailableError";
   }
 }

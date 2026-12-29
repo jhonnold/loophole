@@ -65,6 +65,9 @@ const EnvSchema = z.object({
   OIDC_CLIENT_ID: Unset(z.string().min(1).optional()),
   OIDC_CLIENT_SECRET: Unset(z.string().min(1).optional()),
   OIDC_NAME: Unset(z.string().min(1).max(40).default("Authelia")),
+  OPENROUTER_API_KEY: Unset(z.string().min(1).optional()),
+  PHOTO_MODEL: Unset(z.string().min(1).default("deepseek/deepseek-v4.1-flash-1214")),
+  PHOTO_DAILY_LIMIT: Unset(z.coerce.number().int().min(1).default(100)),
 });
 
 const OIDC_VARIABLES = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET"] as const;
@@ -116,6 +119,16 @@ export interface Config {
   };
   /** Single sign-on through an OpenID Connect provider, or null when it isn't set up (PRD FR-30). */
   readonly oidc: OidcConfig | null;
+  /** Reading puzzles from photos, or null when there is no key for it (PRD FR-34). */
+  readonly photoImport: PhotoImportConfig | null;
+}
+
+export interface PhotoImportConfig {
+  readonly apiKey: string;
+  /** An OpenRouter model id. */
+  readonly model: string;
+  /** Reads the whole site may start in a day. */
+  readonly dailyLimit: number;
 }
 
 export interface OidcConfig extends OidcSettings {
@@ -243,6 +256,14 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
             clientSecret: e.OIDC_CLIENT_SECRET,
             name: e.OIDC_NAME,
             redirectUri: `${e.PUBLIC_URL.replace(/\/+$/, "")}/api/auth/oidc/callback`,
+          },
+    photoImport:
+      e.OPENROUTER_API_KEY === undefined
+        ? null
+        : {
+            apiKey: e.OPENROUTER_API_KEY,
+            model: e.PHOTO_MODEL,
+            dailyLimit: e.PHOTO_DAILY_LIMIT,
           },
   };
 }

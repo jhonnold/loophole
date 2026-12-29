@@ -106,6 +106,15 @@ Logging in through an OpenID Connect provider (such as a self-hosted Authelia) i
 
 The API must reach the provider over HTTPS with a certificate it trusts (an http issuer is refused unless `PUBLIC_URL` is on localhost). A provider login reaches the account tied to that identity, else the account with the same email if the provider has verified it, else a new account without a password. Such an account is deleted by typing its email, and a password reset gives it a password. `docs/DECISIONS.md` (WT22) has the details.
 
+### Puzzles from photos
+
+Reading a puzzle from a photo is optional and off until `OPENROUTER_API_KEY` is set. The API sends the photo to a vision model through [OpenRouter](https://openrouter.ai) (`PHOTO_MODEL`), only to providers that don't keep or train on it, and stores neither the photo nor the answer. It asks five times for each photo and compares the answers, which came to about $0.003 a photo when measured. Each one costs money, so:
+
+- make a key for this site alone and give it a daily credit limit at OpenRouter. That is the real cap on spending: the limits below are counted in memory and start again when the API restarts;
+- a player may have one photo read at a time, 10 an hour and 30 a day, and the site four at a time and `PHOTO_DAILY_LIMIT` (100) a day. Failed ones count.
+
+A reverse proxy in front of the API must wait at least a minute for an answer and let 3 MB bodies through on `/api/puzzle-photos`. It should pass them on as they arrive, as Caddy does (nginx: `proxy_request_buffering off`), so a refused photo needn't arrive whole. To compare models on real photos, see `apps/server/scripts/eval-photo-reader.ts` (each run is paid).
+
 To make an account an admin (for the admin page at `/admin`: system health and reported puzzles), run from the repo root:
 
 ```sh
@@ -176,6 +185,7 @@ The API and the worker each serve Prometheus metrics on a port of their own, off
 | `loophole_auth_failures_total{reason}` | API | Refused logins, CAPTCHA checks, mailed links and cross-site requests |
 | `loophole_mail_failures_total` | API | Mails that could not be sent |
 | `loophole_rate_limit_evictions_total` | API | Rate-limit counters dropped during a flood of new clients |
+| `loophole_photo_reads_total{outcome}` | API | Requests to read a puzzle photo: `read`, `not-found`, `sideways`, `wrong-size`, `failed`, `unavailable`, `cancelled` by the player, and `limited` or `busy` for those refused before anything was paid for |
 | `loophole_jobs_finished_total{kind,status}`, `loophole_job_duration_seconds{kind,status}` | worker | Jobs whose end this worker stored (done, failed, timeout) and how long they ran; a job taken back by recovery is counted when it is run again |
 | `loophole_jobs_lost_total` | worker | Jobs failed for good because their worker stopped on every attempt. Not in `loophole_jobs_finished_total`, which counts only the ends this worker stored |
 | `loophole_jobs{status}` | worker | Jobs queued and running now |
