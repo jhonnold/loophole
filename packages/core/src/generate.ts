@@ -1,3 +1,4 @@
+import { levelSolveOptions } from "./grade.ts";
 import { EdgeState, type Grid } from "./grid.ts";
 import {
   DEFAULT_LEVEL,
@@ -10,7 +11,7 @@ import {
 import { generateLoop, LOOP_THRESHOLDS, type LoopThresholds, thresholdCount } from "./loop.ts";
 import { createPuzzle, deriveClues, NO_CLUE, type Puzzle } from "./puzzle.ts";
 import { createRng, type Rng } from "./rng.ts";
-import { type SolveOptions, type SolveResult, solve } from "./solver.ts";
+import { type SolveResult, solve } from "./solver.ts";
 
 /**
  * Version of the generator's output. The same seed, size and options give the same puzzle for the
@@ -153,14 +154,13 @@ function generateAt(
   thresholds: LoopThresholds,
   onProgress: GenerateOptions["onProgress"],
 ): GenerateResult | null {
-  // The rest is the level's rule set, as `solve` takes it.
-  const { minClueShare, cellsPerLookahead, ...ruleSet } = LEVEL_SETTINGS[level];
+  const { minClueShare } = LEVEL_SETTINGS[level];
   const budget = lookaheadBudget(level, grid.cellCount);
-  const ruleOptions: SolveOptions = { ...ruleSet, maxLookahead: budget };
+  const ruleOptions = levelSolveOptions(level, grid.cellCount);
   const rules: RuleSolver = (puzzle, initial) =>
     solve(puzzle, { ...ruleOptions, initial, steps: false });
   const plain: RuleSolver = (puzzle, initial) =>
-    solve(puzzle, { ...ruleSet, lookahead: false, initial, steps: false });
+    solve(puzzle, { ...ruleOptions, lookahead: false, initial, steps: false });
   // The default level leaves `meta.level` out, so its puzzles are the ones made before levels.
   const meta: Record<string, string> = { generator: GENERATOR_VERSION };
   if (level !== DEFAULT_LEVEL) meta.level = level;
