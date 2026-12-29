@@ -80,10 +80,15 @@ const OPEN = createPuzzle(2, 2);
 describe("answerCheck", () => {
   test("verifies the puzzle within the time limit and encodes the answers", () => {
     const reply = answerCheck({ id: 7, puzzle: serializePuzzle(UNIQUE), timeLimitMs: 1_000 });
-    expect(reply).toEqual({ id: 7, status: "unique", solutions: ["112211121121"] });
-    expect(
-      answerCheck({ id: 1, puzzle: serializePuzzle(OPEN), timeLimitMs: 1_000 }).solutions,
-    ).toHaveLength(2);
+    expect(reply).toEqual({
+      id: 7,
+      status: "unique",
+      solutions: ["112211121121"],
+      level: "medium",
+    });
+    const open = answerCheck({ id: 1, puzzle: serializePuzzle(OPEN), timeLimitMs: 1_000 });
+    expect(open.solutions).toHaveLength(2);
+    expect(open.level).toBeNull();
   });
 });
 
@@ -102,6 +107,7 @@ describe("LiveChecker", () => {
     workers[0].answer();
     expect(results).toHaveLength(1);
     expect(results[0].status).toBe("unique");
+    expect(results[0].level).toBe("medium");
     expect(encodeEdges(results[0].solutions[0])).toBe("112211121121");
   });
 
@@ -131,7 +137,7 @@ describe("LiveChecker", () => {
     expect(results).toHaveLength(0);
     advance(1);
     expect(workers[0].terminated).toBe(true);
-    expect(results).toEqual([{ status: "unknown", solutions: [] }]);
+    expect(results).toEqual([{ status: "unknown", solutions: [], level: null }]);
   });
 
   test("dispose stops a pending check and the worker", () => {

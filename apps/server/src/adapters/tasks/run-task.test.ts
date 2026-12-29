@@ -43,12 +43,14 @@ describe("runTask", () => {
         status: "unique",
         solutions: ["112211121121"],
         steps: expect.arrayContaining([expect.objectContaining({ rule: expect.any(String) })]),
+        level: "medium",
       },
     });
     const open = serializePuzzle(createPuzzle(2, 2));
     const out = runTask({ kind: "verify", input: { puzzle: open } }, () => {});
     expect(out.kind === "verify" && out.verified.status).toBe("multiple");
     expect(out.kind === "verify" && out.verified.steps).toEqual([]);
+    expect(out.kind === "verify" && out.verified.level).toBeNull();
   });
 
   test("bad input throws the core's error", () => {

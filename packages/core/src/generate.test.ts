@@ -9,12 +9,13 @@ import {
   type GenerateResult,
   generate,
 } from "./generate.ts";
+import { levelSolveOptions } from "./grade.ts";
 import { DEFAULT_LEVEL, LEVEL_SETTINGS, LEVELS, type Level, puzzleLevel } from "./level.ts";
 import { LOOP_THRESHOLDS, type LoopThresholds, thresholdCount } from "./loop.ts";
 import { deriveClues, NO_CLUE } from "./puzzle.ts";
 import { hashSeed } from "./rng.ts";
 import { solve } from "./solver.ts";
-import { levelRuleIds, levelSolveOptions } from "./test-support/levels.ts";
+import { levelRuleIds } from "./test-support/levels.ts";
 import { loopCoverage } from "./test-support/loops.ts";
 import { verify } from "./verify.ts";
 

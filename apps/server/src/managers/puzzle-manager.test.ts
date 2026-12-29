@@ -152,20 +152,22 @@ describe("PuzzleManager for submitted puzzles", () => {
   test("saveSubmitted stores a published puzzle with its creator", async () => {
     const { puzzles, blobs, manager } = setup();
     const puzzle = createPuzzle(2, 2, [2, 2, 2, 2]);
-    expect(await manager.saveSubmitted("s-1", puzzle, "112211121121", [], "u1")).toBe("s-1");
+    expect(await manager.saveSubmitted("s-1", puzzle, "medium", "112211121121", [], "u1")).toBe(
+      "s-1",
+    );
     expect(puzzles.get("s-1")).toMatchObject({
       origin: "submitted",
       status: "published",
-      level: "hard",
+      level: "medium",
       creatorId: "u1",
     });
     expect(await blobs.get("puzzles/s-1/solution.txt")).toBe("112211121121");
   });
 
-  test("a submitted puzzle is hard, whatever its meta says: its level never comes from the player", async () => {
+  test("a submitted puzzle has the level it was graded at, never the one its meta claims", async () => {
     const { puzzles, manager } = setup();
     const claims = createPuzzle(2, 2, [2, 2, 2, 2], { seed: "x", meta: { level: "easy" } });
-    await manager.saveSubmitted("s-2", claims, "112211121121", [], "u1");
+    await manager.saveSubmitted("s-2", claims, "hard", "112211121121", [], "u1");
     const stored = puzzles.get("s-2");
     expect(stored?.level).toBe("hard");
     expect(stored && serializePuzzle(stored.puzzle)).toEqual({

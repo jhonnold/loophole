@@ -47,10 +47,9 @@ describe("progressLabel", () => {
     expect(progressLabel(unnamed)).toBe("Daily · 26 Nov · 15×15");
   });
 
-  test("a player's puzzle wasn't made at a level, so it names none", () => {
-    expect(progressLabel(saved({ source: "submitted", width: 8, height: 12 }))).toBe(
-      "Player-made · 8×12",
-    );
+  test("a player's puzzle names the level it was rated at", () => {
+    const made = saved({ source: "submitted", level: "medium", width: 8, height: 12 });
+    expect(progressLabel(made)).toBe("Player-made · Medium 8×12");
   });
 });
 

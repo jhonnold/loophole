@@ -22,8 +22,7 @@ function summary(
     width: p.width,
     height: p.height,
     origin: p.origin,
-    // Player-made puzzles count as hard on the server, but weren't made at a level.
-    level: p.origin === "generated" ? p.level : undefined,
+    level: p.level,
   };
 }
 

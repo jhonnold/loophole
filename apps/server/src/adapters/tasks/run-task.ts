@@ -1,4 +1,12 @@
-import { encodeEdges, generate, parsePuzzle, serializePuzzle, solve, verify } from "@loophole/core";
+import {
+  encodeEdges,
+  generate,
+  gradeLevel,
+  parsePuzzle,
+  serializePuzzle,
+  solve,
+  verify,
+} from "@loophole/core";
 import type { Task, TaskOutput } from "../../domain.ts";
 
 /**
@@ -50,11 +58,16 @@ export function runTask(task: Task, onProgress: (progress: number) => void): Tas
       const result = verify(puzzle);
       // The trace of a unique puzzle. One that needs search gets the steps up to where the rules
       // got stuck; hints for it fall back to revealed lines (DECISIONS, WT8).
-      const steps =
-        result.status === "unique" ? solve(puzzle, { timeLimitMs: TRACE_TIME_LIMIT_MS }).steps : [];
+      const unique = result.status === "unique";
+      const steps = unique ? solve(puzzle, { timeLimitMs: TRACE_TIME_LIMIT_MS }).steps : [];
       return {
         kind: "verify",
-        verified: { status: result.status, solutions: result.solutions.map(encodeEdges), steps },
+        verified: {
+          status: result.status,
+          solutions: result.solutions.map(encodeEdges),
+          steps,
+          level: unique ? gradeLevel(puzzle) : null,
+        },
       };
     }
   }

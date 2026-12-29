@@ -39,13 +39,12 @@ function clientFor(routes: Record<string, [number, unknown]>) {
 }
 
 describe("apiSource", () => {
-  test("a submitted puzzle is player-made, without a level", async () => {
+  test("a submitted puzzle is player-made, with the level the server rated it at", async () => {
     const { client } = clientFor({
-      "/api/puzzles/s1": [200, { ...PUZZLE, id: "s1", origin: "submitted", level: "hard" }],
+      "/api/puzzles/s1": [200, { ...PUZZLE, id: "s1", origin: "submitted", level: "medium" }],
     });
     const entry = await apiSource(client).get("s1");
-    expect(entry).toMatchObject({ id: "s1", name: "Player-made", origin: "submitted" });
-    expect(entry?.level).toBeUndefined();
+    expect(entry).toMatchObject({ id: "s1", name: "Player-made", level: "medium" });
   });
 
   test("get parses the wire puzzle, and is null on 404", async () => {

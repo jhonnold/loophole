@@ -1,6 +1,8 @@
 import {
   decodeEdges,
   encodeEdges,
+  gradeLevel,
+  type Level,
   type Puzzle,
   type PuzzleWireV1,
   parsePuzzle,
@@ -33,18 +35,30 @@ export interface CheckReply {
   readonly id: number;
   readonly status: VerifyStatus;
   readonly solutions: readonly string[];
+  /** How hard a `unique` puzzle is, as the server will rate it; null otherwise. */
+  readonly level: Level | null;
 }
 
-/** What the verifier says about the draft: its status, and up to two answers as edge states. */
+/**
+ * What the verifier says about the draft: its status, up to two answers as edge states, and, with
+ * exactly one answer, its level.
+ */
 export interface CheckResult {
   readonly status: VerifyStatus;
   readonly solutions: readonly Uint8Array[];
+  readonly level: Level | null;
 }
 
 /** Runs one check; the check thread calls this. */
 export function answerCheck(request: CheckRequest): CheckReply {
-  const result = verify(parsePuzzle(request.puzzle), { timeLimitMs: request.timeLimitMs });
-  return { id: request.id, status: result.status, solutions: result.solutions.map(encodeEdges) };
+  const puzzle = parsePuzzle(request.puzzle);
+  const { status, solutions } = verify(puzzle, { timeLimitMs: request.timeLimitMs });
+  return {
+    id: request.id,
+    status,
+    solutions: solutions.map(encodeEdges),
+    level: status === "unique" ? gradeLevel(puzzle) : null,
+  };
 }
 
 /** The parts of a Web Worker the checker uses, so tests can pass a fake. */
@@ -119,12 +133,12 @@ export class LiveChecker {
       if (event.data.id !== this.#id) return;
       this.#settle();
       const solutions = event.data.solutions.map((s) => decodeEdges(puzzle.grid, s));
-      this.#options.onresult({ status: event.data.status, solutions });
+      this.#options.onresult({ status: event.data.status, solutions, level: event.data.level });
     };
     this.#busy = true;
     this.#deadline = this.#timers.set(() => {
       this.#stop();
-      this.#options.onresult({ status: "unknown", solutions: [] });
+      this.#options.onresult({ status: "unknown", solutions: [], level: null });
     }, timeLimitMs + HARD_LIMIT_SLACK_MS);
     worker.postMessage({ id, puzzle: serializePuzzle(puzzle), timeLimitMs });
   }

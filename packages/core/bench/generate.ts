@@ -17,13 +17,13 @@
  * (default `DEFAULT_LEVEL`, hard).
  */
 import { generate } from "../src/generate.ts";
+import { levelSolveOptions } from "../src/grade.ts";
 import { createGrid } from "../src/grid.ts";
 import { DEFAULT_LEVEL, isLevel, LEVELS, lookaheadBudget } from "../src/level.ts";
 import { generateLoop, LOOP_THRESHOLDS, loopShape, thresholdCount } from "../src/loop.ts";
 import { createRng } from "../src/rng.ts";
 import { GROUP_RULES, RULE_GROUPS, type RuleId } from "../src/rules.ts";
 import { solve } from "../src/solver.ts";
-import { levelSolveOptions } from "../src/test-support/levels.ts";
 import { loopCoverage } from "../src/test-support/loops.ts";
 import { verify } from "../src/verify.ts";
 

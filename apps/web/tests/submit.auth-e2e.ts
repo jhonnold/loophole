@@ -1,4 +1,4 @@
-import { generate, serializePuzzle } from "@loophole/core";
+import { generate, gradeLevel, serializePuzzle } from "@loophole/core";
 import { expect, test } from "@playwright/test";
 import { canSignUp, mailedLink, reachable } from "./mailpit.ts";
 import { E2E_AUTH_PORT } from "./ports.ts";
@@ -30,9 +30,8 @@ test("a confirmed player publishes a unique puzzle and opens its share link (FR-
   );
 
   // A new unique puzzle every time, so a retry or a repeat isn't answered "Already published".
-  const { clues } = serializePuzzle(
-    generate({ width: 5, height: 5, seed: crypto.randomUUID() }).puzzle,
-  );
+  const { puzzle } = generate({ width: 5, height: 5, seed: crypto.randomUUID() });
+  const { clues } = serializePuzzle(puzzle);
   await page.addInitScript(
     (text) => {
       localStorage.setItem("loophole:editor-draft", text);
@@ -46,6 +45,8 @@ test("a confirmed player publishes a unique puzzle and opens its share link (FR-
 
   const link = await page.getByLabel("Link to share").inputValue();
   expect(link).toMatch(new RegExp(`^http://localhost:${E2E_AUTH_PORT}/play/[0-9a-f-]{36}$`));
+  const stored = await page.request.get(`/api/puzzles/${link.split("/").at(-1)}`);
+  expect(await stored.json()).toMatchObject({ origin: "submitted", level: gradeLevel(puzzle) });
   await page.goto(link);
   await expect(page.getByRole("heading", { name: "Player-made · 5×5" })).toBeVisible();
   await expect(page.getByRole("application")).toBeVisible();

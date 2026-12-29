@@ -24,6 +24,7 @@
   import { fitLayout, MAX_CELL, POINTER_MIN_CELL, TOUCH_MIN_CELL } from "../game/geometry.ts";
   import { browserStorage } from "../game/progress.ts";
   import { clampView, type View, viewLayout, zoomLimits } from "../game/viewport.ts";
+  import { levelName } from "../puzzles/source.ts";
   import AnswerFigure from "./AnswerFigure.svelte";
   import EditorBoard from "./EditorBoard.svelte";
 
@@ -280,6 +281,7 @@
         <div class="verdict" role="status">
           <span class="verdict-title">{verdict.title}</span>
           <span class="verdict-text">{verdict.text}</span>
+          {#if result?.level}<span class="verdict-text">Rated <b>{levelName(result.level)}</b>.</span>{/if}
         </div>
         {#if answers}
           <div class="answers">
