@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 import { clickCell, openEditor, scrollsSideways } from "./board.ts";
 import { USER } from "./daily-mocks.ts";
 import { choosePhoto, mockPhotoApi, PHOTO_CLUES } from "./photo-mocks.ts";
@@ -108,15 +108,7 @@ test("Turn sends the photo turned, and the photo enlarges", async ({ page }) => 
 test("a picture with a transparent background is sent on white", async ({ page }) => {
   await mockPhotoApi(page);
   await open(page);
-  const clear = await page.evaluate(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 20;
-    return canvas.toDataURL("image/png").split(",")[1];
-  });
-  const buffer = Buffer.from(clear, "base64");
-  await page
-    .getByLabel("Photo of a puzzle")
-    .setInputFiles({ name: "a.png", mimeType: "image/png", buffer });
+  await choosePhoto(page, { width: 20, height: 20, colour: null });
   await expect.poll(() => shape(page, "The puzzle to read")).toEqual([20, 20]);
   const pixel = await page
     .getByRole("img", { name: "The puzzle to read" })
@@ -143,7 +135,7 @@ test("a photo that opens late doesn't replace one chosen after it", async ({ pag
   });
   await open(page);
   await choosePhoto(page);
-  await choosePhoto(page, 100);
+  await choosePhoto(page, { width: 100 });
   await expect(page.locator("body")).toHaveAttribute("data-opened", "2");
   // Long enough for the late one to be drawn.
   await page.waitForTimeout(200);
@@ -180,13 +172,33 @@ test("refusals are explained and leave the draft alone", async ({ page }) => {
   await expect(page.getByText("2 clues · 7×7")).toBeVisible();
 });
 
+test("a photo over the limit isn't sent at all", async ({ page }) => {
+  const sent = await mockPhotoApi(page, {
+    ask: (route) =>
+      route.fulfill({
+        status: 429,
+        headers: { "Retry-After": "1500" },
+        json: { title: "Too many requests" },
+      }),
+  });
+  await open(page);
+  await choosePhoto(page);
+  await readButton(page).click();
+  await expect(page.getByRole("alert")).toContainText("Try again in 25 minutes.");
+  await expect(readButton(page)).toBeEnabled();
+  expect(sent).toHaveLength(0);
+});
+
 test("Cancel stops the read", async ({ page }) => {
   // Never answered: the request ends when the page drops it.
   await mockPhotoApi(page, { answer: () => Promise.resolve() });
   await open(page);
   await choosePhoto(page);
-  const dropped = page.waitForEvent("requestfailed", (r) => r.url().includes("puzzle-photos"));
+  const isPhoto = (r: Request) => r.method() === "POST" && r.url().includes("puzzle-photos");
+  const sending = page.waitForRequest(isPhoto);
+  const dropped = page.waitForEvent("requestfailed", isPhoto);
   await readButton(page).click();
+  await sending;
   await page.getByRole("button", { name: "Cancel" }).click();
   await dropped;
   await expect(readButton(page)).toBeEnabled();

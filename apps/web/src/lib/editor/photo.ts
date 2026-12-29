@@ -93,6 +93,11 @@ export function createPhotos(client: ApiClient) {
       signal: AbortSignal,
     ): Promise<PhotoResult | null> {
       try {
+        // Asked first, so that a photo over a limit isn't sent for nothing.
+        const asked = await client.GET("/api/puzzle-photos", { signal });
+        if (!asked.response.ok) {
+          return { ok: false, message: refusal(asked.response, asked.error) };
+        }
         const { data, error, response } = await client.POST("/api/puzzle-photos", {
           params: { query: { width, height } },
           headers: { "Content-Type": "image/jpeg" },

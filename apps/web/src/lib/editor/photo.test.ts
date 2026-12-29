@@ -5,13 +5,21 @@ import { checkCell, createPhotos, reviewText, sentSize } from "./photo.ts";
 
 const JPEG = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" });
 
-/** Photos over a fetch that answers `status` and `body`, and the requests it got. */
-function setup(status: number, body: unknown, headers: Record<string, string> = {}) {
+/** Photos over a fetch that answers `status` and `body`, and the requests it got. Asking first gets a yes. */
+function setup(
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {},
+  allowed?: Response,
+) {
   const requests: { url: string; type: string | null; bytes: number[] }[] = [];
   const fetch = (async (input: Request) => {
     input.signal.throwIfAborted();
     const bytes = input.method === "POST" ? [...new Uint8Array(await input.arrayBuffer())] : [];
     requests.push({ url: input.url, type: input.headers.get("Content-Type"), bytes });
+    if (input.method === "GET" && input.url.endsWith("/api/puzzle-photos")) {
+      return allowed ?? new Response(null, { status: 204 });
+    }
     return new Response(JSON.stringify(body), {
       status,
       headers: { "Content-Type": "application/json", ...headers },
@@ -30,6 +38,7 @@ describe("reading a photo", () => {
       unreadable: [2],
     });
     expect(requests).toEqual([
+      { url: "http://api.test/api/puzzle-photos", type: null, bytes: [] },
       {
         url: "http://api.test/api/puzzle-photos?width=2&height=2",
         type: "image/jpeg",
@@ -55,6 +64,16 @@ describe("reading a photo", () => {
     }
     const { read } = setup(429, { detail: "Another photo of yours is still being read." });
     expect(await read()).toMatchObject({ message: "Another photo of yours is still being read." });
+  });
+
+  test("a photo over a limit isn't sent", async () => {
+    const limited = Response.json(
+      { title: "Too many requests" },
+      { status: 429, headers: { "Retry-After": "1500" } },
+    );
+    const { requests, read } = setup(200, { clues: "3..1", unreadable: [] }, {}, limited);
+    expect(await read()).toEqual({ ok: false, message: expect.stringContaining("in 25 minutes.") });
+    expect(requests.map((r) => r.bytes)).toEqual([[]]);
   });
 
   test("an answer that isn't a board of that size is an error, not a draft", async () => {

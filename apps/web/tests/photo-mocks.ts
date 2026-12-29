@@ -14,6 +14,8 @@ export interface PhotoMockOptions {
   readonly user?: Schemas["User"] | null;
   /** Whether the site reads photos; default yes. */
   readonly on?: boolean;
+  /** Answers the question whether a photo may be sent; default yes. */
+  readonly ask?: (route: Route) => Promise<void>;
   /** Answers a read. By default the board above with the 3 unreadable. */
   readonly answer?: (route: Route) => Promise<void>;
 }
@@ -34,6 +36,9 @@ export async function mockPhotoApi(page: Page, options: PhotoMockOptions = {}) {
   );
   await page.route("**/api/puzzle-photos*", async (route) => {
     const request = route.request();
+    if (request.method() === "GET") {
+      return options.ask?.(route) ?? route.fulfill({ status: 204 });
+    }
     sent.push({
       url: new URL(request.url()),
       type: request.headers()["content-type"],
@@ -46,10 +51,34 @@ export async function mockPhotoApi(page: Page, options: PhotoMockOptions = {}) {
   return sent;
 }
 
-/** Chooses a photo: a picture of the page itself, 200 pixels high. */
-export async function choosePhoto(page: Page, width = 300) {
-  const picture = await page.screenshot({ clip: { x: 0, y: 0, width, height: 200 } });
+/** Chooses a photo: a plain picture made on the spot. */
+export async function choosePhoto(
+  page: Page,
+  { width = 300, height = 200, colour = "grey" }: PictureOptions = {},
+) {
+  const url = await page.evaluate(
+    ({ width, height, colour }) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (context !== null && colour !== null) {
+        context.fillStyle = colour;
+        context.fillRect(0, 0, width, height);
+      }
+      return canvas.toDataURL("image/png");
+    },
+    { width, height, colour },
+  );
+  const buffer = Buffer.from(url.split(",")[1], "base64");
   await page
     .getByLabel("Photo of a puzzle")
-    .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: picture });
+    .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer });
+}
+
+interface PictureOptions {
+  readonly width?: number;
+  readonly height?: number;
+  /** Null for a transparent background. */
+  readonly colour?: string | null;
 }
