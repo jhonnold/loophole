@@ -19,7 +19,7 @@
     resizeDraft,
     saveDraft,
   } from "../editor/draft.ts";
-  import { submissions } from "../editor/index.ts";
+  import { photos, submissions } from "../editor/index.ts";
   import type { CellEdit } from "../editor/keyboard.ts";
   import { checkCell, type PhotoReview } from "../editor/photo.ts";
   import { type SubmitResult, shareUrl, verdictText } from "../editor/submit.ts";
@@ -43,19 +43,17 @@
 
   // A board read from a photo (FR-34), until the player confirms or discards it.
   let review = $state.raw<PhotoReview | null>(null);
-  let photoUrl = $state("");
+  // Null hides photos: until the API says how large a grid it reads, and when it reads none.
+  let photoMaxCells: number | null = $state(null);
 
-  function startReview(read: Draft, unreadable: readonly number[], jpeg: Blob) {
-    review = { before: draft, unreadable };
-    photoUrl = URL.createObjectURL(jpeg);
+  function startReview(read: Draft, unreadable: readonly number[], photo: Blob) {
+    review = { photo, before: draft, unreadable };
     replaceDraft(read);
   }
 
   /** Ends the review and moves on to the heading with this id. */
   async function endReview(next: string) {
     review = null;
-    URL.revokeObjectURL(photoUrl);
-    photoUrl = "";
     await tick();
     document.getElementById(next)?.focus();
   }
@@ -83,9 +81,12 @@
   const answers = $derived(
     result?.status === "multiple" && result.solutions.length === 2 ? result.solutions : null,
   );
-  const suggestion = $derived(answers === null ? null : suggestClue(puzzle, answers[0], answers[1]));
+  // Not during a review: a number was misread then, rather than one missing.
+  const suggestion = $derived(
+    answers === null || review !== null ? null : suggestClue(puzzle, answers[0], answers[1]),
+  );
   const highlight = $derived(
-    review !== null ? review.unreadable : suggestion === null ? [] : [suggestion.cell],
+    review?.unreadable ?? (suggestion === null ? [] : [suggestion.cell]),
   );
 
   const VERDICTS: Record<VerifyStatus | "checking", { title: string; text: string }> = {
@@ -203,11 +204,10 @@
   onMount(() => {
     coarse = matchMedia("(pointer: coarse)").matches;
     const saved = loadDraft(browserStorage());
-    if (saved !== null) {
-      draft = saved;
-      widthText = String(saved.width);
-      heightText = String(saved.height);
-    }
+    if (saved !== null) replaceDraft(saved);
+    void photos.maxCells().then((cells) => {
+      photoMaxCells = cells;
+    });
     checker = new LiveChecker({
       createWorker: () =>
         new Worker(new URL("../editor/verify.worker.ts", import.meta.url), { type: "module" }),
@@ -219,7 +219,6 @@
     return () => {
       checker?.dispose();
       leaving.abort();
-      if (photoUrl !== "") URL.revokeObjectURL(photoUrl);
     };
   });
 </script>
@@ -268,8 +267,8 @@
         <span class="note">Up to 100 per side.</span>
       </section>
 
-      {#if review === null}
-        <PhotoImport width={draft.width} height={draft.height} onread={startReview} />
+      {#if review === null && photoMaxCells !== null}
+        <PhotoImport width={draft.width} height={draft.height} maxCells={photoMaxCells} onread={startReview} />
       {/if}
 
       <section class="card" aria-labelledby="clue-h">
@@ -323,7 +322,7 @@
     <aside class="side">
       {#if review !== null}
         <div class="review">
-          <PhotoReviewCard {review} {photoUrl} onconfirm={() => endReview("verdict-h")} ondiscard={discard} />
+          <PhotoReviewCard {review} onconfirm={() => endReview("verdict-h")} ondiscard={discard} />
         </div>
       {/if}
       <section class="card verifier" aria-labelledby="verdict-h">
@@ -348,8 +347,8 @@
         </div>
         {#if answers}
           <div class="answers">
-            <AnswerFigure {grid} edges={answers[0]} highlight={review === null ? (suggestion?.cell ?? null) : null} name="Answer A" />
-            <AnswerFigure {grid} edges={answers[1]} highlight={review === null ? (suggestion?.cell ?? null) : null} name="Answer B" />
+            <AnswerFigure {grid} edges={answers[0]} highlight={suggestion?.cell ?? null} name="Answer A" />
+            <AnswerFigure {grid} edges={answers[1]} highlight={suggestion?.cell ?? null} name="Answer B" />
           </div>
           {#if review === null}
             <p class="suggestion">

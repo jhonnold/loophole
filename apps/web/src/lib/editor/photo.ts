@@ -1,6 +1,6 @@
 import type { ApiClient } from "@loophole/api-client";
 import { parsePuzzle } from "@loophole/core";
-import { failureMessage } from "../auth/auth.ts";
+import { failureMessage, OFFLINE } from "../auth/auth.ts";
 import type { Draft } from "./draft.ts";
 
 // Making a puzzle from a photo (PRD FR-34): asking the API to read one, and checking what it read.
@@ -20,6 +20,8 @@ export type PhotoResult =
 
 /** A board read from a photo that the player hasn't confirmed yet. */
 export interface PhotoReview {
+  /** The photo as it was sent. */
+  readonly photo: Blob;
   /** The draft it replaced, for Discard. */
   readonly before: Draft;
   /** Cells still to check. */
@@ -103,13 +105,8 @@ export function createPhotos(client: ApiClient) {
         return { ok: true, draft: { width, height, clues }, unreadable: data.unreadable };
       } catch {
         if (signal.aborted) return null;
-        return {
-          ok: false,
-          message: "Couldn't reach the server. Check your connection and try again.",
-        };
+        return { ok: false, message: OFFLINE };
       }
     },
   };
 }
-
-export type Photos = ReturnType<typeof createPhotos>;

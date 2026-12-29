@@ -1,14 +1,18 @@
 <script lang="ts">
+  import { onDestroy, untrack } from "svelte";
   import { type PhotoReview, reviewText } from "../editor/photo.ts";
 
   interface Props {
     review: PhotoReview;
-    photoUrl: string;
     onconfirm: () => void;
     ondiscard: () => void;
   }
 
-  let { review, photoUrl, onconfirm, ondiscard }: Props = $props();
+  let { review, onconfirm, ondiscard }: Props = $props();
+
+  // The photo stays the same for the whole review; only the cells to check change.
+  const photoUrl = URL.createObjectURL(untrack(() => review.photo));
+  onDestroy(() => URL.revokeObjectURL(photoUrl));
 
   let heading: HTMLHeadingElement | undefined = $state();
   let large: HTMLDialogElement | undefined = $state();

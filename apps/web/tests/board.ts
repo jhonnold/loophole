@@ -1,5 +1,5 @@
 import type { Grid } from "@loophole/core";
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** The board: the focusable widget that takes pointer and keyboard input. */
 export function board(page: Page): Locator {
@@ -141,3 +141,29 @@ export async function playSettings(
 
 /** Plays with the automatic crosses off. */
 export const NO_CROSSES = { crossClues: false, crossDots: false } as const;
+
+/** Opens the editor with `draft` already saved on this device. */
+export async function openEditor(page: Page, draft: object) {
+  await page.addInitScript((text) => {
+    if (!localStorage.getItem("loophole:editor-draft"))
+      localStorage.setItem("loophole:editor-draft", text);
+  }, JSON.stringify(draft));
+  await page.goto("/create");
+  await expect(board(page)).toBeVisible();
+}
+
+/** Page coordinates of the middle of cell (row, col), with the board scrolled into view. */
+export async function cellPoint(page: Page, row: number, col: number) {
+  await board(page).scrollIntoViewIfNeeded();
+  const v = await boardView(page);
+  return {
+    x: v.box.x + v.margin + (col + 0.5) * v.cell - v.x,
+    y: v.box.y + v.margin + (row + 0.5) * v.cell - v.y,
+  };
+}
+
+/** Clicks the middle of cell (row, col). */
+export async function clickCell(page: Page, row: number, col: number) {
+  const p = await cellPoint(page, row, col);
+  await page.mouse.click(p.x, p.y);
+}

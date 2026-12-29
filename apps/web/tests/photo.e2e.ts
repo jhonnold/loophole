@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { board, boardView, scrollsSideways } from "./board.ts";
+import { clickCell, openEditor, scrollsSideways } from "./board.ts";
 import { USER } from "./daily-mocks.ts";
 import { choosePhoto, mockPhotoApi, PHOTO_CLUES } from "./photo-mocks.ts";
 
@@ -7,14 +7,7 @@ import { choosePhoto, mockPhotoApi, PHOTO_CLUES } from "./photo-mocks.ts";
 
 const DRAFT = { v: 1, width: 7, height: 7, clues: `33${".".repeat(47)}` };
 
-async function open(page: Page) {
-  await page.addInitScript((text) => {
-    if (!localStorage.getItem("loophole:editor-draft"))
-      localStorage.setItem("loophole:editor-draft", text);
-  }, JSON.stringify(DRAFT));
-  await page.goto("/create");
-  await expect(board(page)).toBeVisible();
-}
+const open = (page: Page) => openEditor(page, DRAFT);
 
 const savedClues = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem("loophole:editor-draft") ?? "{}").clues);
@@ -31,9 +24,7 @@ const marks = (page: Page) => page.locator("[role=application] rect.mark");
 /** Places a 3 in row 6, column 5, the cell the stand-in couldn't read. */
 async function fixGap(page: Page) {
   await page.getByRole("button", { name: "3", exact: true }).click();
-  await board(page).scrollIntoViewIfNeeded();
-  const v = await boardView(page);
-  await page.mouse.click(v.box.x + v.margin + 4.5 * v.cell, v.box.y + v.margin + 5.5 * v.cell);
+  await clickCell(page, 5, 4);
 }
 
 for (const [width, height] of [
@@ -82,7 +73,10 @@ test("Discard brings the old draft back, and so does leaving halfway", async ({ 
   await mockPhotoApi(page);
   await open(page);
   for (const leave of [
-    () => page.getByRole("button", { name: "Discard" }).click(),
+    async () => {
+      await page.getByRole("button", { name: "Discard" }).click();
+      await expect(page.getByRole("heading", { name: "From a photo" })).toBeFocused();
+    },
     () => page.reload(),
   ]) {
     await choosePhoto(page);

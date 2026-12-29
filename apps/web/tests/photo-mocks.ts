@@ -7,7 +7,7 @@ import { USER } from "./daily-mocks.ts";
 /** The Editor artboard's puzzle, whole: exactly one answer. */
 export const PHOTO_CLUES = "..2..1.3.222...1.1..3.....2.110..0.....3...0.3.0.";
 /** Its 3 in row 6, column 5, without which there are two answers. */
-export const PHOTO_GAP = 39;
+const PHOTO_GAP = 39;
 
 export interface PhotoMockOptions {
   /** Who is logged in; default a confirmed player. */

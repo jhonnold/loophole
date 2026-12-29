@@ -77,7 +77,7 @@ describe("reading a photo", () => {
 
 describe("the review", () => {
   test("a cell counts as checked once the player sets it", () => {
-    const review = { before: createDraft(2, 2), unreadable: [1, 3] };
+    const review = { photo: JPEG, before: createDraft(2, 2), unreadable: [1, 3] };
     expect(checkCell(review, 0)).toBe(review);
     expect(checkCell(review, 3).unreadable).toEqual([1]);
     expect(reviewText(review)).toStartWith("2 cells couldn't be read for sure and are marked");
