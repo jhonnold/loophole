@@ -11,12 +11,10 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { generate, serializePuzzle } from "@loophole/core";
 import { chromium, type Page } from "@playwright/test";
+import { sentSize } from "../src/lib/editor/photo.ts";
 
 const DIR = "data/photo-eval";
 const ORIGINALS = join(DIR, "originals");
-/** The most the app sends: pixels along the longer edge, and in all. */
-const MAX_EDGE = 2576;
-const MAX_PIXELS = 3_700_000;
 
 const SIZES = [
   [7, 7],
@@ -66,27 +64,22 @@ function pageHtml(width: number, height: number, clues: string, shot: keyof type
 
 /** `bytes`, any image Chromium can open, turned upright, shrunk and saved as a JPEG. */
 async function shrink(page: Page, bytes: Uint8Array): Promise<Uint8Array> {
-  const base64 = await page.evaluate(
-    async ({ source, maxEdge, maxPixels }) => {
-      const bitmap = await createImageBitmap(await (await fetch(source)).blob());
-      const { width, height } = bitmap;
-      const scale = Math.min(
-        1,
-        maxEdge / Math.max(width, height),
-        Math.sqrt(maxPixels / (width * height)),
-      );
+  const bitmap = await page.evaluateHandle(
+    async (source) => createImageBitmap(await (await fetch(source)).blob()),
+    `data:application/octet-stream;base64,${Buffer.from(bytes).toString("base64")}`,
+  );
+  const full = await bitmap.evaluate(({ width, height }) => ({ width, height }));
+  const base64 = await bitmap.evaluate(
+    (photo, { width, height }) => {
       const canvas = document.createElement("canvas");
-      canvas.width = Math.round(width * scale);
-      canvas.height = Math.round(height * scale);
-      canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext("2d")?.drawImage(photo, 0, 0, width, height);
       return canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
     },
-    {
-      source: `data:application/octet-stream;base64,${Buffer.from(bytes).toString("base64")}`,
-      maxEdge: MAX_EDGE,
-      maxPixels: MAX_PIXELS,
-    },
+    sentSize(full.width, full.height),
   );
+  await bitmap.dispose();
   return Buffer.from(base64, "base64");
 }
 

@@ -51,7 +51,7 @@ export function oidcErrorFromHash(hash: string): string | null {
   return OIDC_ERRORS[reason] ?? "Logging in with the login provider didn't work. Try again.";
 }
 
-const OFFLINE = "Couldn't reach the server. Check your connection and try again.";
+export const OFFLINE = "Couldn't reach the server. Check your connection and try again.";
 const TOO_MANY = "Too many attempts. Wait a few minutes and try again.";
 
 /** The message for a failed request, from its problem details. */

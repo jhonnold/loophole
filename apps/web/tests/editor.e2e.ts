@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { board, boardView, scrollsSideways } from "./board.ts";
+import { board, boardView, cellPoint, clickCell, openEditor, scrollsSideways } from "./board.ts";
 
 // The Editor artboard's puzzle: a real puzzle with the 3 in row 6, column 5 taken out, which leaves
 // two answers. Putting it back makes the answer unique.
@@ -9,31 +9,6 @@ const ARTBOARD = {
   height: 7,
   clues: "..2..1.3.222...1.1..3.....2.110..0.........0.3.0.",
 };
-
-/** Opens the editor with `draft` already saved on this device. */
-async function openWith(page: Page, draft: object) {
-  await page.addInitScript((text) => {
-    if (!localStorage.getItem("loophole:editor-draft"))
-      localStorage.setItem("loophole:editor-draft", text);
-  }, JSON.stringify(draft));
-  await page.goto("/create");
-  await expect(board(page)).toBeVisible();
-}
-
-/** Page coordinates of the middle of cell (row, col), with the board scrolled into view. */
-async function cellPoint(page: Page, row: number, col: number) {
-  await board(page).scrollIntoViewIfNeeded();
-  const v = await boardView(page);
-  return {
-    x: v.box.x + v.margin + (col + 0.5) * v.cell - v.x,
-    y: v.box.y + v.margin + (row + 0.5) * v.cell - v.y,
-  };
-}
-
-async function clickCell(page: Page, row: number, col: number) {
-  const p = await cellPoint(page, row, col);
-  await page.mouse.click(p.x, p.y);
-}
 
 function current(page: Page) {
   return page.getByRole("list", { name: "Possible results" }).locator("[aria-current=true]");
@@ -49,7 +24,7 @@ test.describe("desktop", () => {
   test("multiple shows both answers and a suggestion; the missing clue makes it unique (FR-26)", async ({
     page,
   }) => {
-    await openWith(page, ARTBOARD);
+    await openEditor(page, ARTBOARD);
     await expect(current(page)).toHaveText(/multiple/);
     await expect(page.getByText("More than one answer")).toBeVisible();
     await expect(page.getByText("Answer A", { exact: true })).toBeVisible();
@@ -68,7 +43,7 @@ test.describe("desktop", () => {
   });
 
   test("typing a bigger size keeps the clues (FR-26)", async ({ page }) => {
-    await openWith(page, { v: 1, width: 7, height: 7, clues: `....2..${".".repeat(42)}` });
+    await openEditor(page, { v: 1, width: 7, height: 7, clues: `....2..${".".repeat(42)}` });
     const width = page.getByLabel("Width");
     await width.click();
     await width.press("Control+a");
@@ -79,7 +54,7 @@ test.describe("desktop", () => {
   });
 
   test("a clue no loop can satisfy shows none", async ({ page }) => {
-    await openWith(page, { v: 1, width: 1, height: 1, clues: "." });
+    await openEditor(page, { v: 1, width: 1, height: 1, clues: "." });
     await clickCell(page, 0, 0); // empty → 0: the only loop has four sides
     await expect(current(page)).toHaveText(/none/);
     await expect(page.getByText("No answer", { exact: true })).toBeVisible();
@@ -101,7 +76,7 @@ for (const [width, height] of [
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
     test("taps cycle, keys place, and the draft survives a reload", async ({ page }) => {
-      await openWith(page, { v: 1, width: 3, height: 2, clues: "......" });
+      await openEditor(page, { v: 1, width: 3, height: 2, clues: "......" });
       const p = await cellPoint(page, 0, 0);
       await page.touchscreen.tap(p.x, p.y);
       await page.touchscreen.tap(p.x, p.y);
@@ -119,7 +94,7 @@ for (const [width, height] of [
     });
 
     test("a large grid zooms instead of shrinking (FR-13)", async ({ page }) => {
-      await openWith(page, { v: 1, width: 7, height: 7, clues: ".".repeat(49) });
+      await openEditor(page, { v: 1, width: 7, height: 7, clues: ".".repeat(49) });
       await page.getByLabel("Width").fill("60");
       await page.getByLabel("Height").fill("60");
       await page.getByLabel("Height").blur();

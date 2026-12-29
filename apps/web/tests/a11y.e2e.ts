@@ -5,6 +5,7 @@ import { mockAdminApi } from "./admin-mocks.ts";
 import { board } from "./board.ts";
 import { attempt, inProgressList, mockDailyApi, TODAY } from "./daily-mocks.ts";
 import { mockLibraryApi } from "./library-mocks.ts";
+import { choosePhoto, mockPhotoApi } from "./photo-mocks.ts";
 import { mockSsoApi, SSO_USER } from "./sso-mocks.ts";
 
 // Automated accessibility checks (PRD NFR-5): axe-core's WCAG 2.2 A and AA rules, contrast
@@ -75,6 +76,29 @@ const SCREENS: Screen[] = [
     },
   },
   { name: "create", path: "/create" },
+  {
+    name: "create, photo chosen",
+    path: "/create",
+    mock: async (p) => {
+      await mockPhotoApi(p);
+    },
+    act: async (p) => {
+      await choosePhoto(p);
+      await expect(p.getByRole("button", { name: "Read as 7×7" })).toBeVisible();
+    },
+  },
+  {
+    name: "create, checking a photo",
+    path: "/create",
+    mock: async (p) => {
+      await mockPhotoApi(p);
+    },
+    act: async (p) => {
+      await choosePhoto(p);
+      await p.getByRole("button", { name: "Read as 7×7" }).click();
+      await expect(p.getByText("A number was probably misread.")).toBeVisible();
+    },
+  },
   { name: "techniques", path: "/techniques" },
   { name: "settings", path: "/settings" },
   { name: "log in", path: "/login" },

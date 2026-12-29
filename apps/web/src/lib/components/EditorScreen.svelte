@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { VerifyStatus } from "@loophole/core";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { auth } from "../auth/index.ts";
   import { suggestClue } from "../editor/answers.ts";
   import { type CheckResult, LiveChecker } from "../editor/checker.ts";
@@ -19,7 +19,9 @@
     resizeDraft,
     saveDraft,
   } from "../editor/draft.ts";
-  import { submissions } from "../editor/index.ts";
+  import { photos, submissions } from "../editor/index.ts";
+  import type { CellEdit } from "../editor/keyboard.ts";
+  import { checkCell, type PhotoReview } from "../editor/photo.ts";
   import { type SubmitResult, shareUrl, verdictText } from "../editor/submit.ts";
   import { fitLayout, MAX_CELL, POINTER_MIN_CELL, TOUCH_MIN_CELL } from "../game/geometry.ts";
   import { browserStorage } from "../game/progress.ts";
@@ -27,6 +29,8 @@
   import { levelName } from "../puzzles/source.ts";
   import AnswerFigure from "./AnswerFigure.svelte";
   import EditorBoard from "./EditorBoard.svelte";
+  import PhotoImport from "./PhotoImport.svelte";
+  import PhotoReviewCard from "./PhotoReviewCard.svelte";
 
   let draft: Draft = $state.raw(createDraft());
   let widthText = $state(String(DEFAULT_SIZE));
@@ -36,6 +40,36 @@
   const puzzle = $derived(draftPuzzle(draft));
   const grid = $derived(puzzle.grid);
   const clues = $derived(clueCount(draft));
+
+  // A board read from a photo (FR-34), until the player confirms or discards it.
+  let review = $state.raw<PhotoReview | null>(null);
+  // Null hides photos: until the API says how large a grid it reads, and when it reads none.
+  let photoMaxCells: number | null = $state(null);
+
+  function startReview(read: Draft, unreadable: readonly number[], photo: Blob) {
+    review = { photo, before: draft, unreadable };
+    replaceDraft(read);
+  }
+
+  /** Ends the review and moves on to the heading with this id. */
+  async function endReview(next: string) {
+    review = null;
+    await tick();
+    document.getElementById(next)?.focus();
+  }
+
+  function discard() {
+    if (review !== null) replaceDraft(review.before);
+    void endReview("photo-h");
+  }
+
+  /** Another board altogether, perhaps of another size. */
+  function replaceDraft(next: Draft) {
+    zoomed = null;
+    update(next);
+    widthText = String(next.width);
+    heightText = String(next.height);
+  }
 
   // Live feedback (FR-26): "checking" from the edit until the worker answers for that draft.
   let result = $state.raw<CheckResult | null>(null);
@@ -47,8 +81,13 @@
   const answers = $derived(
     result?.status === "multiple" && result.solutions.length === 2 ? result.solutions : null,
   );
-  const suggestion = $derived(answers === null ? null : suggestClue(puzzle, answers[0], answers[1]));
-  const highlight = $derived(suggestion === null ? [] : [suggestion.cell]);
+  // Not during a review: a number was misread then, rather than one missing.
+  const suggestion = $derived(
+    answers === null || review !== null ? null : suggestClue(puzzle, answers[0], answers[1]),
+  );
+  const highlight = $derived(
+    review?.unreadable ?? (suggestion === null ? [] : [suggestion.cell]),
+  );
 
   const VERDICTS: Record<VerifyStatus | "checking", { title: string; text: string }> = {
     checking: { title: "Checking…", text: "The verifier is looking for answers to your clues." },
@@ -69,7 +108,9 @@
   let publishing = $state(false);
   let outcome = $state.raw<SubmitResult | null>(null);
   let copied = $state(false);
-  const canPublish = $derived(status === "unique" || status === "unknown");
+  const canPublish = $derived(
+    review === null && (status === "unique" || status === "unknown"),
+  );
 
   async function publish() {
     publishing = true;
@@ -110,6 +151,11 @@
     update(resizeDraft(draft, width, height));
   }
 
+  function edit(cell: number, change: CellEdit) {
+    update(editCell(draft, cell, change));
+    if (review !== null) review = checkCell(review, cell);
+  }
+
   function pick(value: Brush) {
     brush = brush === value ? null : value;
   }
@@ -120,7 +166,10 @@
     if (!ready) return;
     result = null;
     checker?.check(p);
-    saveDraft(browserStorage(), draft);
+  });
+  // A board from a photo is saved once confirmed, so that a reload can't skip the review.
+  $effect(() => {
+    if (ready && review === null) saveDraft(browserStorage(), draft);
   });
 
   // Board sizing: the board fits its column's width, and zooms when cells would be too small.
@@ -155,11 +204,10 @@
   onMount(() => {
     coarse = matchMedia("(pointer: coarse)").matches;
     const saved = loadDraft(browserStorage());
-    if (saved !== null) {
-      draft = saved;
-      widthText = String(saved.width);
-      heightText = String(saved.height);
-    }
+    if (saved !== null) replaceDraft(saved);
+    void photos.maxCells().then((cells) => {
+      photoMaxCells = cells;
+    });
     checker = new LiveChecker({
       createWorker: () =>
         new Worker(new URL("../editor/verify.worker.ts", import.meta.url), { type: "module" }),
@@ -195,6 +243,7 @@
               min="1"
               max="100"
               inputmode="numeric"
+              disabled={review !== null}
               bind:value={widthText}
               onchange={() => setSize(widthText, heightText)}
               onblur={() => (widthText = String(draft.width))}
@@ -208,6 +257,7 @@
               min="1"
               max="100"
               inputmode="numeric"
+              disabled={review !== null}
               bind:value={heightText}
               onchange={() => setSize(widthText, heightText)}
               onblur={() => (heightText = String(draft.height))}
@@ -216,6 +266,10 @@
         </div>
         <span class="note">Up to 100 per side.</span>
       </section>
+
+      {#if review === null && photoMaxCells !== null}
+        <PhotoImport width={draft.width} height={draft.height} maxCells={photoMaxCells} onread={startReview} />
+      {/if}
 
       <section class="card" aria-labelledby="clue-h">
         <h2 id="clue-h">Clue</h2>
@@ -234,7 +288,7 @@
         </span>
       </section>
 
-      <button type="button" class="outline" disabled={clues === 0} onclick={() => update(clearClues(draft))}>
+      <button type="button" class="outline" disabled={clues === 0 || review !== null} onclick={() => update(clearClues(draft))}>
         Clear all clues
       </button>
     </aside>
@@ -251,8 +305,8 @@
                 view={frame.view}
                 port={frame.port}
                 zoom={frame.zoom}
-                ontap={(cell) => update(editCell(draft, cell, brushEdit(brush)))}
-                onkey={(cell, edit) => update(editCell(draft, cell, edit))}
+                ontap={(cell) => edit(cell, brushEdit(brush))}
+                onkey={edit}
                 onview={(v) => (zoomed = v)}
               />
             {/key}
@@ -260,15 +314,20 @@
         {/if}
       </div>
       <span class="caption">
-        {clues} {clues === 1 ? "clue" : "clues"} · {draft.width}×{draft.height} · draft saved on this device
+        {clues} {clues === 1 ? "clue" : "clues"} · {draft.width}×{draft.height} · {review === null ? "draft saved on this device" : "not saved until you confirm it"}
         {#if frame?.zoom}· pinch or use +/− to zoom{/if}
       </span>
     </section>
 
     <aside class="side">
+      {#if review !== null}
+        <div class="review">
+          <PhotoReviewCard {review} onconfirm={() => endReview("verdict-h")} ondiscard={discard} />
+        </div>
+      {/if}
       <section class="card verifier" aria-labelledby="verdict-h">
         <div class="verifier-head">
-          <h2 id="verdict-h">Verifier</h2>
+          <h2 id="verdict-h" tabindex="-1">Verifier</h2>
           <span class="live"><span class="live-dot" class:busy={status === "checking"} aria-hidden="true"></span>live</span>
         </div>
         <ol class="statuses" aria-label="Possible results">
@@ -281,6 +340,9 @@
         <div class="verdict" role="status">
           <span class="verdict-title">{verdict.title}</span>
           <span class="verdict-text">{verdict.text}</span>
+          {#if review !== null && (status === "none" || status === "multiple")}
+            <span class="verdict-text"><b>A number was probably misread.</b> Compare the board with your photo.</span>
+          {/if}
           {#if result?.level}<span class="verdict-text">Rated <b>{levelName(result.level)}</b>.</span>{/if}
         </div>
         {#if answers}
@@ -288,13 +350,15 @@
             <AnswerFigure {grid} edges={answers[0]} highlight={suggestion?.cell ?? null} name="Answer A" />
             <AnswerFigure {grid} edges={answers[1]} highlight={suggestion?.cell ?? null} name="Answer B" />
           </div>
-          <p class="suggestion">
-            {#if suggestion}
-              <b>Suggestion:</b> a <b>{suggestion.clue}</b> in the highlighted cell rules out Answer B.
-            {:else}
-              <b>Suggestion:</b> no single new clue tells these apart; change one of your clues.
-            {/if}
-          </p>
+          {#if review === null}
+            <p class="suggestion">
+              {#if suggestion}
+                <b>Suggestion:</b> a <b>{suggestion.clue}</b> in the highlighted cell rules out Answer B.
+              {:else}
+                <b>Suggestion:</b> no single new clue tells these apart; change one of your clues.
+              {/if}
+            </p>
+          {/if}
         {/if}
 
         {#if $auth.status !== "user"}
@@ -305,6 +369,8 @@
           <button type="button" class="publish" disabled={!canPublish || publishing} onclick={publish}>
             {#if publishing}
               Checking on the server…
+            {:else if review !== null}
+              Publish — check the photo first
             {:else if status === "none" || status === "multiple"}
               Publish — needs a unique answer
             {:else if status === "unknown"}
@@ -710,14 +776,28 @@
     gap: 8px;
   }
 
-  /* Phones: the grid first, then the verifier, then the size and clue tools. */
+  h2:focus {
+    outline: none;
+  }
+
+  /* Phones: the photo to check, the grid, the verifier, then the size and clue tools. */
   @media (max-width: 899px) {
+    .side {
+      display: contents;
+    }
+
+    .side > * {
+      flex: 1 1 100%;
+      min-width: 0;
+      order: -1;
+    }
+
     .grid-col {
       order: -2;
     }
 
-    .side {
-      order: -1;
+    .side > .review {
+      order: -3;
     }
   }
 
