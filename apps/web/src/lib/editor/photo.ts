@@ -49,7 +49,8 @@ export function sentSize(width: number, height: number): { width: number; height
     MAX_EDGE / Math.max(width, height),
     Math.sqrt(MAX_PIXELS / (width * height)),
   );
-  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+  const side = (length: number) => Math.max(1, Math.round(length * scale));
+  return { width: side(width), height: side(height) };
 }
 
 /** "in 5 minutes", "in 3 hours": how long until a limit opens again. */

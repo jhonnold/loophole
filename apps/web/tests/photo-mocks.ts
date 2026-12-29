@@ -46,9 +46,9 @@ export async function mockPhotoApi(page: Page, options: PhotoMockOptions = {}) {
   return sent;
 }
 
-/** Chooses a photo: a picture of the page itself, wider than high. */
-export async function choosePhoto(page: Page) {
-  const picture = await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 200 } });
+/** Chooses a photo: a picture of the page itself, 200 pixels high. */
+export async function choosePhoto(page: Page, width = 300) {
+  const picture = await page.screenshot({ clip: { x: 0, y: 0, width, height: 200 } });
   await page
     .getByLabel("Photo of a puzzle")
     .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: picture });

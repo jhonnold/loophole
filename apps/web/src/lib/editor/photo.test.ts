@@ -90,6 +90,7 @@ describe("sentSize", () => {
   test("shrinks to the longest edge and to the pixels, and never enlarges", () => {
     expect(sentSize(800, 600)).toEqual({ width: 800, height: 600 });
     expect(sentSize(5000, 1000)).toEqual({ width: 2576, height: 515 });
+    expect(sentSize(10_000, 1)).toEqual({ width: 2576, height: 1 });
     const phone = sentSize(3024, 4032);
     expect(phone.width * phone.height).toBeLessThanOrEqual(3_702_000);
     expect(phone.height / phone.width).toBeCloseTo(4 / 3, 2);

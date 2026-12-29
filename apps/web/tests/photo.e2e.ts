@@ -105,6 +105,63 @@ test("Turn sends the photo turned, and the photo enlarges", async ({ page }) => 
   expect(sent).toHaveLength(1);
 });
 
+test("a picture with a transparent background is sent on white", async ({ page }) => {
+  await mockPhotoApi(page);
+  await open(page);
+  const clear = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 20;
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const buffer = Buffer.from(clear, "base64");
+  await page
+    .getByLabel("Photo of a puzzle")
+    .setInputFiles({ name: "a.png", mimeType: "image/png", buffer });
+  await expect.poll(() => shape(page, "The puzzle to read")).toEqual([20, 20]);
+  const pixel = await page
+    .getByRole("img", { name: "The puzzle to read" })
+    .evaluate((img: HTMLImageElement) => {
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      context?.drawImage(img, 0, 0);
+      return [...(context?.getImageData(5, 5, 1, 1).data ?? [])];
+    });
+  expect(pixel).toEqual([255, 255, 255, 255]);
+});
+
+test("a photo that opens late doesn't replace one chosen after it", async ({ page }) => {
+  await mockPhotoApi(page);
+  await page.addInitScript(() => {
+    const open = window.createImageBitmap.bind(window);
+    let calls = 0;
+    window.createImageBitmap = (async (file: Blob) => {
+      const bitmap = await open(file);
+      if (++calls === 1) await new Promise((resolve) => setTimeout(resolve, 500));
+      document.body.dataset.opened = String(Number(document.body.dataset.opened ?? 0) + 1);
+      return bitmap;
+    }) as typeof window.createImageBitmap;
+  });
+  await open(page);
+  await choosePhoto(page);
+  await choosePhoto(page, 100);
+  await expect(page.locator("body")).toHaveAttribute("data-opened", "2");
+  // Long enough for the late one to be drawn.
+  await page.waitForTimeout(200);
+  expect(await shape(page, "The puzzle to read")).toEqual([100, 200]);
+});
+
+test("the keyboard's focus stays in the card through reading and cancelling", async ({ page }) => {
+  await mockPhotoApi(page, { answer: () => Promise.resolve() });
+  await open(page);
+  await page.getByRole("button", { name: "Choose a photo" }).focus();
+  await choosePhoto(page);
+  await expect(page.getByRole("heading", { name: "From a photo" })).toBeFocused();
+  await readButton(page).press("Enter");
+  await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(readButton(page)).toBeFocused();
+});
+
 test("refusals are explained and leave the draft alone", async ({ page }) => {
   const answers = [
     {

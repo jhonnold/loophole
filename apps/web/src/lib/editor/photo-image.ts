@@ -15,7 +15,12 @@ export async function openPhoto(file: Blob): Promise<HTMLCanvasElement | null> {
   const photo = document.createElement("canvas");
   photo.width = width;
   photo.height = height;
-  photo.getContext("2d")?.drawImage(full, 0, 0, width, height);
+  const context = photo.getContext("2d");
+  if (context === null) return null;
+  // Paper under a picture with a transparent background, which a JPEG would show as black.
+  context.fillStyle = "white";
+  context.fillRect(0, 0, width, height);
+  context.drawImage(full, 0, 0, width, height);
   full.close();
   return photo;
 }

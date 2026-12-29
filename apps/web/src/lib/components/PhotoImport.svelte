@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { auth } from "../auth/index.ts";
   import type { Draft } from "../editor/draft.ts";
   import { photos } from "../editor/index.ts";
@@ -17,6 +17,7 @@
 
   let { width, height, maxCells, onread }: Props = $props();
 
+  const CANT_OPEN = "This browser can't open that file. Try a JPEG or PNG photo.";
   const tooLarge = $derived(width * height > maxCells);
 
   let photo: HTMLCanvasElement | null = null;
@@ -26,12 +27,37 @@
   let reading = $state.raw<AbortController | null>(null);
   let message: string | null = $state(null);
   let picker: HTMLInputElement | undefined = $state();
-  let gone = false;
+  let heading: HTMLHeadingElement | undefined = $state();
+  let chooseButton: HTMLButtonElement | undefined = $state();
+  let readButton: HTMLButtonElement | undefined = $state();
+  let cancelButton: HTMLButtonElement | undefined = $state();
+  /** Counts the pictures opened and drawn. Only the latest is shown, whichever is ready first. */
+  let latest = 0;
 
   function show(jpeg: Blob | null) {
     if (sent !== null) URL.revokeObjectURL(sent.url);
-    // A photo can still be opening or turning when the player leaves.
-    sent = jpeg === null || gone ? null : { jpeg, url: URL.createObjectURL(jpeg) };
+    sent = jpeg === null ? null : { jpeg, url: URL.createObjectURL(jpeg) };
+  }
+
+  /** Makes a change that takes `button` off the page, and hands its focus on to `next`. */
+  async function replace(
+    button: HTMLElement | undefined,
+    change: () => void,
+    next: () => HTMLElement | undefined,
+  ) {
+    const focused = button !== undefined && document.activeElement === button;
+    change();
+    if (!focused) return;
+    await tick();
+    next()?.focus();
+  }
+
+  async function draw(opened: HTMLCanvasElement) {
+    const job = ++latest;
+    const jpeg = await photoJpeg(opened, turns);
+    if (job !== latest) return;
+    if (jpeg === null) message = CANT_OPEN;
+    await replace(chooseButton, () => show(jpeg), () => heading);
   }
 
   async function choose() {
@@ -40,45 +66,48 @@
     // Cleared so that choosing the same file again counts as a change.
     picker.value = "";
     message = null;
+    const job = ++latest;
     const opened = await openPhoto(file);
+    if (job !== latest) return;
     if (opened === null) {
-      message = "This browser can't open that file. Try a JPEG or PNG photo.";
+      message = CANT_OPEN;
       return;
     }
     photo = opened;
     turns = 0;
-    show(await photoJpeg(opened, 0));
+    await draw(opened);
   }
 
   async function turn() {
     if (photo === null) return;
     turns = (turns + 1) % 4;
     message = null;
-    show(await photoJpeg(photo, turns));
+    await draw(photo);
   }
 
   async function read() {
     if (sent === null) return;
     const { jpeg } = sent;
     const controller = new AbortController();
-    reading = controller;
     message = null;
-    const result = await photos.read(jpeg, width, height, controller.signal);
-    reading = null;
+    const answer = photos.read(jpeg, width, height, controller.signal);
+    await replace(readButton, () => (reading = controller), () => cancelButton);
+    const result = await answer;
+    await replace(cancelButton, () => (reading = null), () => readButton);
     if (result === null) return;
     if (result.ok) onread(result.draft, result.unreadable, jpeg);
     else message = result.message;
   }
 
   onDestroy(() => {
-    gone = true;
+    latest++;
     reading?.abort();
     show(null);
   });
 </script>
 
 <section class="card" aria-labelledby="photo-h">
-  <h2 id="photo-h" tabindex="-1">From a photo</h2>
+  <h2 id="photo-h" bind:this={heading} tabindex="-1">From a photo</h2>
   {#if $auth.status !== "user"}
     <span class="note">Have a puzzle on paper? Its numbers can be read from a photo.</span>
     <a class="button" href="/login">Log in to use a photo</a>
@@ -97,18 +126,18 @@
     />
     {#if sent === null}
       <span class="note">Set the grid size, then choose a sharp photo taken from straight above.</span>
-      <button type="button" class="button" onclick={() => picker?.click()}>Choose a photo</button>
+      <button bind:this={chooseButton} type="button" class="button" onclick={() => picker?.click()}>Choose a photo</button>
     {:else}
       <img src={sent.url} alt="The puzzle to read" class:dimmed={reading !== null} />
       {#if reading}
         <p class="note" role="status">Reading the numbers. This can take half a minute.</p>
-        <button type="button" class="button" onclick={() => reading?.abort()}>Cancel</button>
+        <button bind:this={cancelButton} type="button" class="button" onclick={() => reading?.abort()}>Cancel</button>
       {:else}
         <div class="row">
           <button type="button" class="button" onclick={turn}>Turn</button>
           <button type="button" class="button" onclick={() => picker?.click()}>Change</button>
         </div>
-        <button type="button" class="button primary" disabled={tooLarge} onclick={read}>
+        <button bind:this={readButton} type="button" class="button primary" disabled={tooLarge} onclick={read}>
           Read as {width}×{height}
         </button>
         <span class="note">The numbers must be upright, and the size must match the photo.</span>
