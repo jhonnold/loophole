@@ -9,6 +9,7 @@ import type {
 import { DAY_MS } from "./days.ts";
 import {
   PhotoBusyError,
+  PhotoCancelledError,
   PhotoInProgressError,
   PhotoNotFoundError,
   PhotoReaderUnavailableError,
@@ -72,7 +73,8 @@ export class PhotoImportManager {
    * Reads the `width`×`height` grid in `jpeg`. Every read is paid for, so the limits come first.
    * Throws `PhotoInProgressError`, `PhotoBusyError` or `RateLimitedError` when one is reached,
    * `PhotoNotFoundError`, `PhotoSidewaysError` or `PhotoWrongSizeError` when the photo doesn't show
-   * such a grid upright, and `PhotoReadFailedError` or `PhotoReaderUnavailableError` when it couldn't be read.
+   * such a grid upright, `PhotoReadFailedError` or `PhotoReaderUnavailableError` when it couldn't be
+   * read, and `PhotoCancelledError` when `signal` stopped it.
    */
   async read(
     userId: string,
@@ -87,18 +89,20 @@ export class PhotoImportManager {
       const results = await Promise.all(
         Array.from({ length: READINGS }, () => this.#deps.reader.read(jpeg, width, height, signal)),
       );
+      if (signal.aborted) throw this.#count("cancelled", new PhotoCancelledError());
       const readings = results.flatMap((r) =>
         r.kind === "read" && r.reading.digits.length > 0 ? [r.reading] : [],
       );
       const count = (kind: PhotoReadResult["kind"]) =>
         results.filter((r) => r.kind === kind).length;
       if (readings.length < MIN_TRUSTED) {
+        // Most calls gave an answer, so it is the photo: one without digits shows something else.
+        if ((count("failed") + count("unavailable")) * 2 < READINGS) {
+          throw this.#count("not-found", new PhotoNotFoundError());
+        }
         if (count("unavailable") > 0) {
           throw this.#count("unavailable", new PhotoReaderUnavailableError());
         }
-        // A photo without digits shows something else.
-        if (count("failed") * 2 < READINGS)
-          throw this.#count("not-found", new PhotoNotFoundError());
         throw this.#count("failed", new PhotoReadFailedError());
       }
       if (readings.filter((r) => r.upright).length * 2 < readings.length) {

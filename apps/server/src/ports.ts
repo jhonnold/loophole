@@ -419,6 +419,7 @@ export type PhotoReadOutcome =
   | "wrong-size"
   | "failed"
   | "unavailable"
+  | "cancelled"
   | "limited"
   | "busy";
 

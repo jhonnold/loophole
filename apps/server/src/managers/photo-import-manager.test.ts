@@ -4,6 +4,7 @@ import type { PhotoReadOutcome } from "../ports.ts";
 import { FakeClock, FakePhotoReader, photoOf } from "../test-support/fakes.ts";
 import {
   PhotoBusyError,
+  PhotoCancelledError,
   PhotoInProgressError,
   PhotoNotFoundError,
   PhotoReaderUnavailableError,
@@ -29,8 +30,12 @@ function setup(dailyLimit = 1000) {
     dailyLimit,
     metrics: { photoRead: (outcome) => outcomes.push(outcome) },
   });
-  const read = (userId = "u1", width = 2, height = 2) =>
-    manager.read(userId, JPEG, width, height, new AbortController().signal);
+  const read = (
+    userId = "u1",
+    width = 2,
+    height = 2,
+    signal: AbortSignal = new AbortController().signal,
+  ) => manager.read(userId, JPEG, width, height, signal);
   return { clock, reader, outcomes, read };
 }
 
@@ -98,6 +103,29 @@ describe("PhotoImportManager: the answer", () => {
     reader.next.push({ kind: "unavailable" });
     expect(await refusal(read())).toBeInstanceOf(PhotoReaderUnavailableError);
     expect(outcomes).toEqual(["failed", "unavailable"]);
+  });
+
+  test("a photo most calls found no grid in is not found, even when one call was refused", async () => {
+    const { reader, outcomes, read } = setup();
+    reader.result = { kind: "not-found" };
+    reader.next.push({ kind: "unavailable" });
+    expect(await refusal(read())).toBeInstanceOf(PhotoNotFoundError);
+    expect(outcomes).toEqual(["not-found"]);
+  });
+
+  test("a cancelled read doesn't count as failed, and frees the slot", async () => {
+    const { reader, outcomes, read } = setup();
+    const cancel = new AbortController();
+    reader.held = true;
+    reader.result = { kind: "failed" };
+    const running = read("u1", 2, 2, cancel.signal);
+    cancel.abort();
+    reader.finish();
+    expect(await refusal(running)).toBeInstanceOf(PhotoCancelledError);
+    reader.held = false;
+    reader.result = photoOf("22", "2.");
+    await read();
+    expect(outcomes).toEqual(["cancelled", "read"]);
   });
 });
 

@@ -185,6 +185,14 @@ export class PhotoReadFailedError extends Error {
   }
 }
 
+/** The player stopped the read or left, so nobody sees this. */
+export class PhotoCancelledError extends Error {
+  constructor() {
+    super("Reading the photo was cancelled.");
+    this.name = "PhotoCancelledError";
+  }
+}
+
 /** The photo reader can't be used now: its credit is used up, it is overloaded or it is down. */
 export class PhotoReaderUnavailableError extends Error {
   constructor() {

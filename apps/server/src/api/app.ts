@@ -27,6 +27,7 @@ import {
   InvalidDisplayNameError,
   InvalidTokenError,
   PhotoBusyError,
+  PhotoCancelledError,
   PhotoInProgressError,
   PhotoNotFoundError,
   PhotoReaderUnavailableError,
@@ -335,6 +336,9 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       return problem(c, 422, "Another grid size", { detail: err.message });
     if (err instanceof PhotoReadFailedError)
       return problem(c, 502, "Photo not read", { detail: err.message });
+    // Nobody waits for this answer; as a 4xx it doesn't count as a server error.
+    if (err instanceof PhotoCancelledError)
+      return problem(c, 400, "Photo reading cancelled", { detail: err.message });
     if (err instanceof PhotoReaderUnavailableError)
       return problem(c, 503, "Photo reading unavailable", { detail: err.message });
     if (err instanceof RateLimitedError) return tooManyRequests(c, err.retryAfterMs);

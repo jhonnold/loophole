@@ -83,7 +83,14 @@ if (boards.length === 0) fail(`No <width>x<height>-<name>.jpg in ${DIR}.`);
 const reads: PhotoReadUsage[] = [];
 const spent = () => reads.reduce((sum, u) => sum + (u.cost ?? 0), 0);
 const manager = new PhotoImportManager({
-  reader: new OpenRouterPhotoReader({ apiKey, model, onUsage: (u) => reads.push(u) }),
+  reader: new OpenRouterPhotoReader({
+    apiKey,
+    model,
+    onUsage: (u) => {
+      if (u.cost === null) fail("OpenRouter gave no cost for a read, so the budget can't be kept.");
+      reads.push(u);
+    },
+  }),
   limiter: { hit: () => ({ allowed: true }) },
   dailyLimit: Number.POSITIVE_INFINITY,
 });
