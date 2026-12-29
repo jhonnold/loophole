@@ -91,7 +91,7 @@ const manager = new PhotoImportManager({
       reads.push(u);
     },
   }),
-  limiter: { hit: () => ({ allowed: true }) },
+  limiter: { hit: () => ({ allowed: true }), peek: () => ({ allowed: true }) },
   dailyLimit: Number.POSITIVE_INFINITY,
 });
 

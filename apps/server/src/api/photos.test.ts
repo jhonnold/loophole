@@ -65,17 +65,23 @@ function setup(options: { on?: boolean } = {}) {
   const send = (
     cookie: string | null,
     request: { query?: string; type?: string; body?: Uint8Array; site?: string } = {},
-  ) =>
-    app.request(`/api/puzzle-photos?${request.query ?? "width=2&height=2"}`, {
+  ) => {
+    const body = request.body ?? JPEG;
+    return app.request(`/api/puzzle-photos?${request.query ?? "width=2&height=2"}`, {
       method: "POST",
       headers: {
         "Sec-Fetch-Site": request.site ?? "same-origin",
         "Content-Type": request.type ?? "image/jpeg",
+        // As a server gets it; a `Request` made here has none.
+        "Content-Length": String(body.length),
         ...(cookie === null ? {} : { Cookie: cookie }),
       },
-      body: request.body ?? JPEG,
+      body,
     });
-  return { app, reader, logIn, send };
+  };
+  const check = (cookie: string | null) =>
+    app.request("/api/puzzle-photos", { headers: cookie === null ? {} : { Cookie: cookie } });
+  return { app, reader, logIn, send, check };
 }
 
 async function detail(res: Response, status: number): Promise<string | undefined> {
@@ -163,6 +169,44 @@ describe("POST /api/puzzle-photos", () => {
     const limited = await send(ann);
     expect(limited.headers.get("Retry-After")).toBe("3600");
     await detail(limited, 429);
+  });
+
+  test("a photo that would be refused is refused before its bytes are read", async () => {
+    const { app, reader, logIn, send, check } = setup();
+    /** Sends a photo whose bytes never come, as a slow upload. */
+    const slow = (cookie: string, headers: Record<string, string> = {}) =>
+      app.request("/api/puzzle-photos?width=2&height=2", {
+        method: "POST",
+        headers: {
+          "Content-Type": "image/jpeg",
+          "Content-Length": "9",
+          Cookie: cookie,
+          ...headers,
+        },
+        body: new ReadableStream(),
+      });
+    const ann = await logIn("ann");
+    expect((await check(ann)).status).toBe(204);
+    await detail(await slow(await logIn("bo", false)), 403);
+    await detail(await slow(ann, { "Content-Type": "image/png" }), 415);
+    await detail(await slow(ann, { "Transfer-Encoding": "chunked" }), 411);
+    for (let i = 0; i < 10; i++) expect((await send(ann)).status).toBe(200);
+    for (const res of [await check(ann), await slow(ann)]) {
+      expect(res.headers.get("Retry-After")).toBe("3600");
+      await detail(res, 429);
+    }
+    expect(reader.reads).toHaveLength(50);
+  });
+
+  test("asking first is for confirmed players, and counts nothing", async () => {
+    const { logIn, send, check } = setup();
+    await detail(await check(null), 401);
+    await detail(await check(await logIn("bo", false)), 403);
+    const ann = await logIn("ann");
+    for (let i = 0; i < 20; i++) expect((await check(ann)).status).toBe(204);
+    expect((await send(ann)).status).toBe(200);
+    const off = setup({ on: false });
+    await detail(await off.check(await off.logIn("ann")), 503);
   });
 
   test("without a reader it answers 503, and the settings say so", async () => {

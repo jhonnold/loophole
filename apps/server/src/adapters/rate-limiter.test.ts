@@ -14,6 +14,17 @@ test("allows `limit` hits per window, then says how long to wait", () => {
   expect(limiter.hit("k", RULE)).toEqual({ allowed: true });
 });
 
+test("a peek answers as the next hit would, and counts nothing", () => {
+  const clock = new FakeClock(0);
+  const limiter = new MemoryRateLimiter(clock);
+  for (let i = 0; i < 5; i++) expect(limiter.peek("k", RULE)).toEqual({ allowed: true });
+  for (let i = 0; i < 3; i++) expect(limiter.hit("k", RULE)).toEqual({ allowed: true });
+  clock.advance(400);
+  expect(limiter.peek("k", RULE)).toEqual({ allowed: false, retryAfterMs: 600 });
+  clock.advance(600);
+  expect(limiter.peek("k", RULE)).toEqual({ allowed: true });
+});
+
 test("counts each key on its own", () => {
   const limiter = new MemoryRateLimiter(new FakeClock(0));
   for (let i = 0; i < 3; i++) limiter.hit("a", RULE);

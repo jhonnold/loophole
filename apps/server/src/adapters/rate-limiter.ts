@@ -55,6 +55,15 @@ export class MemoryRateLimiter implements RateLimiter {
       : { allowed: false, retryAfterMs: w.start + w.windowMs - now };
   }
 
+  peek(key: string, rule: RateRule): RateDecision {
+    const now = this.#clock.now();
+    const w = this.#windows.get(key);
+    if (w === undefined || now >= w.start + w.windowMs || w.count < rule.limit) {
+      return { allowed: true };
+    }
+    return { allowed: false, retryAfterMs: w.start + w.windowMs - now };
+  }
+
   #prune(now: number): void {
     for (const [key, w] of this.#windows) {
       if (now >= w.start + w.windowMs) this.#windows.delete(key);

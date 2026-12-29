@@ -2660,6 +2660,41 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
   /api/puzzle-photos:
+    get:
+      summary: Whether a photo sent now would be read
+      description: "Ask before sending a photo: it answers as the POST would when a
+        limit is reached, without the photo having to travel first. It counts
+        nothing towards the limits."
+      security:
+        - session: []
+      responses:
+        "204":
+          description: A photo can be sent.
+        "401":
+          description: Not logged in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: Email not confirmed, or sent from another site (CSRF protection).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "Too many photos: `Retry-After` says when to try again. Or, without
+            it, another one of yours is still being read."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Reading photos is not set up, busy or out of credit.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
     post:
       summary: Read a puzzle's clues from a photo
       description: "An AI model reads the grid, which takes some seconds, and nothing
@@ -2716,6 +2751,12 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: Email not confirmed, or sent from another site (CSRF protection).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "411":
+          description: No `Content-Length`.
           content:
             application/problem+json:
               schema:

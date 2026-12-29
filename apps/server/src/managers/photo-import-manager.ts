@@ -83,7 +83,9 @@ export class PhotoImportManager {
     height: number,
     signal: AbortSignal,
   ): Promise<PhotoPuzzle> {
-    this.#admit(userId);
+    this.check(userId);
+    // Counted only once every limit lets it through: a refused read uses up no quota.
+    for (const [key, rule] of this.#rules(userId)) this.#deps.limiter.hit(key, rule);
     this.#reading.add(userId);
     try {
       const results = await Promise.all(
@@ -124,24 +126,26 @@ export class PhotoImportManager {
   }
 
   /**
-   * Checks the limits. The two that count nothing come first, so a refused read uses up no quota,
-   * and the site's day comes last, so a player over their own limits doesn't use it up either.
+   * Throws what `read` would throw when a limit is reached, and counts nothing towards them. Asked
+   * before a photo is taken in, so that one that would be refused isn't sent for nothing.
    */
-  #admit(userId: string): void {
+  check(userId: string): void {
     if (this.#reading.has(userId)) throw this.#count("limited", new PhotoInProgressError());
     if (this.#reading.size >= MAX_IN_PROGRESS) throw this.#count("busy", new PhotoBusyError());
-    const { limiter, dailyLimit } = this.#deps;
-    const rules: [string, RateRule][] = [
-      [`photo-hour:${userId}`, PER_HOUR],
-      [`photo-day:${userId}`, PER_DAY],
-      ["photo-site", { limit: dailyLimit, windowMs: DAY_MS }],
-    ];
-    for (const [key, rule] of rules) {
-      const decision = limiter.hit(key, rule);
+    for (const [key, rule] of this.#rules(userId)) {
+      const decision = this.#deps.limiter.peek(key, rule);
       if (!decision.allowed) {
         throw this.#count("limited", new RateLimitedError(decision.retryAfterMs));
       }
     }
+  }
+
+  #rules(userId: string): [string, RateRule][] {
+    return [
+      [`photo-hour:${userId}`, PER_HOUR],
+      [`photo-day:${userId}`, PER_DAY],
+      ["photo-site", { limit: this.#deps.dailyLimit, windowMs: DAY_MS }],
+    ];
   }
 
   #count<E extends Error>(outcome: PhotoReadOutcome, error: E): E {

@@ -52,7 +52,13 @@ import { type DailyRouteDeps, registerDailyRoutes } from "./daily.ts";
 import { type HealthRouteDeps, registerHealthRoutes } from "./health.ts";
 import { observe } from "./observe.ts";
 import { registerOidcRoutes } from "./oidc.ts";
-import { MAX_PHOTO_BYTES, PHOTO_PATH, type PhotoRouteDeps, registerPhotoRoutes } from "./photos.ts";
+import {
+  MAX_PHOTO_BYTES,
+  PHOTO_PATH,
+  type PhotoRouteDeps,
+  registerPhotoRoutes,
+  requireLength,
+} from "./photos.ts";
 import { problem, problemResponse } from "./problem.ts";
 import { registerProgressRoutes } from "./progress.ts";
 import { type ReportRouteDeps, registerReportRoutes } from "./reports.ts";
@@ -215,6 +221,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     bodyLimit({ maxSize, onError: (c) => problem(c, 413, "Request body too large") });
   const limitJson = limitBody(MAX_BODY_BYTES);
   const limitPhoto = limitBody(MAX_PHOTO_BYTES);
+  app.use(PHOTO_PATH, requireLength);
   app.use("/api/*", (c, next) => (c.req.path === PHOTO_PATH ? limitPhoto : limitJson)(c, next));
   app.use("/api/*", sameOriginOnly(metrics));
 

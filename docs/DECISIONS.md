@@ -889,8 +889,8 @@ Entry format:
 
 ## 2026-12-28 · WT28 `photo-import` · Limits on photo reads
 - **Question:** Every read is paid for. What keeps the cost and the abuse down?
-- **Decision:** Confirmed accounts only; one read at a time, 10 an hour and 30 a day per account; four at a time and 100 a day (`PHOTO_DAILY_LIMIT`) for the site; and a daily credit limit on the OpenRouter key. The two "at a time" checks come first, since they count nothing: a request they refuse uses up no quota. The site's day comes last, so a player over their own limits doesn't use it up. Failed reads count. The SDK's retries are off. The counters have a limiter of their own, so a flood of sign-in keys can't push the site's count out of memory.
-- **Reason:** The counters are in memory like the site's other limits and reset with the API, so the key's limit is the one that caps spending.
+- **Decision:** Confirmed accounts only; one read at a time, 10 an hour and 30 a day per account; four at a time and 100 a day (`PHOTO_DAILY_LIMIT`) for the site; and a daily credit limit on the OpenRouter key. The two "at a time" checks come first, since they count nothing: a request they refuse uses up no quota. The site's day comes last, so a player over their own limits doesn't use it up. Failed reads count. The SDK's retries are off. The counters have a limiter of their own, so a flood of sign-in keys can't push the site's count out of memory. The limits are checked before the photo is sent: the editor asks first (`GET /api/puzzle-photos`), and the POST checks them again before it reads the body, counting the photo only once it has arrived.
+- **Reason:** The counters are in memory like the site's other limits and reset with the API, so the key's limit is the one that caps spending. An early answer to the POST alone would save little: a browser has often sent a whole photo of some 300 KB before the answer reaches it.
 
 ## 2026-12-28 · WT28 `photo-import` · Reading photos: places, not cells
 - **Question:** How is the model asked, so that a cheap one gets the board right, and up to which size is it offered?

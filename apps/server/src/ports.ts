@@ -243,6 +243,8 @@ export type RateDecision =
 export interface RateLimiter {
   /** Counts one hit under `key` and says whether it is within `rule`. */
   hit(key: string, rule: RateRule): RateDecision;
+  /** What `hit` would say now, without counting anything. */
+  peek(key: string, rule: RateRule): RateDecision;
 }
 
 /** Saved progress, one record per user and puzzle (PRD FR-21). */

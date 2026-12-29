@@ -113,7 +113,7 @@ Reading a puzzle from a photo is optional and off until `OPENROUTER_API_KEY` is 
 - make a key for this site alone and give it a daily credit limit at OpenRouter. That is the real cap on spending: the limits below are counted in memory and start again when the API restarts;
 - a player may have one photo read at a time, 10 an hour and 30 a day, and the site four at a time and `PHOTO_DAILY_LIMIT` (100) a day. Failed ones count.
 
-A reverse proxy in front of the API must wait at least a minute for an answer and let 3 MB bodies through on `/api/puzzle-photos`. To compare models on real photos, see `apps/server/scripts/eval-photo-reader.ts` (each run is paid).
+A reverse proxy in front of the API must wait at least a minute for an answer and let 3 MB bodies through on `/api/puzzle-photos`. It should pass them on as they arrive, as Caddy does (nginx: `proxy_request_buffering off`), so a refused photo needn't arrive whole. To compare models on real photos, see `apps/server/scripts/eval-photo-reader.ts` (each run is paid).
 
 To make an account an admin (for the admin page at `/admin`: system health and reported puzzles), run from the repo root:
 
