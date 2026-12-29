@@ -49,6 +49,17 @@ export const AuthConfigSchema = z
         description:
           "Single sign-on: log in by opening `/api/auth/oidc/start`. Null when it isn't set up.",
       }),
+    photoImport: z
+      .union([
+        z.object({
+          maxSide: z.int().openapi({ description: "The longest side of a grid it reads." }),
+        }),
+        z.null(),
+      ])
+      .openapi({
+        description:
+          "Reading puzzles from photos (`/api/puzzle-photos`). Null when it isn't set up.",
+      }),
   })
   .openapi("AuthConfig");
 

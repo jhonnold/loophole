@@ -18,6 +18,12 @@ export const DEV_DAILY_SEED_SECRET = "loophole-dev-daily-seed-secret";
 /** Garage's development access key (scripts/garage-init.sh); public, so never for a real site. */
 export const DEV_S3_ACCESS_KEY_ID = "GK1a2b3c4d5e6f708192a3b4c5";
 
+/**
+ * The longest side of a grid photos are read at. Provisional: `scripts/eval-photo-reader.ts`
+ * measures how large a grid the model still reads well.
+ */
+const PHOTO_MAX_SIDE = 30;
+
 const DEFAULT_MAIL_FROM = "Loophole <no-reply@loophole.localhost>";
 
 const Port = z.coerce.number().int().min(1).max(65535);
@@ -65,6 +71,9 @@ const EnvSchema = z.object({
   OIDC_CLIENT_ID: Unset(z.string().min(1).optional()),
   OIDC_CLIENT_SECRET: Unset(z.string().min(1).optional()),
   OIDC_NAME: Unset(z.string().min(1).max(40).default("Authelia")),
+  OPENROUTER_API_KEY: Unset(z.string().min(1).optional()),
+  PHOTO_MODEL: Unset(z.string().min(1).default("deepseek/deepseek-v4.1-flash-1214")),
+  PHOTO_DAILY_LIMIT: Unset(z.coerce.number().int().min(1).default(100)),
 });
 
 const OIDC_VARIABLES = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET"] as const;
@@ -116,6 +125,17 @@ export interface Config {
   };
   /** Single sign-on through an OpenID Connect provider, or null when it isn't set up (PRD FR-30). */
   readonly oidc: OidcConfig | null;
+  /** Reading puzzles from photos, or null when there is no key for it (PRD FR-34). */
+  readonly photoImport: PhotoImportConfig | null;
+}
+
+export interface PhotoImportConfig {
+  readonly apiKey: string;
+  /** An OpenRouter model id. */
+  readonly model: string;
+  /** Reads the whole site may start in a day. */
+  readonly dailyLimit: number;
+  readonly maxSide: number;
 }
 
 export interface OidcConfig extends OidcSettings {
@@ -243,6 +263,15 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
             clientSecret: e.OIDC_CLIENT_SECRET,
             name: e.OIDC_NAME,
             redirectUri: `${e.PUBLIC_URL.replace(/\/+$/, "")}/api/auth/oidc/callback`,
+          },
+    photoImport:
+      e.OPENROUTER_API_KEY === undefined
+        ? null
+        : {
+            apiKey: e.OPENROUTER_API_KEY,
+            model: e.PHOTO_MODEL,
+            dailyLimit: e.PHOTO_DAILY_LIMIT,
+            maxSide: PHOTO_MAX_SIDE,
           },
   };
 }

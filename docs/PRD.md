@@ -99,6 +99,7 @@ Priority: **P0** = required for launch, **P1** = soon after.
 - FR-26 (P0). An editor lets users set grid size and clues, with live feedback from the solver.
 - FR-27 (P0). On submit, the server verifies uniqueness (FR-4). `unique` puzzles are published immediately with no moderation. `none`, `multiple`, and `unknown` are rejected with an explanation.
 - FR-28 (P1). Users can report puzzles; admins can unpublish.
+- FR-34 (P2). A player with a confirmed email can make a puzzle from a photo (added 2026-12-28): they give the grid's size, a vision model reads the clues, and the board opens in the editor, where the verifier checks and rates it. The player compares it with the photo, corrects it and confirms it before it can be published, which works as in FR-27. Reads are limited per account and for the whole site.
 
 ### 7.8 Levels
 - FR-29 (P1). Puzzles have a level: easy, medium or hard (FR-3, FR-7). A generated puzzle keeps the level it was made at, a submitted or built-in one has the easiest level whose rules solve it (submitted ones since 2026-12-28; those from before count as hard), and the player sees a puzzle's level in the library (FR-32) and while playing. The editor shows the level of a puzzle with one answer before it is published. Players choose the level of a new practice puzzle. Each daily size class has one level, hard for every size in v1, and leaderboards are bucketed by it (FR-23).
@@ -114,7 +115,7 @@ Priority: **P0** = required for launch, **P1** = soon after.
 - NFR-3 Correctness: solver, verifier, and generator are covered by unit and property tests; CI blocks merges on failure.
 - NFR-4 Security: argon2id, CSRF protection, secure cookies, rate limits on auth endpoints, parameterized queries, input validation of puzzle uploads.
 - NFR-5 Accessibility: keyboard play on desktop, sufficient contrast in both themes, no information conveyed by color alone.
-- NFR-6 Privacy: store only email, password hash, and gameplay data, plus, for single sign-on (FR-30), the provider's issuer and its id for the player. Provide account deletion.
+- NFR-6 Privacy: store only email, password hash, and gameplay data, plus, for single sign-on (FR-30), the provider's issuer and its id for the player. Provide account deletion. A photo sent to be read (FR-34) goes to OpenRouter and the model's provider, chosen among those that don't keep or train on it, and Loophole neither stores nor logs it.
 
 ## 9. Technical considerations
 

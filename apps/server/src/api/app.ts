@@ -26,6 +26,12 @@ import {
   InvalidCredentialsError,
   InvalidDisplayNameError,
   InvalidTokenError,
+  PhotoBusyError,
+  PhotoInProgressError,
+  PhotoNotFoundError,
+  PhotoReaderUnavailableError,
+  PhotoReadFailedError,
+  PhotoWrongSizeError,
   PuzzleNotFoundError,
   QueueFullError,
   RateLimitedError,
@@ -44,6 +50,7 @@ import { type DailyRouteDeps, registerDailyRoutes } from "./daily.ts";
 import { type HealthRouteDeps, registerHealthRoutes } from "./health.ts";
 import { observe } from "./observe.ts";
 import { registerOidcRoutes } from "./oidc.ts";
+import { MAX_PHOTO_BYTES, PHOTO_PATH, type PhotoRouteDeps, registerPhotoRoutes } from "./photos.ts";
 import { problem, problemResponse } from "./problem.ts";
 import { registerProgressRoutes } from "./progress.ts";
 import { type ReportRouteDeps, registerReportRoutes } from "./reports.ts";
@@ -66,6 +73,7 @@ export interface AppDeps
     SubmissionRouteDeps,
     ReportRouteDeps,
     DailyRouteDeps,
+    PhotoRouteDeps,
     HealthRouteDeps {
   readonly puzzles: PuzzleManager;
   readonly jobs: JobManager;
@@ -81,7 +89,9 @@ export interface AppDeps
 
 const NO_METRICS: ApiMetrics = { request() {}, authFailure() {} };
 
-/** Largest request body the API reads. Leaves room for a 100×100 puzzle (about 10 KB). */
+/**
+ * Largest request body the API reads, photos aside. Leaves room for a 100×100 puzzle (about 10 KB).
+ */
 const MAX_BODY_BYTES = 64 * 1024;
 
 const healthRoute = createRoute({
@@ -199,13 +209,11 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   const app = new OpenAPIHono({ defaultHook: validationHook });
 
   app.use("*", observe(metrics, deps.accessLog ?? false));
-  app.use(
-    "/api/*",
-    bodyLimit({
-      maxSize: MAX_BODY_BYTES,
-      onError: (c) => problem(c, 413, "Request body too large"),
-    }),
-  );
+  const limitBody = (maxSize: number) =>
+    bodyLimit({ maxSize, onError: (c) => problem(c, 413, "Request body too large") });
+  const limitJson = limitBody(MAX_BODY_BYTES);
+  const limitPhoto = limitBody(MAX_PHOTO_BYTES);
+  app.use("/api/*", (c, next) => (c.req.path === PHOTO_PATH ? limitPhoto : limitJson)(c, next));
   app.use("/api/*", sameOriginOnly(metrics));
 
   app.openapi(healthRoute, (c) => c.json({ status: "ok" as const }, 200));
@@ -265,6 +273,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   }
   registerProgressRoutes(app, deps);
   registerSubmissionRoutes(app, deps);
+  registerPhotoRoutes(app, deps);
   registerReportRoutes(app, deps);
   registerDailyRoutes(app, deps);
   registerHealthRoutes(app, deps);
@@ -311,6 +320,20 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       return problem(c, 400, "Name not allowed", { detail: err.message });
     if (err instanceof DisplayNameTakenError)
       return problem(c, 409, "Name taken", { detail: err.message });
+    if (err instanceof PhotoInProgressError)
+      return problem(c, 429, "Photo still being read", { detail: err.message });
+    if (err instanceof PhotoBusyError) {
+      c.header("Retry-After", "60");
+      return problem(c, 503, "Photo reader busy", { detail: err.message });
+    }
+    if (err instanceof PhotoNotFoundError)
+      return problem(c, 422, "No grid found", { detail: err.message });
+    if (err instanceof PhotoWrongSizeError)
+      return problem(c, 422, "Another grid size", { detail: err.message });
+    if (err instanceof PhotoReadFailedError)
+      return problem(c, 502, "Photo not read", { detail: err.message });
+    if (err instanceof PhotoReaderUnavailableError)
+      return problem(c, 503, "Photo reading unavailable", { detail: err.message });
     if (err instanceof RateLimitedError) return tooManyRequests(c, err.retryAfterMs);
     if (err instanceof HTTPException) return problem(c, err.status, err.message);
     console.error(err);

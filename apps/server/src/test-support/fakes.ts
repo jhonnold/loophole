@@ -40,7 +40,9 @@ import type {
   OidcPending,
   OidcProvider,
   PasswordHasher,
+  PhotoReadResult,
   ProgressRepository,
+  PuzzlePhotoReader,
   PuzzleRepository,
   ReportRepository,
   SessionRepository,
@@ -725,3 +727,33 @@ export const noDailies = {
     throw new Error("unexpected daily puzzle");
   },
 };
+
+/** A photo reader whose reads give `result`, or wait for `finish` while `held` is true. */
+export class FakePhotoReader implements PuzzlePhotoReader {
+  result: PhotoReadResult = {
+    kind: "read",
+    rows: [
+      ["2", "2"],
+      ["2", "."],
+    ],
+  };
+  held = false;
+  readonly reads: { jpeg: Uint8Array; width: number; height: number; signal: AbortSignal }[] = [];
+  readonly #waiting: (() => void)[] = [];
+
+  async read(
+    jpeg: Uint8Array,
+    width: number,
+    height: number,
+    signal: AbortSignal,
+  ): Promise<PhotoReadResult> {
+    this.reads.push({ jpeg, width, height, signal });
+    if (this.held) await new Promise<void>((resolve) => this.#waiting.push(resolve));
+    return this.result;
+  }
+
+  /** Lets every waiting read end. */
+  finish(): void {
+    for (const resolve of this.#waiting.splice(0)) resolve();
+  }
+}

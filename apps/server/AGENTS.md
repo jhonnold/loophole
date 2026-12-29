@@ -6,7 +6,7 @@ The code is layered, and Biome's import rules check the direction:
 
 - Entrypoints (HTTP routes, the worker loop) translate between wire shapes and domain types and validate input with zod. They call managers and hold no business logic.
 - Managers hold the business logic. They depend on the core package and on the adapter interfaces in the ports module, not on concrete adapters, so their tests run on the fakes in test support.
-- Adapters implement those interfaces (SQLite repositories and job queue, blob stores, the thread task runner, the clock, the mailer, the CAPTCHA check, password hashing, the rate limiter) and convert rows and objects to domain types.
+- Adapters implement those interfaces (SQLite repositories and job queue, blob stores, the thread task runner, the clock, the mailer, the CAPTCHA check, password hashing, the rate limiter, the photo reader) and convert rows and objects to domain types.
 - Each process has a composition root that reads the settings and wires adapters into managers; the OpenAPI document has its own.
 
 Conventions:
@@ -25,6 +25,7 @@ Conventions:
 - A stored puzzle's level is its `level` column: the generator's result decides it for generated puzzles, submitted ones take the level the worker grades them at once they verify (core's `gradeLevel`; those from before grading are hard), and built-in ones take the level core grades them at (`meta.level` in `BUILTIN_PUZZLES`), which `seedBuiltins` also puts right on rows stored before. The puzzle repository puts it back in `meta.level` when it loads a row, so hints use it; never take a level from a puzzle a client sent.
 - Workers claim jobs by `priority` (`JOB_PRIORITY` in the domain module: verifications, then daily puzzles, then players' generations), and the worker runs verifications in a lane of their own. On SIGTERM it drains for `WORKER_DRAIN_MS`, then gives the running job back to the queue.
 - In a schema, write "this registered schema or null" as `z.union([Schema, z.null()])`. `.nullable()` on a schema registered with `.openapi("Name")` makes the shared component itself nullable.
+- Reading a photo (`PhotoImportManager`) is a paid call to OpenRouter: check every limit before it, never repeat it by itself, and never log or store the photo or the answer. The API holds the request open while the model works, which is why its idle timeout is long.
 - Count for monitoring through the `ApiMetrics` and `WorkerMetrics` ports (optional deps, so tests can leave them out). Label metrics by route template or a small fixed set of values, not by ids or raw paths.
 - Log with `console.*`: the composition roots turn every call into a JSON line with the request id and mask emails, tokens and secrets. Still keep emails, tokens and message bodies out of log calls.
 - Tests: managers with fakes, repositories on in-memory SQLite, routes through `app.request`, the task runner with real threads. The Garage test skips itself when Garage isn't running. `docs/TESTING.md` has the details.

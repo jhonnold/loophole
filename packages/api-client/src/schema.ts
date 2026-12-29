@@ -410,7 +410,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Settings the sign-up form needs */
+        /** Which optional features the site has, and settings the sign-up form needs */
         get: {
             parameters: {
                 query?: never;
@@ -1611,6 +1611,135 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/puzzle-photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a puzzle's clues from a photo
+         * @description An AI model reads the grid, which takes some seconds, and nothing is stored: the player checks the clues and submits them as usual (PRD FR-34). The photo goes to an outside AI service and isn't kept. Needs a confirmed email. `AuthConfig.photoImport` says whether it is available and up to which size.
+         */
+        post: {
+            parameters: {
+                query: {
+                    /** @description How many cells wide the grid is. */
+                    width: number;
+                    /** @description How many cells high the grid is. */
+                    height: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            responses: {
+                /** @description The board in the photo. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PhotoPuzzle"];
+                    };
+                };
+                /** @description Invalid size, or one larger than photos are read at. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not logged in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Email not confirmed, or sent from another site (CSRF protection). */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Photo larger than 3 MB. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description The body is not a JPEG. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description The photo shows no Slitherlink grid, or one of another size. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Too many photos, or another one still being read; `Retry-After` says when to try again. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description The photo could not be read; another try may work. */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Reading photos is not set up, busy or out of credit. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2959,6 +3088,11 @@ export interface components {
                 /** @description The identity provider's name, for the button. */
                 name: string;
             } | null;
+            /** @description Reading puzzles from photos (`/api/puzzle-photos`). Null when it isn't set up. */
+            photoImport: {
+                /** @description The longest side of a grid it reads. */
+                maxSide: number;
+            } | null;
         };
         /** @description `user` is null when no one is logged in. */
         Session: {
@@ -3123,6 +3257,13 @@ export interface components {
         };
         SubmissionList: {
             items: components["schemas"]["Submission"][];
+        };
+        /** @description A board read from a photo, for the player to check. */
+        PhotoPuzzle: {
+            /** @description One character per cell, row-major: 0-3 or '.' (docs/FORMAT.md). */
+            clues: string;
+            /** @description Cells (row-major indexes) that couldn't be read; '.' in `clues`. */
+            unreadable: number[];
         };
         ReportRequest: {
             /** @description What is wrong with the puzzle, 1 to 500 characters. */

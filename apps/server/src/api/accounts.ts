@@ -17,6 +17,7 @@ import {
   VerifyEmailRequestSchema,
 } from "./account-schemas.ts";
 import { clientAddress, rateLimitKey } from "./client-address.ts";
+import type { PhotoImport } from "./photos.ts";
 import { problem, problemResponse } from "./problem.ts";
 import {
   clearSessionCookie,
@@ -35,6 +36,8 @@ export interface AccountRouteDeps {
   readonly turnstileSiteKey: string;
   /** Single sign-on, when it is set up; the login page shows a button named `name`. */
   readonly oidc?: { readonly manager: OidcLoginManager; readonly name: string };
+  /** Reading puzzles from photos, when it is set up; the editor offers it up to `maxSide`. */
+  readonly photoImport?: PhotoImport;
 }
 
 const MINUTE = 60_000;
@@ -58,7 +61,7 @@ const invalid = problemResponse("Invalid request body.");
 const configRoute = createRoute({
   method: "get",
   path: "/api/auth/config",
-  summary: "Settings the sign-up form needs",
+  summary: "Which optional features the site has, and settings the sign-up form needs",
   responses: {
     200: {
       description: "Settings.",
@@ -207,6 +210,7 @@ export function registerAccountRoutes(app: OpenAPIHono, deps: AccountRouteDeps):
       {
         turnstileSiteKey: deps.turnstileSiteKey,
         oidc: deps.oidc === undefined ? null : { name: deps.oidc.name },
+        photoImport: deps.photoImport === undefined ? null : { maxSide: deps.photoImport.maxSide },
       },
       200,
     ),

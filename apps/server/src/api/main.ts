@@ -29,6 +29,7 @@ import { OidcClient } from "../adapters/oidc/oidc-client.ts";
 import { argon2idHasher } from "../adapters/password-hasher.ts";
 import { randomToken } from "../adapters/random-token.ts";
 import { MemoryRateLimiter } from "../adapters/rate-limiter.ts";
+import { OpenRouterPhotoReader } from "../adapters/vision/openrouter-photo-reader.ts";
 import { loadConfig } from "../config.ts";
 import { AccountManager } from "../managers/account-manager.ts";
 import { AttemptManager } from "../managers/attempt-manager.ts";
@@ -39,6 +40,7 @@ import { HintManager } from "../managers/hint-manager.ts";
 import { JobManager } from "../managers/job-manager.ts";
 import { LeaderboardManager } from "../managers/leaderboard-manager.ts";
 import { OidcLoginManager } from "../managers/oidc-login-manager.ts";
+import { PhotoImportManager } from "../managers/photo-import-manager.ts";
 import { ProgressManager } from "../managers/progress-manager.ts";
 import { PuzzleManager } from "../managers/puzzle-manager.ts";
 import { ReportManager } from "../managers/report-manager.ts";
@@ -158,6 +160,23 @@ const reports = new ReportManager({
   limiter,
   clock: systemClock,
 });
+const photoImport =
+  config.photoImport === null
+    ? undefined
+    : {
+        maxSide: config.photoImport.maxSide,
+        manager: new PhotoImportManager({
+          reader: new OpenRouterPhotoReader({
+            apiKey: config.photoImport.apiKey,
+            model: config.photoImport.model,
+            effort: "low",
+            onUsage: (usage) => console.log(`Read a puzzle photo: ${JSON.stringify(usage)}`),
+          }),
+          limiter: new MemoryRateLimiter(systemClock),
+          dailyLimit: config.photoImport.dailyLimit,
+          metrics,
+        }),
+      };
 const health = new HealthManager({
   jobs: jobQueue,
   dailies: dailyRepo,
@@ -184,6 +203,7 @@ const app = createApp({
   trustProxy: config.trustProxy,
   turnstileSiteKey: config.turnstile.siteKey,
   oidc,
+  photoImport,
   webDir: config.webDir,
   health,
   metrics,
@@ -198,12 +218,15 @@ if (testCaptcha) {
 const server = Bun.serve({
   hostname: config.host,
   port: config.port,
-  // Outer cap; the app itself refuses API bodies over 64 KiB.
-  maxRequestBodySize: 1024 * 1024,
+  // Outer cap; the app itself refuses API bodies over 64 KiB, and photos over 3 MB.
+  maxRequestBodySize: 4 * 1024 * 1024,
+  // In seconds. Bun's 10 would cut off a photo read, which gives up after 120.
+  idleTimeout: 150,
   fetch: app.fetch,
 });
 console.log(`API listening on ${server.url}`);
 if (config.oidc !== null) console.log(`Single sign-on through ${config.oidc.issuer}`);
+if (config.photoImport !== null) console.log(`Reading photos with ${config.photoImport.model}`);
 if (config.metrics.apiPort !== 0) {
   const metricsServer = serveMetrics(registry, config.metrics.host, config.metrics.apiPort);
   console.log(`API metrics on ${metricsServer.url}metrics`);

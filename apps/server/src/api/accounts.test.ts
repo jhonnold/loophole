@@ -175,7 +175,11 @@ describe("sign-up, verification, login and logout", () => {
 
   test("GET /api/auth/config gives the Turnstile site key", async () => {
     const res = await setup().send("GET", "/api/auth/config");
-    expect(await res.json()).toEqual({ turnstileSiteKey: "test-site-key", oidc: null });
+    expect(await res.json()).toEqual({
+      turnstileSiteKey: "test-site-key",
+      oidc: null,
+      photoImport: null,
+    });
   });
 
   test("an unknown session cookie means logged out and is cleared", async () => {
@@ -452,6 +456,7 @@ describe("single sign-on", () => {
     expect(await (await send("GET", "/api/auth/config")).json()).toEqual({
       turnstileSiteKey: "test-site-key",
       oidc: { name: "Authelia" },
+      photoImport: null,
     });
   });
 

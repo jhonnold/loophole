@@ -370,6 +370,44 @@ export interface DailySeeder {
   seed(day: string, size: number, attempt: number): string;
 }
 
+/** One cell of a grid as read from a photo: a clue, "." for an empty cell, "?" for an unreadable one. */
+export type PhotoCell = "0" | "1" | "2" | "3" | "." | "?";
+
+/**
+ * What reading a photo gave. `rows` is the grid the reader saw, whatever size was asked for.
+ * `failed` is this read alone; `unavailable` means the next one would fail too for now.
+ */
+export type PhotoReadResult =
+  | { readonly kind: "read"; readonly rows: readonly (readonly PhotoCell[])[] }
+  | { readonly kind: "not-found" }
+  | { readonly kind: "failed" }
+  | { readonly kind: "unavailable" };
+
+/** Reads the Slitherlink grid in a photo (PRD FR-34). Each read costs money. Never rejects. */
+export interface PuzzlePhotoReader {
+  /** `width` and `height` are what the player says the grid is. */
+  read(
+    jpeg: Uint8Array,
+    width: number,
+    height: number,
+    signal: AbortSignal,
+  ): Promise<PhotoReadResult>;
+}
+
+/** How a request to read a photo ended; `limited` and `busy` ones never reached the reader. */
+export type PhotoReadOutcome =
+  | "read"
+  | "not-found"
+  | "wrong-size"
+  | "failed"
+  | "unavailable"
+  | "limited"
+  | "busy";
+
+export interface PhotoImportMetrics {
+  photoRead(outcome: PhotoReadOutcome): void;
+}
+
 /** Why an authentication step was refused, for the auth failure count. */
 export type AuthFailure = "login" | "captcha" | "link" | "csrf" | "oidc";
 

@@ -766,9 +766,22 @@ components:
             - type: "null"
           description: "Single sign-on: log in by opening `/api/auth/oidc/start`. Null
             when it isn't set up."
+        photoImport:
+          anyOf:
+            - type: object
+              properties:
+                maxSide:
+                  type: integer
+                  description: The longest side of a grid it reads.
+              required:
+                - maxSide
+            - type: "null"
+          description: Reading puzzles from photos (`/api/puzzle-photos`). Null when it
+            isn't set up.
       required:
         - turnstileSiteKey
         - oidc
+        - photoImport
     Session:
       type: object
       properties:
@@ -1176,6 +1189,22 @@ components:
             $ref: "#/components/schemas/Submission"
       required:
         - items
+    PhotoPuzzle:
+      type: object
+      properties:
+        clues:
+          type: string
+          description: "One character per cell, row-major: 0-3 or '.' (docs/FORMAT.md)."
+        unreadable:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+          description: Cells (row-major indexes) that couldn't be read; '.' in `clues`.
+      required:
+        - clues
+        - unreadable
+      description: A board read from a photo, for the player to check.
     ReportRequest:
       type: object
       properties:
@@ -1942,7 +1971,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
   /api/auth/config:
     get:
-      summary: Settings the sign-up form needs
+      summary: Which optional features the site has, and settings the sign-up form needs
       responses:
         "200":
           description: Settings.
@@ -2625,6 +2654,104 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "404":
           description: No submission of yours with this id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/puzzle-photos:
+    post:
+      summary: Read a puzzle's clues from a photo
+      description: "An AI model reads the grid, which takes some seconds, and nothing
+        is stored: the player checks the clues and submits them as usual (PRD
+        FR-34). The photo goes to an outside AI service and isn't kept. Needs a
+        confirmed email. `AuthConfig.photoImport` says whether it is available
+        and up to which size."
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            description: How many cells wide the grid is.
+          required: true
+          description: How many cells wide the grid is.
+          name: width
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            description: How many cells high the grid is.
+          required: true
+          description: How many cells high the grid is.
+          name: height
+          in: query
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The board in the photo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotoPuzzle"
+        "400":
+          description: Invalid size, or one larger than photos are read at.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: Not logged in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: Email not confirmed, or sent from another site (CSRF protection).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: Photo larger than 3 MB.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: The body is not a JPEG.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: The photo shows no Slitherlink grid, or one of another size.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many photos, or another one still being read; `Retry-After`
+            says when to try again.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: The photo could not be read; another try may work.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Reading photos is not set up, busy or out of credit.
           content:
             application/problem+json:
               schema:
