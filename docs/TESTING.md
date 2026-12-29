@@ -76,6 +76,6 @@ The daily puzzle screens need the API, which `vite preview` doesn't have, so `te
 
 The web app's sync module is tested under `bun test` against a fake progress API that applies the server's conflict rule, with a hand-run scheduler in place of timers.
 
-The editor's live check runs in a Web Worker; its logic (`lib/editor/checker.ts`) takes the worker and the timers as parameters, so its tests drive a fake worker and fake timers. `tests/editor.e2e.ts` covers the editor in Chromium with no server.
+The editor's live check runs in a Web Worker; its logic (`lib/editor/checker.ts`) takes the worker and the timers as parameters, so its tests drive a fake worker and fake timers. `tests/editor.e2e.ts` covers the editor in Chromium with no server, and `tests/photo.e2e.ts` making a puzzle from a photo, with a stand-in for the API (`tests/photo-mocks.ts`).
 
 Frame-time checks (`tests/perf.e2e.ts`, tagged `@perf`) slow the CPU down and measure animation frames while drawing and zooming large boards, and `tests/first-interaction.e2e.ts` (also `@perf`) times cold loads of the home page and a puzzle on a slowed phone and network (PRD §10). `bun run test:e2e` skips them; run them with `bun run test:perf` on an idle machine (`uptime`: they miss their budgets when the load average is high). They stay out of the gate because their timings depend on the machine.
