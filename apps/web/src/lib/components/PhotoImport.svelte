@@ -111,9 +111,6 @@
   {#if $auth.status !== "user"}
     <span class="note">Have a puzzle on paper? Its numbers can be read from a photo.</span>
     <a class="button" href="/login">Log in to use a photo</a>
-  {:else if !$auth.user.emailVerified}
-    <span class="note">Have a puzzle on paper? Its numbers can be read from a photo.</span>
-    <a class="button" href="/account">Confirm your email to use a photo</a>
   {:else}
     <input
       bind:this={picker}

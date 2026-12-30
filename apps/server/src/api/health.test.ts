@@ -13,10 +13,10 @@ import { accountDeps } from "../test-support/accounts.ts";
 import { dailyDeps } from "../test-support/daily.ts";
 import { FakeClock, sequentialIds } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
+import { sender, sessionCookie } from "../test-support/http.ts";
 import { sqliteProgress } from "../test-support/progress.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
 import { createApp } from "./app.ts";
-import { SESSION_COOKIE } from "./session-cookie.ts";
 
 /** Records what the app counts. */
 class RecordingMetrics implements ApiMetrics {
@@ -59,25 +59,12 @@ function setup(
     accessLog: options.accessLog,
     webDir: options.webDir,
   });
-  const send = (method: string, path: string, body?: unknown, cookie?: string) => {
-    const headers: Record<string, string> = { "Sec-Fetch-Site": "same-origin" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
-    if (cookie !== undefined) headers.Cookie = `${SESSION_COOKIE}=${cookie}`;
-    return app.request(path, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  };
-  /** Signs up, confirms and logs in; returns the session cookie. */
-  const logIn = async (email: string, admin: boolean) => {
-    await send("POST", "/api/auth/signup", { email, password: "hunter22", captchaToken: "c" });
-    const token = deps.mailer.sent.at(-1)?.text.match(/#token=(\S+)/)?.[1];
-    await send("POST", "/api/auth/verify-email", { token });
-    if (admin) deps.users.setAdmin(email, true);
-    const res = await send("POST", "/api/auth/login", { email, password: "hunter22" });
-    const cookie = res.headers.getSetCookie().find((c) => c.startsWith(`${SESSION_COOKIE}=`));
-    return cookie?.split(";")[0].slice(SESSION_COOKIE.length + 1) ?? "";
+  const send = sender(app);
+  /** Adds an account and logs it in; returns the session cookie. */
+  const logIn = async (username: string, admin: boolean) => {
+    deps.addAccount(username, { admin });
+    const res = await send("POST", "/api/auth/login", { username, password: "hunter22" });
+    return sessionCookie(res);
   };
   return { app, send, logIn, queue, metrics };
 }
@@ -110,8 +97,10 @@ describe("GET /api/admin/health", () => {
   test("is for admins only", async () => {
     const { send, logIn } = setup();
     expect((await send("GET", "/api/admin/health")).status).toBe(401);
-    const player = await logIn("ann@example.com", false);
-    expect((await send("GET", "/api/admin/health", undefined, player)).status).toBe(403);
+    const player = await logIn("ann", false);
+    expect((await send("GET", "/api/admin/health", undefined, { cookie: player })).status).toBe(
+      403,
+    );
   });
 
   test("shows checks with their errors, the queue, the daily stock, failures and versions", async () => {
@@ -128,8 +117,8 @@ describe("GET /api/admin/health", () => {
     });
     queue.claimNext("w", 1);
     queue.finish("j1", "w", { status: "timeout", error: "Stopped after the 60 s time limit." }, 2);
-    const admin = await logIn("root@example.com", true);
-    const res = await send("GET", "/api/admin/health", undefined, admin);
+    const admin = await logIn("root", true);
+    const res = await send("GET", "/api/admin/health", undefined, { cookie: admin });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toMatchObject({
@@ -216,14 +205,16 @@ describe("request observation", () => {
     expect(res.headers.get("X-Request-Id")).not.toBe("bad id\n");
   });
 
-  test("counts refused logins, mailed links and cross-site requests as auth failures", async () => {
+  test("counts refused logins, bots' sign-ups, reset links and cross-site requests as auth failures", async () => {
     const { app, send, metrics } = setup();
-    await send("POST", "/api/auth/login", { email: "nobody@example.com", password: "hunter22" });
-    await send("POST", "/api/auth/verify-email", { token: "wrong" });
+    await send("POST", "/api/auth/login", { username: "nobody", password: "hunter22" });
+    const bot = { username: "ann", password: "hunter22", topic: "spam" };
+    await send("POST", "/api/auth/signup", bot);
+    await send("POST", "/api/auth/reset-password", { token: "wrong", password: "hunter22" });
     await app.request("/api/auth/logout", {
       method: "POST",
       headers: { "Sec-Fetch-Site": "cross-site" },
     });
-    expect(metrics.authFailures).toEqual(["login", "link", "csrf"]);
+    expect(metrics.authFailures).toEqual(["login", "honeypot", "link", "csrf"]);
   });
 });

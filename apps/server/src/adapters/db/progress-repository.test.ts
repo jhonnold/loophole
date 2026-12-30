@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createPuzzle } from "@loophole/core";
 import type { ProgressRecord } from "../../domain.ts";
+import { testUser } from "../../test-support/fakes.ts";
 import { openDatabase } from "./database.ts";
 import { SqliteProgressRepository } from "./progress-repository.ts";
 import { SqlitePuzzleRepository } from "./puzzle-repository.ts";
@@ -10,15 +11,7 @@ function setup() {
   const db = openDatabase(":memory:");
   const users = new SqliteUserRepository(db);
   for (const id of ["u1", "u2"]) {
-    users.insert({
-      id,
-      email: `${id}@example.com`,
-      passwordHash: "h",
-      hasPassword: true,
-      emailVerifiedAt: null,
-      isAdmin: false,
-      createdAt: 0,
-    });
+    users.insert(testUser(id));
   }
   const puzzles = new SqlitePuzzleRepository(db);
   for (const id of ["p1", "p2", "p3"]) {

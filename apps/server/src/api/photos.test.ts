@@ -9,7 +9,13 @@ import { PhotoImportManager } from "../managers/photo-import-manager.ts";
 import { PuzzleManager } from "../managers/puzzle-manager.ts";
 import { accountDeps } from "../test-support/accounts.ts";
 import { dailyDeps } from "../test-support/daily.ts";
-import { FakeClock, FakePhotoReader, photoOf, sequentialIds } from "../test-support/fakes.ts";
+import {
+  FakeClock,
+  FakePhotoReader,
+  photoOf,
+  sequentialIds,
+  testUser,
+} from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
 import { sqliteProgress } from "../test-support/progress.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
@@ -50,16 +56,8 @@ function setup(options: { on?: boolean } = {}) {
     ...submissionDeps(db, clock, puzzles, jobs),
     photoImport: (options.on ?? true) ? manager : undefined,
   });
-  const logIn = async (id: string, confirmed = true) => {
-    deps.users.insert({
-      id,
-      email: `${id}@example.com`,
-      passwordHash: "h",
-      hasPassword: true,
-      emailVerifiedAt: confirmed ? clock.now() : null,
-      isAdmin: false,
-      createdAt: clock.now(),
-    });
+  const logIn = async (id: string) => {
+    deps.users.insert(testUser(id));
     return `${SESSION_COOKIE}=${(await deps.sessions.create(id)).token}`;
   };
   const send = (
@@ -91,7 +89,7 @@ async function detail(res: Response, status: number): Promise<string | undefined
 }
 
 describe("POST /api/puzzle-photos", () => {
-  test("a confirmed player gets the clues and the cells to check", async () => {
+  test("a player gets the clues and the cells to check", async () => {
     const { reader, logIn, send } = setup();
     reader.result = photoOf("3?", ".1");
     const res = await send(await logIn("ann"));
@@ -100,10 +98,9 @@ describe("POST /api/puzzle-photos", () => {
     expect(reader.reads[0]).toMatchObject({ jpeg: JPEG, width: 2, height: 2 });
   });
 
-  test("guests, unconfirmed players and other sites never reach the reader", async () => {
+  test("guests and other sites never reach the reader", async () => {
     const { reader, logIn, send } = setup();
     await detail(await send(null), 401);
-    expect(await detail(await send(await logIn("bo", false)), 403)).toContain("Confirm your email");
     await detail(await send(await logIn("ann"), { site: "cross-site" }), 403);
     expect(reader.reads).toHaveLength(0);
   });
@@ -187,7 +184,6 @@ describe("POST /api/puzzle-photos", () => {
       });
     const ann = await logIn("ann");
     expect((await check(ann)).status).toBe(204);
-    await detail(await slow(await logIn("bo", false)), 403);
     await detail(await slow(ann, { "Content-Type": "image/png" }), 415);
     await detail(await slow(ann, { "Transfer-Encoding": "chunked" }), 411);
     for (let i = 0; i < 10; i++) expect((await send(ann)).status).toBe(200);
@@ -198,10 +194,9 @@ describe("POST /api/puzzle-photos", () => {
     expect(reader.reads).toHaveLength(50);
   });
 
-  test("asking first is for confirmed players, and counts nothing", async () => {
+  test("asking first is for logged-in players, and counts nothing", async () => {
     const { logIn, send, check } = setup();
     await detail(await check(null), 401);
-    await detail(await check(await logIn("bo", false)), 403);
     const ann = await logIn("ann");
     for (let i = 0; i < 20; i++) expect((await check(ann)).status).toBe(204);
     expect((await send(ann)).status).toBe(200);

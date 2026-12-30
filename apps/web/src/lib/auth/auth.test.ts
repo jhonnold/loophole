@@ -5,9 +5,7 @@ import { createAuth, failureMessage, tokenFromHash, type User } from "./auth.ts"
 
 const USER: User = {
   id: "u1",
-  email: "ann@example.com",
-  emailVerified: false,
-  hasPassword: true,
+  username: "ann",
   isAdmin: false,
   createdAt: "2026-10-25T12:00:00.000Z",
 };
@@ -63,18 +61,17 @@ describe("auth store", () => {
     );
     await offline.refresh();
     expect(get(offline)).toEqual({ status: "guest" });
-    expect(await offline.logIn("a@example.com", "pw")).toEqual({
+    expect(await offline.logIn("ann", "pw")).toEqual({
       ok: false,
       message: "Couldn't reach the server. Check your connection and try again.",
     });
-    expect(await offline.turnstileSiteKey()).toBeNull();
   });
 
   test("logIn sends the credentials and stores the user", async () => {
     const { auth, requests } = setup({ "POST /api/auth/login": [200, USER] });
-    expect(await auth.logIn("ann@example.com", "hunter22")).toEqual({ ok: true });
+    expect(await auth.logIn("ann", "hunter22")).toEqual({ ok: true });
     expect(requests).toEqual([
-      { route: "POST /api/auth/login", body: { email: "ann@example.com", password: "hunter22" } },
+      { route: "POST /api/auth/login", body: { username: "ann", password: "hunter22" } },
     ]);
     expect(get(auth)).toEqual({ status: "user", user: USER });
   });
@@ -85,34 +82,43 @@ describe("auth store", () => {
         401,
         {
           type: "about:blank",
-          title: "Wrong email or password",
+          title: "Wrong username or password",
           status: 401,
-          detail: "The email or password is wrong.",
+          detail: "The username or password is wrong.",
         },
       ],
     });
-    expect(await auth.logIn("ann@example.com", "nope")).toEqual({
+    expect(await auth.logIn("ann", "nope")).toEqual({
       ok: false,
-      message: "The email or password is wrong.",
+      message: "The username or password is wrong.",
     });
     expect(get(auth)).toEqual({ status: "loading" });
   });
 
-  test("logOut, a password reset and account deletion all leave a guest", async () => {
+  test("a password reset shows who is still logged in", async () => {
+    let user: User | null = USER;
+    const { auth } = setup({
+      "GET /api/session": () => [200, { user }],
+      "POST /api/auth/reset-password": [204],
+    });
+    await auth.resetPassword("another-account's", "new-password");
+    expect(get(auth)).toEqual({ status: "user", user: USER });
+    user = null;
+    await auth.resetPassword("their-own", "new-password");
+    expect(get(auth)).toEqual({ status: "guest" });
+  });
+
+  test("logOut and account deletion leave a guest", async () => {
     const { auth, requests } = setup({
       "POST /api/auth/login": [200, USER],
       "POST /api/auth/logout": [204],
-      "POST /api/auth/reset-password": [204],
       "DELETE /api/account": [204],
     });
-    await auth.logIn("ann@example.com", "hunter22");
+    await auth.logIn("ann", "hunter22");
     await auth.logOut();
     expect(get(auth)).toEqual({ status: "guest" });
-    await auth.logIn("ann@example.com", "hunter22");
-    expect(await auth.resetPassword("tok", "new-password")).toEqual({ ok: true });
-    expect(get(auth)).toEqual({ status: "guest" });
-    await auth.logIn("ann@example.com", "hunter22");
-    expect(await auth.deleteAccount({ password: "hunter22" })).toEqual({ ok: true });
+    await auth.logIn("ann", "hunter22");
+    expect(await auth.deleteAccount("hunter22")).toEqual({ ok: true });
     expect(get(auth)).toEqual({ status: "guest" });
     expect(requests.at(-1)).toEqual({
       route: "DELETE /api/account",
@@ -125,38 +131,24 @@ describe("auth store", () => {
       "POST /api/auth/login": [200, USER],
       "POST /api/auth/logout": [403, { title: "Forbidden" }],
     });
-    await auth.logIn("ann@example.com", "hunter22");
+    await auth.logIn("ann", "hunter22");
     const result = await auth.logOut();
     expect(result.ok).toBe(false);
     expect(get(auth)).toEqual({ status: "user", user: USER });
   });
 
-  test("verifying an email refreshes the logged-in user", async () => {
-    const { auth } = setup({
-      "POST /api/auth/verify-email": [204],
-      "GET /api/session": [200, { user: { ...USER, emailVerified: true } }],
+  test("sign-up passes its fields through, logs nobody in and has its own limit message", async () => {
+    let status = 204;
+    const { auth, requests } = setup({ "POST /api/auth/signup": () => [status, {}] });
+    const request = { username: "ann", password: "hunter22", topic: "" };
+    expect(await auth.signUp(request)).toEqual({ ok: true });
+    expect(requests.map((r) => r.body)).toEqual([request]);
+    expect(get(auth)).toEqual({ status: "loading" });
+    status = 429;
+    expect(await auth.signUp(request)).toEqual({
+      ok: false,
+      message: "Too many sign-ups from your connection. Try again later.",
     });
-    expect(await auth.verifyEmail("tok")).toEqual({ ok: true });
-    expect(get(auth)).toMatchObject({ status: "user", user: { emailVerified: true } });
-  });
-
-  test("sign-up, resend and reset requests pass their fields through", async () => {
-    const { auth, requests } = setup({
-      "POST /api/auth/signup": [204],
-      "POST /api/auth/resend-verification": [204],
-      "POST /api/auth/forgot-password": [204],
-      "GET /api/auth/config": [200, { turnstileSiteKey: "site" }],
-    });
-    expect(await auth.signUp("a@example.com", "hunter22", "cap")).toEqual({ ok: true });
-    expect(await auth.resendVerification("a@example.com")).toEqual({ ok: true });
-    expect(await auth.requestPasswordReset("a@example.com")).toEqual({ ok: true });
-    expect(await auth.turnstileSiteKey()).toBe("site");
-    expect(requests.map((r) => r.body)).toEqual([
-      { email: "a@example.com", password: "hunter22", captchaToken: "cap" },
-      { email: "a@example.com" },
-      { email: "a@example.com" },
-      undefined,
-    ]);
   });
 });
 
@@ -169,11 +161,11 @@ describe("helpers", () => {
       "Check the form and try again.",
     );
     expect(
-      failureMessage(400, {
-        title: "CAPTCHA check failed",
-        detail: "The CAPTCHA check failed. Try again.",
+      failureMessage(409, {
+        title: "Username taken",
+        detail: "That username is taken. Choose another one.",
       }),
-    ).toBe("The CAPTCHA check failed. Try again.");
+    ).toBe("That username is taken. Choose another one.");
     expect(failureMessage(403, { title: "Cross-site request refused" })).toBe(
       "Cross-site request refused",
     );

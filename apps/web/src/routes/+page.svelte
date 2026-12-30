@@ -118,11 +118,7 @@
 
 {#snippet streak()}
   {#if $auth.status === "user" && summary !== null}
-    {#if $auth.user.emailVerified}
-      <StreakCard streak={summary.streak} week={summary.week} inline={!wide.current} />
-    {:else}
-      <p class="card">Confirm your email to play daily puzzles ranked and keep a streak.</p>
-    {/if}
+    <StreakCard streak={summary.streak} week={summary.week} inline={!wide.current} />
   {/if}
 {/snippet}
 

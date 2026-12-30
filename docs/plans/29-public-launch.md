@@ -65,17 +65,18 @@ Accounts become simple enough to run by hand for a small group, and stop dependi
 
 ### Signing up and approval
 
-- A player picks a username and password and writes a short note saying who they are.
+- A player picks a username and password. (A note saying who they are was planned and dropped.)
 - The username is also the name on standings and on puzzles they make. Approving the account approves the name, so players can't rename themselves at first.
 - Until approved, the player has what a guest has: they can play everything, with progress kept in the browser. Logging in tells them they are still waiting.
 - Approval unlocks ranked attempts, streaks, synced progress, publishing and photo import. Their browser progress can then join the account through the existing "Add to my account" button.
 - An admin approves or declines on a requests page. Declining deletes the request.
-- The admin gets an email when requests are waiting, with a link to that page. It never approves by itself, because mail scanners open links. Notifications are the only mail Loophole sends.
+- Later: the admin gets an email when requests are waiting, with a link to that page. It never approves by itself, because mail scanners open links. Until that is built, the admin looks at the page, and Loophole sends no mail (`33-accounts.md`).
 
 ### Keeping spam down
 
 - Sign-ups are limited per address, and the waiting list has a maximum size. When it is full, sign-up says to try later.
-- Notifications are grouped, at most one an hour.
+- A hidden field in the form catches simple bots.
+- Notifications, once built, are grouped, at most one an hour.
 - Requests nobody answers are deleted after two weeks.
 
 ### Lost passwords
@@ -222,21 +223,21 @@ The homelab side is a separate change in the homelab repository. The cost of hos
 | FR-19, FR-20 | CAPTCHA and email verification replaced by admin approval; resets through an admin | 2 |
 | FR-30 | Removed | 2 |
 | FR-34 | Approved accounts instead of a confirmed email | 2 |
-| NFR-6 | Stores a username and sign-up note instead of an email | 2 |
+| NFR-6 | Stores a username instead of an email | 2 |
 | FR-21, FR-32 | In progress becomes a tag; the library is the tagged book and includes past dailies | 3 |
 | NFR-4 | Adds the hardening list | 4 |
 | FR-31, FR-33 | Techniques become Learn; settings move to You | 7 |
 
 ## Still to draw
 
-- Sign up, with the note, and the waiting screen after it.
-- The admin's requests page and reset link.
-- The You page without an email address.
+Phase 2's screens (sign up, waiting, requests, reset link) were built in the current style without a drawing.
+
+- The You page.
 - Privacy and contact pages.
 
 ## Open questions
 
-1. Are lost passwords through an admin acceptable for launch? This spec assumes yes.
+1. Are lost passwords through an admin acceptable for launch? Answered: yes, built in phase 2.
 2. Is reaching admin only from home or over VPN acceptable? This spec assumes yes. The alternative is a public admin page with two-factor login, built before launch.
-3. How long is the sign-up note kept after approval? Proposed: deleted on approval.
+3. How long is the sign-up note kept after approval? Dropped: sign-up has no note.
 4. What is the largest puzzle a player may ask to have made? Proposed: 15×15, the largest size the app offers now.

@@ -6,18 +6,17 @@ The code is layered, and Biome's import rules check the direction:
 
 - Entrypoints (HTTP routes, the worker loop) translate between wire shapes and domain types and validate input with zod. They call managers and hold no business logic.
 - Managers hold the business logic. They depend on the core package and on the adapter interfaces in the ports module, not on concrete adapters, so their tests run on the fakes in test support.
-- Adapters implement those interfaces (SQLite repositories and job queue, blob stores, the thread task runner, the clock, the mailer, the CAPTCHA check, password hashing, the rate limiter, the photo reader) and convert rows and objects to domain types.
+- Adapters implement those interfaces (SQLite repositories and job queue, blob stores, the thread task runner, the clock, the mailer, password hashing, the rate limiter, the photo reader) and convert rows and objects to domain types.
 - Each process has a composition root that reads the settings and wires adapters into managers; the OpenAPI document has its own.
 
 Conventions:
 
-- SQL runs as prepared statements with named parameters. A schema change is a new numbered migration file; files that have run stay as they are.
+- SQL runs as prepared statements with named parameters. A schema change is a new numbered migration file; files that have run stay as they are. Foreign keys are off while migrations run, so a table can be rebuilt without deleting the rows that refer to it, and each file is checked for orphans before it commits.
 - Solutions and solver traces live in the blob store, and puzzle responses carry clues only (PRD FR-25). Server code that needs a solution reads it through the puzzle manager; hints are worked out here from the stored solution (the hint manager), so a client never needs it.
 - After changing a route or a request or response schema, run `bun run gen:api` to regenerate `openapi.yaml` and the client package. The gate fails while they are stale.
 - Server commands run from the repo root, so Bun loads the root `.env` and relative paths in the settings resolve from there.
-- An account may have no password (`hasPassword` false: once made through single sign-on, which is gone); its stored hash is of a random password, so password checks simply fail until a reset sets one.
-- Routes that need a logged-in user call `currentUser(c, sessions)` from the session cookie module and answer 401 when it is null; routes for confirmed accounts only also check `emailVerifiedAt`. Every state-changing request under `/api` goes through the CSRF check, so list a 403 response on new POST, PUT and DELETE routes. A route without a request body isn't covered by the JSON-only rule, so it relies on that check and SameSite alone.
-- Routes for one player's own data name the user in the path (`/api/users/{userId}/…`) and answer 403 when it isn't the logged-in user, as the progress routes do, so a page that still shows an earlier login can't read or write another account's data.
+- Routes that need a logged-in user call `currentUser(c, sessions)` from the session cookie module and answer 401 when it is null. A sign-up that waits for an admin is a `users` row with no `approved_at`; it never gets a session, so nothing else checks for approval. One middleware (`adminsOnly`) refuses everyone but admins under `/api/admin/`, so an admin route goes there and doesn't check again. Every state-changing request under `/api` goes through the CSRF check, so list a 403 response on new POST, PUT and DELETE routes. A route without a request body isn't covered by the JSON-only rule, so it relies on that check and SameSite alone.
+- Routes for one player's own data name the user in the path (`/api/users/{userId}/…`) and answer 403 when it isn't the logged-in user (`pathUser`), so a page that still shows an earlier login can't read or write another account's data.
 - A table that holds a user's data references `users(id) ON DELETE CASCADE`, so deleting the account deletes it (PRD NFR-6). Published puzzles are the exception: their `creator_id` is set to null instead.
 - An unpublished puzzle is 404 to players wherever it would show up (a route, a list, a hint); only admins can open it.
 - `PuzzleManager.get` hides a daily puzzle before its release time, so reach puzzles players may see through it. Ranked attempts and leaderboards read the `attempts` table, not saved progress.

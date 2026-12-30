@@ -19,8 +19,8 @@ const OFFLINE = "Couldn't reach the server. Check your connection and try again.
 const BOARD_LIMIT = 10;
 
 /**
- * Daily puzzles, ranked attempts, leaderboards and display names from the API (PRD FR-22 to
- * FR-25). Reads answer null when the server can't be reached; actions answer a `Result`.
+ * Daily puzzles, ranked attempts and leaderboards from the API (PRD FR-22 to FR-25). Reads answer
+ * null when the server can't be reached; actions answer a `Result`.
  */
 export function createDailyApi(client: ApiClient) {
   async function run<T>(
@@ -109,22 +109,6 @@ export function createDailyApi(client: ApiClient) {
         client.GET("/api/leaderboards/areas/{area}", {
           params: { path: { area }, query: { limit, level } },
         }),
-      ),
-
-    displayName: (userId: string) =>
-      run(
-        () => client.GET("/api/users/{userId}/display-name", { params: { path: { userId } } }),
-        (data: Schemas["DisplayName"]) => data.displayName,
-      ),
-
-    setDisplayName: (userId: string, displayName: string | null) =>
-      run(
-        () =>
-          client.PUT("/api/users/{userId}/display-name", {
-            params: { path: { userId } },
-            body: { displayName },
-          }),
-        (data: Schemas["DisplayName"]) => data.displayName,
       ),
   };
 }

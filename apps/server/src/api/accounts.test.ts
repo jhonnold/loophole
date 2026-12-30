@@ -1,127 +1,27 @@
 import { describe, expect, test } from "bun:test";
-import { MemoryBlobStore } from "../adapters/blob/memory-blob-store.ts";
-import { openDatabase } from "../adapters/db/database.ts";
-import { SqliteJobQueue } from "../adapters/db/job-queue.ts";
-import { SqlitePuzzleRepository } from "../adapters/db/puzzle-repository.ts";
-import { JobManager } from "../managers/job-manager.ts";
-import { PuzzleManager } from "../managers/puzzle-manager.ts";
-import { accountDeps } from "../test-support/accounts.ts";
-import { dailyDeps } from "../test-support/daily.ts";
-import { FakeClock, sequentialIds } from "../test-support/fakes.ts";
-import { healthManager } from "../test-support/health.ts";
-import { sqliteProgress } from "../test-support/progress.ts";
-import { submissionDeps } from "../test-support/submissions.ts";
-import { createApp } from "./app.ts";
-import type { Problem } from "./problem.ts";
-import { SESSION_COOKIE } from "./session-cookie.ts";
+import { setupAccounts } from "../test-support/account-app.ts";
+import { expectProblem, sessionCookie, setCookie } from "../test-support/http.ts";
 
-function setup(options: { trustProxy?: boolean } = {}) {
-  const db = openDatabase(":memory:");
-  const clock = new FakeClock(Date.UTC(2026, 9, 25, 12));
-  const deps = accountDeps(db, clock);
-  const puzzles = new PuzzleManager({
-    puzzles: new SqlitePuzzleRepository(db),
-    blobs: new MemoryBlobStore(),
-    clock,
-  });
-  const jobs = new JobManager({
-    jobs: new SqliteJobQueue(db),
-    clock,
-    newId: sequentialIds("j"),
-    maxQueued: 10,
-    maxPendingPerRequester: 10,
-  });
-  const app = createApp({
-    puzzles,
-    ...dailyDeps(db, clock, puzzles),
-    progress: sqliteProgress(db, puzzles, clock),
-    health: healthManager(db, clock),
-    jobs,
-    ...submissionDeps(db, clock, puzzles, jobs),
-    ...deps,
-    trustProxy: options.trustProxy ?? false,
-  });
-
-  /** A request as the web app sends it: JSON, same origin, with an optional session cookie. */
-  const send = (
-    method: string,
-    path: string,
-    body?: unknown,
-    options: { cookie?: string; headers?: Record<string, string>; address?: string } = {},
-  ) => {
-    const headers: Record<string, string> = { "Sec-Fetch-Site": "same-origin", ...options.headers };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
-    if (options.cookie !== undefined) headers.Cookie = `${SESSION_COOKIE}=${options.cookie}`;
-    const env = { requestIP: () => ({ address: options.address ?? "198.51.100.7" }) };
-    return app.request(
-      path,
-      { method, headers, body: body === undefined ? undefined : JSON.stringify(body) },
-      env,
-    );
-  };
-
-  const signUp = (email = "ann@example.com", password = "hunter22") =>
-    send("POST", "/api/auth/signup", { email, password, captchaToken: "cap" });
-
-  const logIn = async (email = "ann@example.com", password = "hunter22", cookie?: string) => {
-    const res = await send("POST", "/api/auth/login", { email, password }, { cookie });
-    expect(res.status).toBe(200);
-    return sessionCookie(res);
-  };
-
-  /** The token from the last mail's link. */
-  const mailedToken = () => {
-    const match = deps.mailer.sent.at(-1)?.text.match(/#token=(\S+)/);
-    if (!match) throw new Error("no link in the last mail");
-    return match[1];
-  };
-
-  return { app, clock, deps, send, signUp, logIn, mailedToken };
-}
-
-/** The session cookie a response sets: its value and attributes. */
-function setCookie(res: Response): string {
-  const cookie = res.headers.getSetCookie().find((c) => c.startsWith(`${SESSION_COOKIE}=`));
-  if (cookie === undefined) throw new Error("no session cookie set");
-  return cookie;
-}
-
-function sessionCookie(res: Response): string {
-  return setCookie(res)
-    .split(";")[0]
-    .slice(SESSION_COOKIE.length + 1);
-}
-
-async function expectProblem(res: Response, status: number, title?: string): Promise<Problem> {
-  expect(res.status).toBe(status);
-  expect(res.headers.get("Content-Type")).toStartWith("application/problem+json");
-  const body = (await res.json()) as Problem;
-  expect(body.status).toBe(status);
-  if (title !== undefined) expect(body.title).toBe(title);
-  return body;
-}
-
-describe("sign-up, verification, login and logout", () => {
+describe("sign-up, login and logout", () => {
   test("the whole path, with the cookie's security attributes", async () => {
-    const { send, signUp, mailedToken } = setup();
-    const created = await signUp();
+    const { users, send, signUp } = setupAccounts();
+    const created = await signUp("Ann");
     expect(created.status).toBe(204);
     expect(created.headers.getSetCookie()).toEqual([]); // sign-up doesn't log in
 
-    expect((await send("POST", "/api/auth/verify-email", { token: mailedToken() })).status).toBe(
-      204,
+    const credentials = { username: "ann", password: "hunter22" };
+    const waiting = await send("POST", "/api/auth/login", credentials);
+    expect(waiting.headers.getSetCookie()).toEqual([]);
+    expect((await expectProblem(waiting, 403, "Waiting for approval")).detail).toContain(
+      "still waiting",
     );
 
-    const login = await send("POST", "/api/auth/login", {
-      email: "Ann@Example.com",
-      password: "hunter22",
-    });
+    users.approve("u-1", 1);
+    const login = await send("POST", "/api/auth/login", credentials);
     expect(login.status).toBe(200);
     expect(await login.json()).toEqual({
       id: "u-1",
-      email: "ann@example.com",
-      emailVerified: true,
-      hasPassword: true,
+      username: "Ann",
       isAdmin: false,
       createdAt: "2026-10-25T12:00:00.000Z",
     });
@@ -136,9 +36,7 @@ describe("sign-up, verification, login and logout", () => {
     const token = sessionCookie(login);
 
     const session = await send("GET", "/api/session", undefined, { cookie: token });
-    expect(((await session.json()) as { user: { email: string } }).user.email).toBe(
-      "ann@example.com",
-    );
+    expect(await session.json()).toMatchObject({ user: { username: "Ann" } });
 
     const logout = await send("POST", "/api/auth/logout", undefined, { cookie: token });
     expect(logout.status).toBe(204);
@@ -147,128 +45,93 @@ describe("sign-up, verification, login and logout", () => {
     expect(await after.json()).toEqual({ user: null });
   });
 
-  test("GET /api/auth/config gives the Turnstile site key", async () => {
-    const res = await setup().send("GET", "/api/auth/config");
-    expect(await res.json()).toEqual({
-      turnstileSiteKey: "test-site-key",
-      photoImport: null,
-    });
+  test("GET /api/auth/config says which features the site has", async () => {
+    const res = await setupAccounts().send("GET", "/api/auth/config");
+    expect(await res.json()).toEqual({ photoImport: null });
   });
 
   test("an unknown session cookie means logged out and is cleared", async () => {
-    const res = await setup().send("GET", "/api/session", undefined, { cookie: "stale" });
+    const res = await setupAccounts().send("GET", "/api/session", undefined, { cookie: "stale" });
     expect(await res.json()).toEqual({ user: null });
     expect(setCookie(res)).toContain("Max-Age=0");
   });
 
-  test("an unverified account can log in", async () => {
-    const { send, signUp, logIn } = setup();
-    await signUp();
-    const token = await logIn();
-    const res = await send("GET", "/api/session", undefined, { cookie: token });
-    expect(await res.json()).toMatchObject({ user: { emailVerified: false } });
+  test("a taken name is a 409, a reserved one a 400 and a full waiting list a 503", async () => {
+    const { signUp, addAccount } = setupAccounts();
+    addAccount("Ann");
+    await expectProblem(await signUp("ann"), 409, "Username taken");
+    await expectProblem(await signUp("admin"), 400, "Username not allowed");
+    for (let i = 0; i < 50; i++) {
+      expect((await signUp(`player${i}`, { address: `203.0.113.${i}` })).status).toBe(204);
+    }
+    await expectProblem(await signUp("late"), 503, "Waiting list full");
   });
 
-  test("signing up with a taken email answers exactly like a new sign-up", async () => {
-    const { signUp, deps } = setup();
-    const first = await signUp();
-    const second = await signUp("ANN@example.com", "something-else");
-    expect(second.status).toBe(first.status);
-    expect(await second.text()).toBe(await first.text());
-    expect(deps.mailer.sent.map((m) => m.subject)).toEqual([
-      "Confirm your email for Loophole",
-      "You already have a Loophole account",
-    ]);
-  });
-
-  test("a failed CAPTCHA is a 400 problem", async () => {
-    const { signUp, deps } = setup();
-    deps.captcha.ok = false;
-    await expectProblem(await signUp(), 400, "CAPTCHA check failed");
-    expect(deps.captcha.calls[0]).toEqual({ token: "cap", remoteIp: "198.51.100.7" });
+  test("a filled-in hidden field gets the usual answer and stores nothing", async () => {
+    const { users, send } = setupAccounts();
+    const body = { username: "ann", password: "hunter22" };
+    const bot = await send("POST", "/api/auth/signup", { ...body, topic: "cheap pills" });
+    expect(bot.status).toBe(204);
+    expect(users.countRequests()).toBe(0);
+    // The form sends the field empty.
+    const person = await send("POST", "/api/auth/signup", { ...body, topic: "" });
+    expect(person.status).toBe(204);
+    expect(users.countRequests()).toBe(1);
   });
 
   test("sign-up validates the body", async () => {
-    const { send } = setup();
-    for (const body of [
-      { email: "not-an-email", password: "hunter22", captchaToken: "c" },
-      { email: "a@example.com", password: "short", captchaToken: "c" },
-      { email: "a@example.com", password: "x".repeat(129), captchaToken: "c" },
-      { email: "a@example.com", password: "hunter22" },
-      { email: "a@example.com", password: "hunter22", captchaToken: "c", admin: true },
-    ]) {
-      await expectProblem(await send("POST", "/api/auth/signup", body), 400, "Invalid request");
+    const { users, send } = setupAccounts();
+    const body = { username: "ann", password: "hunter22" };
+    const cases = [
+      // ASCII only: "émile" next to "Émile", or a Cyrillic "о" in "kuroneko", would pass for another.
+      ...["ab", "x".repeat(21), "has space", "a@b.c", 42, "Émile", "kurоneko", "..."].map(
+        (username) => ({ ...body, username }),
+      ),
+      { ...body, password: "short" },
+      { ...body, password: "x".repeat(129) },
+      { username: "ann" },
+      { ...body, isAdmin: true },
+    ];
+    for (const [i, bad] of cases.entries()) {
+      // An address each, since refused attempts count towards the hourly limit.
+      const res = await send("POST", "/api/auth/signup", bad, { address: `203.0.113.${i}` });
+      await expectProblem(res, 400, "Invalid request");
     }
+    expect(users.countRequests()).toBe(0);
   });
 
-  test("a wrong password and an unknown email get the same 401", async () => {
-    const { send, signUp } = setup();
-    await signUp();
-    const wrong = await send("POST", "/api/auth/login", {
-      email: "ann@example.com",
-      password: "nope-nope",
-    });
-    const unknown = await send("POST", "/api/auth/login", {
-      email: "bob@example.com",
-      password: "hunter22",
-    });
-    const a = await expectProblem(wrong, 401, "Wrong email or password");
-    const b = await expectProblem(unknown, 401, "Wrong email or password");
-    expect(a).toEqual(b);
+  test("a wrong password and an unknown, waiting or declined name get the same 401", async () => {
+    const { users, send, signUp, addAccount } = setupAccounts();
+    addAccount("ann");
+    await signUp("bob");
+    await signUp("cat");
+    users.deleteRequest("u-3");
+    const answers = [];
+    for (const [username, password] of [
+      ["ann", "nope-nope"],
+      ["bob", "nope-nope"],
+      ["cat", "hunter22"],
+      ["nobody", "hunter22"],
+    ]) {
+      const res = await send("POST", "/api/auth/login", { username, password });
+      answers.push(await expectProblem(res, 401, "Wrong username or password"));
+    }
+    for (const answer of answers) expect(answer).toEqual(answers[0]);
   });
 
   test("logging in with a session cookie replaces that session", async () => {
-    const { send, signUp, logIn } = setup();
-    await signUp();
+    const { send, logIn, addAccount } = setupAccounts();
+    addAccount("ann");
     const first = await logIn();
-    const second = await logIn("ann@example.com", "hunter22", first);
+    const second = await logIn("ann", "hunter22", first);
     expect(second).not.toBe(first);
     const old = await send("GET", "/api/session", undefined, { cookie: first });
     expect(await old.json()).toEqual({ user: null });
   });
 
-  test("a used or made-up verification token is a 400 problem", async () => {
-    const { send, signUp, mailedToken } = setup();
-    await signUp();
-    const token = mailedToken();
-    await send("POST", "/api/auth/verify-email", { token });
-    await expectProblem(
-      await send("POST", "/api/auth/verify-email", { token }),
-      400,
-      "Invalid or expired link",
-    );
-  });
-
-  test("resend and forgot-password answer 204 for unknown emails too, mailing nothing", async () => {
-    const { send, deps } = setup();
-    for (const path of ["/api/auth/resend-verification", "/api/auth/forgot-password"]) {
-      expect((await send("POST", path, { email: "nobody@example.com" })).status).toBe(204);
-    }
-    expect(deps.mailer.sent).toHaveLength(0);
-  });
-});
-
-describe("password reset and account deletion", () => {
-  test("a reset sets the new password and logs out every session", async () => {
-    const { send, signUp, logIn, mailedToken } = setup();
-    await signUp();
-    const token = await logIn();
-    expect(
-      (await send("POST", "/api/auth/forgot-password", { email: "ann@example.com" })).status,
-    ).toBe(204);
-    const reset = await send("POST", "/api/auth/reset-password", {
-      token: mailedToken(),
-      password: "brand-new-pw",
-    });
-    expect(reset.status).toBe(204);
-    const old = await send("GET", "/api/session", undefined, { cookie: token });
-    expect(await old.json()).toEqual({ user: null });
-    await logIn("ann@example.com", "brand-new-pw");
-  });
-
   test("deleting the account needs a session and the password", async () => {
-    const { send, signUp, logIn, deps } = setup();
-    await signUp();
+    const { users, send, logIn, addAccount } = setupAccounts();
+    addAccount("ann");
     const token = await logIn();
     await expectProblem(
       await send("DELETE", "/api/account", { password: "hunter22" }),
@@ -278,24 +141,20 @@ describe("password reset and account deletion", () => {
     await expectProblem(
       await send("DELETE", "/api/account", { password: "nope-nope" }, { cookie: token }),
       401,
-      "Wrong email or password",
+      "Wrong username or password",
     );
     const res = await send("DELETE", "/api/account", { password: "hunter22" }, { cookie: token });
     expect(res.status).toBe(204);
     expect(setCookie(res)).toContain("Max-Age=0");
-    expect(deps.users.getByEmail("ann@example.com")).toBeNull();
-    await expectProblem(
-      await send("POST", "/api/auth/login", { email: "ann@example.com", password: "hunter22" }),
-      401,
-    );
+    expect(users.getByUsername("ann")).toBeNull();
   });
 });
 
 describe("CSRF protection", () => {
-  const login = { email: "ann@example.com", password: "hunter22" };
+  const login = { username: "ann", password: "hunter22" };
 
   test("refuses state-changing requests from other sites", async () => {
-    const { send } = setup();
+    const { send } = setupAccounts();
     for (const headers of [{ "Sec-Fetch-Site": "cross-site" }, { "Sec-Fetch-Site": "same-site" }]) {
       await expectProblem(
         await send("POST", "/api/auth/login", login, { headers }),
@@ -317,7 +176,7 @@ describe("CSRF protection", () => {
   });
 
   test("without Sec-Fetch-Site, the Origin must match the request's host", async () => {
-    const { app } = setup();
+    const { app } = setupAccounts();
     const post = (headers: Record<string, string>) =>
       app.request("http://loophole.test/api/auth/logout", { method: "POST", headers });
     await expectProblem(await post({ Origin: "http://evil.test" }), 403);
@@ -327,7 +186,7 @@ describe("CSRF protection", () => {
   });
 
   test("reads are never refused", async () => {
-    const res = await setup().send("GET", "/api/session", undefined, {
+    const res = await setupAccounts().send("GET", "/api/session", undefined, {
       headers: { "Sec-Fetch-Site": "cross-site" },
     });
     expect(res.status).toBe(200);
@@ -335,68 +194,59 @@ describe("CSRF protection", () => {
 });
 
 describe("rate limits", () => {
-  test("sign-ups are limited per address, with Retry-After", async () => {
-    const { send } = setup();
-    const signUp = (n: number, address: string) =>
-      send(
-        "POST",
-        "/api/auth/signup",
-        { email: `p${n}@example.com`, password: "hunter22", captchaToken: "c" },
-        { address },
-      );
-    for (let i = 0; i < 10; i++) expect((await signUp(i, "198.51.100.7")).status).toBe(204);
-    const limited = await signUp(10, "198.51.100.7");
+  test("3 sign-ups a day per address wait for an admin, with Retry-After", async () => {
+    const { signUp } = setupAccounts();
+    for (let i = 0; i < 3; i++) expect((await signUp(`player${i}`)).status).toBe(204);
+    const limited = await signUp("another");
+    await expectProblem(limited, 429, "Too many requests");
+    expect(limited.headers.get("Retry-After")).toBe("86400");
+    expect((await signUp("another", { address: "198.51.100.8" })).status).toBe(204);
+  });
+
+  test("sign-up attempts are limited per address, refused ones too", async () => {
+    const { signUp } = setupAccounts();
+    for (let i = 0; i < 10; i++) expect((await signUp("admin")).status).toBe(400);
+    const limited = await signUp("admin");
     await expectProblem(limited, 429, "Too many requests");
     expect(limited.headers.get("Retry-After")).toBe("3600");
-    expect((await signUp(11, "198.51.100.8")).status).toBe(204);
+    expect((await signUp("admin", { address: "198.51.100.8" })).status).toBe(400);
   });
 
-  test("login attempts are limited per email across addresses", async () => {
-    const { send, signUp } = setup();
-    await signUp();
+  test("wrong passwords from one address don't lock the player out at another", async () => {
+    const { send, addAccount } = setupAccounts();
+    addAccount("ann");
+    const logIn = (password: string, address: string) =>
+      send("POST", "/api/auth/login", { username: "ann", password }, { address });
     for (let i = 0; i < 10; i++) {
-      const res = await send(
-        "POST",
-        "/api/auth/login",
-        { email: "ann@example.com", password: "nope-nope" },
-        { address: `203.0.113.${i}` },
-      );
-      expect(res.status).toBe(401);
+      expect((await logIn("nope-nope", "203.0.113.1")).status).toBe(401);
     }
-    const limited = await send(
-      "POST",
-      "/api/auth/login",
-      { email: "ann@example.com", password: "hunter22" },
-      { address: "203.0.113.99" },
-    );
+    const limited = await logIn("hunter22", "203.0.113.1");
     await expectProblem(limited, 429);
     expect(limited.headers.get("Retry-After")).toBe("900");
+    expect((await logIn("hunter22", "203.0.113.2")).status).toBe(200);
   });
 
+  /** A sign-up that is refused, so only the limit on attempts counts it. */
+  const attempt = (send: ReturnType<typeof setupAccounts>["send"], forwarded: string) =>
+    send(
+      "POST",
+      "/api/auth/signup",
+      { username: "admin", password: "hunter22" },
+      { headers: { "X-Forwarded-For": forwarded } },
+    );
+
   test("without a trusted proxy X-Forwarded-For is ignored, so the socket address is counted", async () => {
-    const { send } = setup({ trustProxy: false });
-    const forgot = (forwarded: string) =>
-      send(
-        "POST",
-        "/api/auth/forgot-password",
-        { email: "a@example.com" },
-        { headers: { "X-Forwarded-For": forwarded } },
-      );
-    for (let i = 0; i < 10; i++) expect((await forgot(`10.0.0.${i}`)).status).toBe(204);
-    await expectProblem(await forgot("10.0.1.1"), 429);
+    const { send } = setupAccounts({ trustProxy: false });
+    for (let i = 0; i < 10; i++) expect((await attempt(send, `10.0.0.${i}`)).status).toBe(400);
+    await expectProblem(await attempt(send, "10.0.1.1"), 429);
   });
 
   test("behind a trusted proxy the last X-Forwarded-For entry is the address", async () => {
-    const { send } = setup({ trustProxy: true });
-    const forgot = (forwarded: string) =>
-      send(
-        "POST",
-        "/api/auth/forgot-password",
-        { email: "a@example.com" },
-        { headers: { "X-Forwarded-For": forwarded } },
-      );
-    for (let i = 0; i < 10; i++) expect((await forgot(`10.0.0.${i}, 192.0.2.1`)).status).toBe(204);
-    expect((await forgot("10.0.0.1, 192.0.2.1")).status).toBe(429);
-    expect((await forgot("192.0.2.1, 192.0.2.2")).status).toBe(204);
+    const { send } = setupAccounts({ trustProxy: true });
+    for (let i = 0; i < 10; i++) {
+      expect((await attempt(send, `10.0.0.${i}, 192.0.2.1`)).status).toBe(400);
+    }
+    expect((await attempt(send, "10.0.0.1, 192.0.2.1")).status).toBe(429);
+    expect((await attempt(send, "192.0.2.1, 192.0.2.2")).status).toBe(400);
   });
 });

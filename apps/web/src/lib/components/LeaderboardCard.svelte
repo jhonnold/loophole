@@ -36,7 +36,7 @@
         {:else}
           <li class="row" class:me={row.entry.me}>
             <span class="rank">{row.entry.rank}</span>
-            <span class="name" class:anonymous={!row.entry.me && row.entry.name === null}>{rowName(row.entry)}</span>
+            <span class="name">{rowName(row.entry)}</span>
             <span class="time">{formatClock(row.entry.timeMs)}</span>
           </li>
         {/if}
@@ -117,11 +117,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .name.anonymous {
-    font-weight: 400;
-    color: var(--ink-soft);
   }
 
   .time {

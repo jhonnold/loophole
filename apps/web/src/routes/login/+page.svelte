@@ -3,7 +3,7 @@
   import { auth } from "$lib/auth/index.ts";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
 
-  let email = $state("");
+  let username = $state("");
   let password = $state("");
   let error = $state("");
   let busy = $state(false);
@@ -12,7 +12,7 @@
     event.preventDefault();
     busy = true;
     error = "";
-    const result = await auth.logIn(email, password);
+    const result = await auth.logIn(username, password);
     busy = false;
     if (result.ok) await goto("/");
     else error = result.message;
@@ -29,8 +29,8 @@
   <h1>Log in</h1>
   <form onsubmit={submit}>
     <label>
-      Email
-      <input type="email" autocomplete="email" required maxlength="254" bind:value={email} />
+      Username
+      <input type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64" bind:value={username} />
     </label>
     <label>
       Password
@@ -39,7 +39,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <button class="primary" type="submit" disabled={busy}>Log in</button>
   </form>
-  <p><a href="/forgot-password">Forgot your password?</a></p>
+  <p>Forgot your password? Ask an admin for a reset link.</p>
   <p>New here? <a href="/signup">Sign up</a></p>
   <!-- A guest has no account page, so the theme and play settings are reached from here. -->
   <p>Playing without an account? <a href="/settings">Settings</a> has the theme and how play works.</p>

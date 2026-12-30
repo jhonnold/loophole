@@ -54,7 +54,7 @@ export interface PlayProgress {
 
 export interface LibraryEntry {
   readonly record: PuzzleRecord;
-  /** The creator's display name; null without a creator or a name. */
+  /** The creator's username; null without a creator, such as one who deleted their account. */
   readonly creatorName: string | null;
   /** The viewer's saved progress; null for a guest or when they have none. */
   readonly progress: PlayProgress | null;
@@ -205,22 +205,17 @@ export type TaskOutcome =
   | { readonly status: "cancelled" };
 
 /**
- * A registered player (PRD §5). Holds only what NFR-6 allows: the email and the password hash.
+ * A registered player (PRD §5), or a sign-up waiting for an admin. Holds only what NFR-6 allows.
  */
 export interface UserRecord {
   readonly id: string;
-  /** Trimmed and lower-cased; unique. */
-  readonly email: string;
-  /**
-   * argon2id, in PHC string format. An account once made through single sign-on has the hash of a
-   * random password nobody knows, so password login fails for it like any wrong password.
-   */
+  /** Logs in with it, and shows it on leaderboards and puzzles. Unique ignoring ASCII case. */
+  readonly username: string;
+  /** argon2id, in PHC string format. */
   readonly passwordHash: string;
-  /** False for an account once made through single sign-on until a password reset sets one. */
-  readonly hasPassword: boolean;
-  /** When the email was confirmed, or null while it is unverified. */
-  readonly emailVerifiedAt: number | null;
-  /** Set only by the admin script (`bun run admin`), for unpublishing and system health. */
+  /** When an admin let the player in, or null while the sign-up waits. */
+  readonly approvedAt: number | null;
+  /** Set only by the admin script (`bun run admin`): runs the site from the admin page. */
   readonly isAdmin: boolean;
   readonly createdAt: number;
 }
@@ -233,14 +228,10 @@ export interface SessionRecord {
   readonly expiresAt: number;
 }
 
-export type AccountTokenPurpose = "verify-email" | "reset-password";
-
-/** A single-use token mailed to a user. Only its hash is stored. */
-export interface AccountTokenRecord {
+/** A single-use link that sets a new password, made by an admin. Only its token's hash is stored. */
+export interface ResetTokenRecord {
   readonly tokenHash: string;
   readonly userId: string;
-  readonly purpose: AccountTokenPurpose;
-  readonly createdAt: number;
   readonly expiresAt: number;
 }
 
@@ -382,8 +373,8 @@ export interface LeaderboardEntry {
   /** 1 for the fastest. Ties go to whoever finished first. */
   readonly rank: number;
   readonly userId: string;
-  /** The player's chosen display name, or null when they haven't picked one. */
-  readonly name: string | null;
+  /** The player's username. */
+  readonly name: string;
   readonly timeMs: number;
 }
 

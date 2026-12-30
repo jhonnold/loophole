@@ -19,6 +19,14 @@ export function problem<S extends ContentfulStatusCode>(
   return c.json(body, status, { "Content-Type": "application/problem+json" });
 }
 
+/** A 429 problem with `Retry-After` in whole seconds. */
+export function tooManyRequests(c: Context, retryAfterMs: number) {
+  c.header("Retry-After", String(Math.max(1, Math.ceil(retryAfterMs / 1000))));
+  return problem(c, 429, "Too many requests", {
+    detail: "Too many attempts. Wait a little and try again.",
+  });
+}
+
 /** An error response in a route's OpenAPI definition. */
 export const problemResponse = (description: string) => ({
   description,

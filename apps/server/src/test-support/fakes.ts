@@ -1,7 +1,5 @@
 import type { Level, Puzzle } from "@loophole/core";
 import {
-  type AccountTokenPurpose,
-  type AccountTokenRecord,
   type AttemptRecord,
   type DailyRecord,
   type InProgressPage,
@@ -16,6 +14,7 @@ import {
   type PuzzleStatus,
   puzzleSource,
   type ReportRecord,
+  type ResetTokenRecord,
   type SessionRecord,
   SIZE_BUCKETS,
   type SubmissionRecord,
@@ -25,12 +24,9 @@ import {
   type UserRecord,
 } from "../domain.ts";
 import type {
-  AccountTokenRepository,
   AttemptRepository,
-  CaptchaVerifier,
   Clock,
   DailyRepository,
-  DisplayNameRepository,
   JobEnd,
   JobQueue,
   NewJob,
@@ -41,6 +37,7 @@ import type {
   PuzzlePhotoReader,
   PuzzleRepository,
   ReportRepository,
+  ResetTokenRepository,
   SessionRepository,
   SubmissionDecision,
   SubmissionRepository,
@@ -80,8 +77,8 @@ export class FakePuzzleRepository implements PuzzleRepository {
   }
 
   /**
-   * Filters by size, level and source like the SQL. It knows no display names or progress: entries
-   * have neither, so every puzzle counts as not started.
+   * Filters by size, level and source like the SQL. It knows no users or progress: entries have
+   * neither a creator's name nor progress, so every puzzle counts as not started.
    */
   listLibrary(query: LibraryQuery): LibraryPage {
     const bucket = query.size === undefined ? null : SIZE_BUCKETS[query.size];
@@ -349,23 +346,24 @@ export const fakePasswordHasher: PasswordHasher = {
   verify: async (password, hash) => hash === `hashed:${password}`,
 };
 
-/** Accepts every token while `ok` is true. Records the calls. */
-export class FakeCaptcha implements CaptchaVerifier {
-  readonly calls: { token: string; remoteIp: string | null }[] = [];
-
-  constructor(public ok = true) {}
-
-  async verify(token: string, remoteIp: string | null): Promise<boolean> {
-    this.calls.push({ token, remoteIp });
-    return this.ok;
-  }
+/** An approved account named `player-<id>` with the password `hunter22` (`fakePasswordHasher`). */
+export function testUser(id: string, changes: Partial<UserRecord> = {}): UserRecord {
+  return {
+    id,
+    username: `player-${id}`,
+    passwordHash: "hashed:hunter22",
+    approvedAt: 0,
+    isAdmin: false,
+    createdAt: 0,
+    ...changes,
+  };
 }
 
 export class FakeUserRepository implements UserRepository {
   readonly users = new Map<string, UserRecord>();
 
   insert(user: UserRecord): boolean {
-    if (this.getByEmail(user.email) !== null) return false;
+    if (this.getByUsername(user.username) !== null) return false;
     this.users.set(user.id, user);
     return true;
   }
@@ -374,27 +372,45 @@ export class FakeUserRepository implements UserRepository {
     return this.users.get(id) ?? null;
   }
 
-  getByEmail(email: string): UserRecord | null {
-    return [...this.users.values()].find((u) => u.email === email) ?? null;
+  getByUsername(username: string): UserRecord | null {
+    const lower = username.toLowerCase();
+    return [...this.users.values()].find((u) => u.username.toLowerCase() === lower) ?? null;
   }
 
   setPasswordHash(id: string, passwordHash: string): void {
-    this.#update(id, { passwordHash, hasPassword: true });
+    this.#update(id, { passwordHash });
   }
 
-  markEmailVerified(id: string, at: number): void {
-    if (this.users.get(id)?.emailVerifiedAt === null) this.#update(id, { emailVerifiedAt: at });
-  }
-
-  setAdmin(email: string, isAdmin: boolean): boolean {
-    const user = this.getByEmail(email);
-    if (user === null) return false;
-    this.#update(user.id, { isAdmin });
-    return true;
+  setAdmin(id: string, isAdmin: boolean): void {
+    this.#update(id, { isAdmin });
   }
 
   delete(id: string): void {
     this.users.delete(id);
+  }
+
+  listRequests(): UserRecord[] {
+    return [...this.users.values()]
+      .filter((u) => u.approvedAt === null)
+      .sort((a, b) => a.createdAt - b.createdAt);
+  }
+
+  countRequests(): number {
+    return this.listRequests().length;
+  }
+
+  approve(id: string, at: number): boolean {
+    if (this.users.get(id)?.approvedAt !== null) return false;
+    this.#update(id, { approvedAt: at });
+    return true;
+  }
+
+  deleteRequest(id: string): boolean {
+    return this.users.get(id)?.approvedAt === null && this.users.delete(id);
+  }
+
+  deleteRequestsBefore(before: number): void {
+    for (const u of this.listRequests()) if (u.createdAt <= before) this.users.delete(u.id);
   }
 
   #update(id: string, changes: Partial<UserRecord>): void {
@@ -427,19 +443,18 @@ export class FakeSessionRepository implements SessionRepository {
   }
 }
 
-export class FakeAccountTokenRepository implements AccountTokenRepository {
-  readonly tokens = new Map<string, AccountTokenRecord>();
+export class FakeResetTokenRepository implements ResetTokenRepository {
+  readonly tokens = new Map<string, ResetTokenRecord>();
 
-  replace(token: AccountTokenRecord): void {
+  replace(token: ResetTokenRecord): void {
     for (const t of this.tokens.values()) {
-      if (t.userId === token.userId && t.purpose === token.purpose) this.tokens.delete(t.tokenHash);
+      if (t.userId === token.userId) this.tokens.delete(t.tokenHash);
     }
     this.tokens.set(token.tokenHash, token);
   }
 
-  take(tokenHash: string, purpose: AccountTokenPurpose): AccountTokenRecord | null {
-    const token = this.tokens.get(tokenHash);
-    if (token === undefined || token.purpose !== purpose) return null;
+  take(tokenHash: string): ResetTokenRecord | null {
+    const token = this.tokens.get(tokenHash) ?? null;
     this.tokens.delete(tokenHash);
     return token;
   }
@@ -532,11 +547,12 @@ export class FakeDailyRepository implements DailyRepository {
   }
 }
 
-/** Attempts in a Map, with the same ranking rules as the SQLite repository. */
+/**
+ * Attempts in a Map, with the same ranking rules as the SQLite repository. Players are named as
+ * `testUser` names them.
+ */
 export class FakeAttemptRepository implements AttemptRepository {
   readonly records = new Map<string, AttemptRecord>();
-
-  constructor(private readonly names: DisplayNameRepository = new FakeDisplayNameRepository()) {}
 
   get(userId: string, puzzleId: string): AttemptRecord | null {
     return this.records.get(`${userId}/${puzzleId}`) ?? null;
@@ -637,7 +653,7 @@ export class FakeAttemptRepository implements AttemptRepository {
       .map((a, i) => ({
         rank: i + 1,
         userId: a.userId,
-        name: this.names.get(a.userId),
+        name: `player-${a.userId}`,
         timeMs: a.timeMs,
       }));
     const mine = board.find((e) => e.userId === viewerId)?.rank ?? Number.NaN;
@@ -645,26 +661,6 @@ export class FakeAttemptRepository implements AttemptRepository {
       total: board.length,
       entries: board.filter((e) => e.rank <= limit || Math.abs(e.rank - mine) <= 1),
     };
-  }
-}
-
-export class FakeDisplayNameRepository implements DisplayNameRepository {
-  readonly names = new Map<string, string>();
-
-  get(userId: string): string | null {
-    return this.names.get(userId) ?? null;
-  }
-
-  set(userId: string, name: string | null, _now: number): boolean {
-    if (name === null) {
-      this.names.delete(userId);
-      return true;
-    }
-    for (const [other, taken] of this.names) {
-      if (other !== userId && taken.toLowerCase() === name.toLowerCase()) return false;
-    }
-    this.names.set(userId, name);
-    return true;
   }
 }
 

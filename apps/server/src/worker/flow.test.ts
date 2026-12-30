@@ -12,7 +12,7 @@ import { JobRunManager } from "../managers/job-run-manager.ts";
 import { PuzzleManager } from "../managers/puzzle-manager.ts";
 import { accountDeps } from "../test-support/accounts.ts";
 import { dailyDeps } from "../test-support/daily.ts";
-import { noDailies } from "../test-support/fakes.ts";
+import { noDailies, testUser } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
 import { sqliteProgress } from "../test-support/progress.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
@@ -53,15 +53,7 @@ function setup(verifyTimeoutMs = 10_000) {
     },
   });
   const accounts = accountDeps(db, systemClock);
-  accounts.users.insert({
-    id: "u1",
-    email: "ann@example.com",
-    passwordHash: "x",
-    hasPassword: true,
-    emailVerifiedAt: 1,
-    isAdmin: false,
-    createdAt: 1,
-  });
+  accounts.users.insert(testUser("u1"));
   return {
     app: createApp({
       puzzles,

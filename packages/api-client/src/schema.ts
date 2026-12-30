@@ -410,7 +410,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Which optional features the site has, and settings the sign-up form needs */
+        /** Which optional features the site has */
         get: {
             parameters: {
                 query?: never;
@@ -485,8 +485,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create an account
-         * @description Mails a verification link. The answer is the same whether or not the email already has an account; such an account gets a note instead. Does not log in.
+         * Ask for an account
+         * @description The sign-up waits until an admin approves it; until then the player can't log in. One that nobody answers is deleted after two weeks.
          */
         post: {
             parameters: {
@@ -501,14 +501,14 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Accepted; check your email. */
+                /** @description Waiting for an admin. */
                 204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
-                /** @description Invalid body, or the CAPTCHA check failed. */
+                /** @description Invalid body, or a username that can't be used. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -526,8 +526,26 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
+                /** @description The username is taken. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
                 /** @description Too many attempts; `Retry-After` says when to try again. */
                 429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Too many sign-ups are waiting already. */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -587,7 +605,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Wrong email or password. */
+                /** @description Wrong username or password. */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -596,7 +614,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Sent from another site (CSRF protection). */
+                /** @description The account still waits for approval, or sent from another site (CSRF protection). */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -665,207 +683,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/verify-email": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirm an email address with the mailed token */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["VerifyEmailRequest"];
-                };
-            };
-            responses: {
-                /** @description Verified. */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Invalid body, or the link is invalid, used or expired. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description Sent from another site (CSRF protection). */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description Too many attempts; `Retry-After` says when to try again. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/resend-verification": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Mail a new verification link
-         * @description Same answer whether or not the email has an unverified account.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["EmailRequest"];
-                };
-            };
-            responses: {
-                /** @description Accepted. */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Invalid request body. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description Sent from another site (CSRF protection). */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description Too many attempts; `Retry-After` says when to try again. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/forgot-password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Mail a password reset link
-         * @description Same answer whether or not the email has an account.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["EmailRequest"];
-                };
-            };
-            responses: {
-                /** @description Accepted. */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Invalid request body. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description Sent from another site (CSRF protection). */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description Too many attempts; `Retry-After` says when to try again. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/auth/reset-password": {
         parameters: {
             query?: never;
@@ -876,7 +693,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Set a new password with the mailed token
+         * Set a new password with the token of a reset link
          * @description Logs the account out everywhere. Does not log in.
          */
         post: {
@@ -974,7 +791,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Not logged in, or wrong password (or email, for an account without one). */
+                /** @description Not logged in, or wrong password. */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1003,6 +820,298 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/signups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign-ups waiting for approval, oldest first (admins only)
+         * @description One that nobody answers is deleted after two weeks.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The waiting sign-ups. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SignupList"];
+                    };
+                };
+                /** @description Not logged in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not an admin. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/signups/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let a waiting player in (admins only)
+         * @description They can log in from now on.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Approved. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid id. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not logged in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not an admin, or sent from another site (CSRF protection). */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description No sign-up with this id is waiting; it may be answered. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/signups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Decline and delete a waiting sign-up (admins only) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid id. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not logged in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not an admin, or sent from another site (CSRF protection). */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description No sign-up with this id is waiting; it may be answered. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reset-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a one-time password reset link for a player (admins only)
+         * @description The admin passes it on. It works once, for a day, and replaces the player's earlier link. Their password and sessions stay as they are until it is used.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateResetLinkRequest"];
+                };
+            };
+            responses: {
+                /** @description The link. It is shown only here. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ResetLink"];
+                    };
+                };
+                /** @description Invalid request body. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not logged in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Not an admin, or sent from another site (CSRF protection). */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description No approved account has this username. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Request body is not JSON. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1363,7 +1472,7 @@ export interface paths {
         put?: never;
         /**
          * Submit a puzzle for publishing
-         * @description The server checks that the puzzle has exactly one solution in the background (PRD FR-27); poll the returned submission until it is no longer pending. Unique puzzles are published at once. Needs a confirmed email.
+         * @description The server checks that the puzzle has exactly one solution in the background (PRD FR-27); poll the returned submission until it is no longer pending. Unique puzzles are published at once.
          */
         post: {
             parameters: {
@@ -1405,7 +1514,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Email not confirmed, or sent from another site (CSRF protection). */
+                /** @description Sent from another site (CSRF protection). */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1559,7 +1668,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Email not confirmed, or sent from another site (CSRF protection). */
+                /** @description Sent from another site (CSRF protection). */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1591,7 +1700,7 @@ export interface paths {
         put?: never;
         /**
          * Read a puzzle's clues from a photo
-         * @description An AI model reads the grid, which takes some seconds, and nothing is stored: the player checks the clues and submits them as usual (PRD FR-34). The photo goes to an outside AI service and isn't kept. Needs a confirmed email. `AuthConfig.photoImport` says whether it is available and up to which size.
+         * @description An AI model reads the grid, which takes some seconds, and nothing is stored: the player checks the clues and submits them as usual (PRD FR-34). The photo goes to an outside AI service and isn't kept. `AuthConfig.photoImport` says whether it is available and up to which size.
          */
         post: {
             parameters: {
@@ -1638,7 +1747,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Email not confirmed, or sent from another site (CSRF protection). */
+                /** @description Sent from another site (CSRF protection). */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2228,7 +2337,7 @@ export interface paths {
         put?: never;
         /**
          * Start a ranked attempt at today's daily puzzle
-         * @description One attempt per player and daily (PRD FR-25): the clock starts on the server now and doesn't stop. Starting again returns the attempt already started. Needs a confirmed email.
+         * @description One attempt per player and daily (PRD FR-25): the clock starts on the server now and doesn't stop. Starting again returns the attempt already started.
          */
         post: {
             parameters: {
@@ -2270,7 +2379,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description The path names another user, the email isn't confirmed, or the request came from another site (CSRF protection). */
+                /** @description The path names another user, or the request came from another site (CSRF protection). */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2371,7 +2480,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description The path names another user, the email isn't confirmed, or the request came from another site (CSRF protection). */
+                /** @description The path names another user, or the request came from another site (CSRF protection). */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2538,174 +2647,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/users/{userId}/display-name": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The name the logged-in player shows on leaderboards */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Must be the logged-in user's id; anything else is refused with 403. */
-                    userId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The name, or null. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DisplayName"];
-                    };
-                };
-                /** @description Invalid id. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description Not logged in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description The path names another user, or the request came from another site (CSRF protection). */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description Too many requests; `Retry-After` says when to try again. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-            };
-        };
-        /**
-         * Choose, change or remove the name shown on leaderboards
-         * @description 3 to 20 of A–Z, a–z, 0–9, _ . or -, with at least one letter or digit. Names are public and unique, ignoring case. Null removes it: the player then shows as anonymous.
-         */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Must be the logged-in user's id; anything else is refused with 403. */
-                    userId: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SetDisplayNameRequest"];
-                };
-            };
-            responses: {
-                /** @description The name now. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DisplayName"];
-                    };
-                };
-                /** @description Invalid body, or a name that can't be used. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description Not logged in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description The path names another user, or the request came from another site (CSRF protection). */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description Another player has this name. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description Request body larger than 64 KiB. */
-                413: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description Request body is not JSON. */
-                415: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-                /** @description Too many requests; `Retry-After` says when to try again. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["Problem"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/health/ready": {
         parameters: {
             query?: never;
@@ -2833,7 +2774,7 @@ export interface components {
              * @example 2026-10-25T12:00:00.000Z
              */
             createdAt: string;
-            /** @description The display name of the player who made it; null when there is no creator or they chose no name. */
+            /** @description The username of the player who made it; null when there is no creator, such as one who deleted their account. */
             creatorName: string | null;
             /** @description The logged-in player's saved board; null for a guest or when nothing is saved. */
             progress: components["schemas"]["PuzzleProgress"] | null;
@@ -3053,8 +2994,6 @@ export interface components {
             level?: "easy" | "medium" | "hard";
         };
         AuthConfig: {
-            /** @description Site key for the sign-up CAPTCHA. */
-            turnstileSiteKey: string;
             /** @description Reading puzzles from photos (`/api/puzzle-photos`). Null when it isn't set up. */
             photoImport: {
                 /** @description The most cells a grid it reads may have. */
@@ -3065,58 +3004,56 @@ export interface components {
         Session: {
             user: components["schemas"]["User"] | null;
         };
-        /** @description The logged-in player. Only the email is personal data. */
+        /** @description The logged-in player. */
         User: {
             id: string;
-            email: string;
-            emailVerified: boolean;
-            /** @description False for an account once made through single sign-on until a password reset sets one; it is deleted by typing its email instead. */
-            hasPassword: boolean;
+            username: string;
             isAdmin: boolean;
             /** Format: date-time */
             createdAt: string;
         };
         SignUpRequest: {
             /**
-             * Format: email
-             * @example player@example.com
+             * @description 3 to 20 of A–Z, a–z, 0–9, _ . or -, with at least one letter or digit. Public, and unique ignoring case.
+             * @example kuroneko
              */
-            email: string;
+            username: string;
             /** @description 8 to 128 characters. */
             password: string;
-            /** @description The token from the Turnstile widget. */
-            captchaToken: string;
+            /** @description Leave it out. The form hides this field, so only a bot fills it in; such a sign-up gets the usual answer and is dropped. */
+            topic?: string;
         };
         LogInRequest: {
-            /**
-             * Format: email
-             * @example player@example.com
-             */
-            email: string;
+            username: string;
             password: string;
         };
-        VerifyEmailRequest: {
-            /** @description The token from the link in the email (after `#token=`). */
-            token: string;
-        };
-        EmailRequest: {
-            /**
-             * Format: email
-             * @example player@example.com
-             */
-            email: string;
-        };
         ResetPasswordRequest: {
-            /** @description The token from the link in the email (after `#token=`). */
+            /** @description The token from the reset link (after `#token=`). */
             token: string;
             /** @description 8 to 128 characters. */
             password: string;
         };
-        /** @description The account's password or, for an account without one (`hasPassword` false), its email. */
         DeleteAccountRequest: {
             password: string;
-        } | {
-            email: string;
+        };
+        SignupList: {
+            items: components["schemas"]["Signup"][];
+        };
+        Signup: {
+            id: string;
+            username: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ResetLink: {
+            username: string;
+            /** @description Opens the page that sets a new password. */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        CreateResetLinkRequest: {
+            username: string;
         };
         ProgressList: {
             items: components["schemas"]["ProgressSummary"][];
@@ -3364,18 +3301,11 @@ export interface components {
         };
         LeaderboardEntry: {
             rank: number;
-            /** @description The player's display name; null for a player who hasn't chosen one. */
-            name: string | null;
+            /** @description The player's username. */
+            name: string;
             timeMs: number;
             /** @description This row is the logged-in player's. */
             me: boolean;
-        };
-        /** @description The name shown on leaderboards; null for none. */
-        DisplayName: {
-            displayName: string | null;
-        };
-        SetDisplayNameRequest: {
-            displayName: string | null;
         };
         /** @description Whether the API's database and blob store answer. No error details. */
         Readiness: {

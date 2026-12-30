@@ -30,8 +30,43 @@ function health(): Schemas["AdminHealth"] {
   };
 }
 
-/** Logs in as an admin and answers the health report and an empty reports list. */
+/** Logs in as an admin; two players wait for approval, and there are no reports. */
 export async function mockAdminApi(page: Page) {
+  let waiting: Schemas["Signup"][] = [
+    {
+      id: "w1",
+      username: "tsuru",
+      createdAt: new Date(Date.now() - 2 * 86_400_000 - 60_000).toISOString(),
+    },
+    {
+      id: "w2",
+      username: "buy_cheap_loops",
+      createdAt: new Date(Date.now() - 300_000).toISOString(),
+    },
+  ];
+  await page.route("**/api/admin/signups", (route) => route.fulfill({ json: { items: waiting } }));
+  // Approve (POST …/approve) and decline (DELETE) both take the sign-up off the list.
+  await page.route("**/api/admin/signups/**", (route) => {
+    const id = new URL(route.request().url()).pathname.split("/")[4];
+    waiting = waiting.filter((s) => s.id !== id);
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/api/admin/reset-links", (route) => {
+    const { username } = route.request().postDataJSON() as { username: string };
+    if (username !== "kuroneko") {
+      const detail = "No approved account has this username.";
+      const json = { title: "Account not found", status: 404, detail };
+      return route.fulfill({ status: 404, contentType: "application/problem+json", json });
+    }
+    return route.fulfill({
+      status: 201,
+      json: {
+        username,
+        url: `http://localhost/reset-password#token=${"t".repeat(43)}`,
+        expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+      },
+    });
+  });
   await page.route("**/api/session", (route) =>
     route.fulfill({ json: { user: { ...USER, isAdmin: true } } }),
   );

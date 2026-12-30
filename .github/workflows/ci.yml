@@ -20,7 +20,7 @@ jobs:
       - run: bun run check
 
   # The end-to-end tests that need no server (bun run test:e2e), including the accessibility
-  # checks. The account, publishing and story suites need Mailpit, Garage and Cloudflare, and the
+  # checks. The account, publishing and story suites need the real server and Garage, and the
   # timing checks (test:perf) depend on the machine, so they run locally (docs/TESTING.md).
   e2e:
     runs-on: ubuntu-latest

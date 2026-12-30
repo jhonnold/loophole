@@ -2,23 +2,19 @@
 // stores the built-in puzzles that aren't stored yet, and serves the app.
 import { BUILTIN_PUZZLES } from "@loophole/core";
 import { S3BlobStore } from "../adapters/blob/s3-blob-store.ts";
-import { TURNSTILE_TEST_SECRET_KEY, TurnstileVerifier } from "../adapters/captcha/turnstile.ts";
 import { systemClock } from "../adapters/clock.ts";
-import { SqliteAccountTokenRepository } from "../adapters/db/account-token-repository.ts";
 import { SqliteAttemptRepository } from "../adapters/db/attempt-repository.ts";
 import { SqliteDailyRepository } from "../adapters/db/daily-repository.ts";
 import { openDatabase } from "../adapters/db/database.ts";
-import { SqliteDisplayNameRepository } from "../adapters/db/display-name-repository.ts";
 import { SqliteJobQueue } from "../adapters/db/job-queue.ts";
 import { SqliteProgressRepository } from "../adapters/db/progress-repository.ts";
 import { SqlitePuzzleRepository } from "../adapters/db/puzzle-repository.ts";
 import { SqliteReportRepository } from "../adapters/db/report-repository.ts";
+import { SqliteResetTokenRepository } from "../adapters/db/reset-token-repository.ts";
 import { SqliteSessionRepository } from "../adapters/db/session-repository.ts";
 import { SqliteSubmissionRepository } from "../adapters/db/submission-repository.ts";
 import { SqliteUserRepository } from "../adapters/db/user-repository.ts";
 import { installJsonLogging } from "../adapters/logging.ts";
-import { BackgroundMailer } from "../adapters/mail/background-mailer.ts";
-import { SmtpMailer } from "../adapters/mail/smtp-mailer.ts";
 import {
   createRegistry,
   PrometheusApiMetrics,
@@ -31,7 +27,6 @@ import { loadConfig } from "../config.ts";
 import { AccountManager } from "../managers/account-manager.ts";
 import { AttemptManager } from "../managers/attempt-manager.ts";
 import { DailyManager } from "../managers/daily-manager.ts";
-import { DisplayNameManager } from "../managers/display-name-manager.ts";
 import { HealthManager } from "../managers/health-manager.ts";
 import { HintManager } from "../managers/hint-manager.ts";
 import { JobManager } from "../managers/job-manager.ts";
@@ -48,8 +43,6 @@ import { createApp } from "./app.ts";
 installJsonLogging({ process: "api", context: () => requestContext.getStore() });
 const config = loadConfig(process.env);
 const db = openDatabase(config.databasePath);
-// loadConfig refuses the test secret unless PUBLIC_URL is on localhost.
-const testCaptcha = config.turnstile.secretKey === TURNSTILE_TEST_SECRET_KEY;
 const registry = createRegistry(config.version);
 const metrics = new PrometheusApiMetrics(registry);
 
@@ -85,16 +78,9 @@ const sessions = new SessionManager({
 const limiter = new MemoryRateLimiter(systemClock, () => metrics.rateLimitEviction());
 const accounts = new AccountManager({
   users,
-  tokens: new SqliteAccountTokenRepository(db),
+  tokens: new SqliteResetTokenRepository(db),
   sessions,
   passwords: argon2idHasher,
-  captcha: new TurnstileVerifier({
-    secretKey: config.turnstile.secretKey,
-    // The test secret answers for "example.com", so the hostname check is for real keys only.
-    expectedHostname: testCaptcha ? undefined : new URL(config.publicUrl).hostname,
-  }),
-  // Mail goes out after the answer, so its timing and errors don't show who has an account.
-  mailer: new BackgroundMailer(new SmtpMailer(config.smtp), () => metrics.mailFailure()),
   limiter,
   clock: systemClock,
   newId: () => crypto.randomUUID(),
@@ -115,11 +101,6 @@ const attempts = new AttemptManager({
   clock: systemClock,
 });
 const leaderboards = new LeaderboardManager({ attempts: attemptRepo, dailies, puzzles });
-const displayNames = new DisplayNameManager({
-  names: new SqliteDisplayNameRepository(db),
-  limiter,
-  clock: systemClock,
-});
 const hints = new HintManager({ puzzles, attempts });
 const progress = new ProgressManager({
   progress: new SqliteProgressRepository(db),
@@ -174,24 +155,16 @@ const app = createApp({
   dailies,
   attempts,
   leaderboards,
-  displayNames,
   accounts,
   sessions,
   limiter,
   trustProxy: config.trustProxy,
-  turnstileSiteKey: config.turnstile.siteKey,
   photoImport,
   webDir: config.webDir,
   health,
   metrics,
   accessLog: true,
 });
-if (testCaptcha) {
-  console.warn(
-    "Using Turnstile's test keys: the sign-up CAPTCHA always passes. Not for production.",
-  );
-}
-
 const server = Bun.serve({
   hostname: config.host,
   port: config.port,

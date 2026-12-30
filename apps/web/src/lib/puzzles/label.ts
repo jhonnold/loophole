@@ -33,7 +33,7 @@ export function progressHref(p: ProgressSummary): string {
 
 /**
  * A library card's second line: "Built-in", "Generated · 30 Nov", or for a player's puzzle
- * "Player-made · by tsuru · 30 Nov" ("Anonymous" when the player chose no name).
+ * "Player-made · by tsuru · 30 Nov" ("Anonymous" once the player deleted their account).
  */
 export function sourceLine(p: LibraryEntry): string {
   const day = shortDay(p.createdAt.slice(0, 10));

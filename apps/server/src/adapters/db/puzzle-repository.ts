@@ -57,11 +57,11 @@ type LibraryParams = {
 
 /**
  * Published practice puzzles (dailies, the only ones with a release time, are listed on their own)
- * that pass the filters. `p` is the puzzle, `dn` its creator's display name, `pr` the viewer's
+ * that pass the filters. `p` is the puzzle, `u` its creator, `pr` the viewer's
  * progress on it.
  */
 const LIBRARY_FROM = `FROM puzzles p
-  LEFT JOIN display_names dn ON dn.user_id = p.creator_id
+  LEFT JOIN users u ON u.id = p.creator_id
   LEFT JOIN progress pr ON pr.puzzle_id = p.id AND pr.user_id = $viewer
   WHERE p.status = 'published' AND p.release_at IS NULL
     AND ($minSide IS NULL OR max(p.width, p.height) BETWEEN $minSide AND $maxSide)
@@ -102,7 +102,7 @@ export class SqlitePuzzleRepository implements PuzzleRepository {
       `SELECT ${COLUMNS} FROM puzzles WHERE id = $id`,
     );
     this.#listLibrary = db.query<LibraryRow, LibraryParams & { offset: number; limit: number }>(
-      `SELECT ${P_COLUMNS}, dn.name AS creator_name, pr.solved AS progress_solved, pr.elapsed_ms AS progress_elapsed_ms
+      `SELECT ${P_COLUMNS}, u.username AS creator_name, pr.solved AS progress_solved, pr.elapsed_ms AS progress_elapsed_ms
       ${LIBRARY_FROM}
       ORDER BY p.created_at DESC, p.id LIMIT $limit OFFSET $offset`,
     );

@@ -1,6 +1,5 @@
 import { expect, type Page, type Request, test } from "@playwright/test";
 import { clickCell, openEditor, scrollsSideways } from "./board.ts";
-import { USER } from "./daily-mocks.ts";
 import { choosePhoto, mockPhotoApi, PHOTO_CLUES } from "./photo-mocks.ts";
 
 // Making a puzzle from a photo (PRD FR-34), with a stand-in for the API.
@@ -223,15 +222,10 @@ test("a file that isn't a picture and a grid that is too large are caught before
   expect(sent).toHaveLength(0);
 });
 
-test("guests and unconfirmed players get a link; a site without a reader shows nothing", async ({
-  page,
-}) => {
+test("guests get a link; a site without a reader shows nothing", async ({ page }) => {
   await mockPhotoApi(page, { user: null });
   await open(page);
   await expect(page.getByRole("link", { name: "Log in to use a photo" })).toBeVisible();
-  await mockPhotoApi(page, { user: { ...USER, emailVerified: false } });
-  await page.reload();
-  await expect(page.getByRole("link", { name: "Confirm your email to use a photo" })).toBeVisible();
   await mockPhotoApi(page, { on: false });
   await page.reload();
   await expect(page.getByRole("button", { name: "Publish", exact: false })).toBeVisible();

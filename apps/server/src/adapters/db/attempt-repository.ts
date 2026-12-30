@@ -20,7 +20,7 @@ type AttemptRow = {
 type BoardRow = {
   user_id: string;
   time_ms: number;
-  name: string | null;
+  name: string;
   rank: number;
   total: number;
 };
@@ -85,9 +85,9 @@ export class SqliteAttemptRepository implements AttemptRepository {
       { puzzle: string; viewer: string | null; limit: number }
     >(
       `WITH board AS (
-         SELECT a.user_id, a.time_ms, d.name,
+         SELECT a.user_id, a.time_ms, u.username AS name,
                 ROW_NUMBER() OVER (ORDER BY a.time_ms, a.finished_at, a.user_id) AS rank
-         FROM attempts a LEFT JOIN display_names d ON d.user_id = a.user_id
+         FROM attempts a JOIN users u ON u.id = a.user_id
          WHERE a.puzzle_id = $puzzle AND a.ranked = 1
        ), ${SLICE}`,
     );
@@ -102,9 +102,9 @@ export class SqliteAttemptRepository implements AttemptRepository {
          WHERE area = $area AND level = $level AND ranked = 1
          GROUP BY user_id
        ), board AS (
-         SELECT b.user_id, b.time_ms, d.name,
+         SELECT b.user_id, b.time_ms, u.username AS name,
                 ROW_NUMBER() OVER (ORDER BY b.time_ms, b.finished_at, b.user_id) AS rank
-         FROM best b LEFT JOIN display_names d ON d.user_id = b.user_id
+         FROM best b JOIN users u ON u.id = b.user_id
        ), ${SLICE}`,
     );
   }

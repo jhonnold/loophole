@@ -21,23 +21,49 @@ export class TooManyPendingJobsError extends Error {
   }
 }
 
-/** The email and password don't match an account. Says nothing about which one was wrong. */
+/** The username and password don't match an account. Says nothing about which one was wrong. */
 export class InvalidCredentialsError extends Error {
   constructor() {
-    super("The email or password is wrong.");
+    super("The username or password is wrong.");
     this.name = "InvalidCredentialsError";
   }
 }
 
-/** The sign-up form's CAPTCHA token was refused. */
-export class CaptchaFailedError extends Error {
+/** The password is right, but no admin has approved the account yet. */
+export class AwaitingApprovalError extends Error {
   constructor() {
-    super("The CAPTCHA check failed. Try again.");
-    this.name = "CaptchaFailedError";
+    super(
+      "Your account is still waiting for an admin to approve it. Until then you can play without logging in.",
+    );
+    this.name = "AwaitingApprovalError";
   }
 }
 
-/** An email verification or password reset link is unknown, used or expired. */
+/** As many sign-ups are waiting for an admin as allowed. */
+export class WaitingListFullError extends Error {
+  constructor() {
+    super("Too many people are waiting to be approved right now. Try again in a few days.");
+    this.name = "WaitingListFullError";
+  }
+}
+
+/** The username is reserved. */
+export class UsernameNotAllowedError extends Error {
+  constructor(username: string) {
+    super(`"${username}" can't be used as a username.`);
+    this.name = "UsernameNotAllowedError";
+  }
+}
+
+/** Another player, or a waiting sign-up, already has this username. */
+export class UsernameTakenError extends Error {
+  constructor() {
+    super("That username is taken. Choose another one.");
+    this.name = "UsernameTakenError";
+  }
+}
+
+/** A password reset link is unknown, used or expired. */
 export class InvalidTokenError extends Error {
   constructor() {
     super("This link is invalid or has expired.");
@@ -98,22 +124,6 @@ export class WrongSolutionError extends Error {
   constructor() {
     super("That board is not the solution.");
     this.name = "WrongSolutionError";
-  }
-}
-
-/** The display name is reserved or not allowed. */
-export class InvalidDisplayNameError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "InvalidDisplayNameError";
-  }
-}
-
-/** Another player already shows this display name. */
-export class DisplayNameTakenError extends Error {
-  constructor() {
-    super("Another player already has that name.");
-    this.name = "DisplayNameTakenError";
   }
 }
 

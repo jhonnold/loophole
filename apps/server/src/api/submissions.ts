@@ -27,7 +27,7 @@ const submitRoute = createRoute({
   path: "/api/submissions",
   summary: "Submit a puzzle for publishing",
   description:
-    "The server checks that the puzzle has exactly one solution in the background (PRD FR-27); poll the returned submission until it is no longer pending. Unique puzzles are published at once. Needs a confirmed email.",
+    "The server checks that the puzzle has exactly one solution in the background (PRD FR-27); poll the returned submission until it is no longer pending. Unique puzzles are published at once.",
   security: [{ session: [] }],
   request: {
     body: { required: true, content: { "application/json": { schema: SubmitRequestSchema } } },
@@ -39,7 +39,7 @@ const submitRoute = createRoute({
     },
     400: problemResponse("Invalid request body."),
     401: notLoggedIn,
-    403: problemResponse("Email not confirmed, or sent from another site (CSRF protection)."),
+    403: problemResponse("Sent from another site (CSRF protection)."),
     413: problemResponse("Request body larger than 64 KiB."),
     415: problemResponse("Request body is not JSON."),
     429: problemResponse("Too many submissions; `Retry-After` says when to try again."),
@@ -85,12 +85,6 @@ export function registerSubmissionRoutes(app: OpenAPIHono, deps: SubmissionRoute
   app.openapi(submitRoute, async (c) => {
     const user = await currentUser(c, sessions);
     if (user === null) return problem(c, 401, "Not logged in");
-    // DECISIONS, "What unconfirmed accounts can do".
-    if (user.emailVerifiedAt === null) {
-      return problem(c, 403, "Email not confirmed", {
-        detail: "Confirm your email address before submitting puzzles.",
-      });
-    }
     const { width, height, clues } = c.req.valid("json");
     const record = submissions.submit(user.id, parsePuzzle({ v: 1, width, height, clues }));
     c.header("Location", `/api/submissions/${record.id}`);

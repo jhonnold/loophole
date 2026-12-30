@@ -12,7 +12,7 @@ const STATIC_ROUTES = new Set(["*", "/*"]);
  * Gives every request an id (`X-Request-Id`, passed on from a proxy or made here), runs it in the
  * request context so log lines carry the id, counts it by route template and logs one line when
  * it is answered (with `accessLog`). The line has the method, route template, status and time: no
- * path, query, address or body, so no ids from the URL, tokens or emails reach the log. Health
+ * path, query, address or body, so no ids from the URL, tokens or usernames reach the log. Health
  * checks that pass, and the web app's files that load, aren't logged (the metrics count them).
  */
 export function observe(metrics: ApiMetrics, accessLog: boolean): MiddlewareHandler {

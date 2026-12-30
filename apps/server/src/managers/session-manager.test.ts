@@ -4,6 +4,7 @@ import {
   FakeSessionRepository,
   FakeUserRepository,
   sequentialIds,
+  testUser,
 } from "../test-support/fakes.ts";
 import { hashToken } from "./hash-token.ts";
 import { SessionManager } from "./session-manager.ts";
@@ -12,15 +13,7 @@ function setup() {
   const clock = new FakeClock(1_000);
   const users = new FakeUserRepository();
   for (const id of ["u1", "u2"]) {
-    users.insert({
-      id,
-      email: `${id}@example.com`,
-      passwordHash: "h",
-      hasPassword: true,
-      emailVerifiedAt: null,
-      isAdmin: false,
-      createdAt: 0,
-    });
+    users.insert(testUser(id));
   }
   const repo = new FakeSessionRepository();
   const sessions = new SessionManager({

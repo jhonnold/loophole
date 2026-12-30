@@ -1,5 +1,5 @@
 /**
- * SHA-256 of a random token, as hex. Session and email tokens are stored only as this hash, so a
+ * SHA-256 of a random token, as hex. Session and reset tokens are stored only as this hash, so a
  * leaked database can't be used to log in or reset passwords. A fast hash is enough because the
  * tokens are 256-bit random values, not passwords.
  */

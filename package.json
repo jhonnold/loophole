@@ -23,6 +23,7 @@
     "gen:api": "bun apps/server/scripts/gen-api.ts",
     "check:api": "bun apps/server/scripts/gen-api.ts --check",
     "admin": "bun apps/server/scripts/set-admin.ts",
+    "reset-link": "bun apps/server/scripts/reset-link.ts",
     "bench:jobs": "bun apps/server/scripts/bench-jobs.ts"
   },
   "devDependencies": {

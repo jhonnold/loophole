@@ -6,19 +6,15 @@ import type { Attempt, LeaderboardEntry } from "./api.ts";
  * What a daily puzzle's page shows:
  * - `loading`: who is logged in, or their attempt, isn't known yet.
  * - `error`: the attempt couldn't be read; offer to try again.
- * - `gate`: a confirmed player on the daily's day with no attempt yet: offer a ranked start.
+ * - `gate`: a player on the daily's day with no attempt yet: offer a ranked start.
  * - `ranked`: their attempt is being played; the ranked clock runs.
  * - `solved`: their attempt is finished: the Solved screen.
- * - `unranked`: plain play, for a guest, an unconfirmed account, an earlier day's daily, or a
- *   replay after a ranked solve.
+ * - `unranked`: plain play, for a guest, an earlier day's daily, or a replay after a ranked solve.
  */
 export type DailyMode =
   | { readonly kind: "loading" | "error" | "gate" }
   | { readonly kind: "ranked" | "solved"; readonly attempt: Attempt }
-  | {
-      readonly kind: "unranked";
-      readonly reason: "guest" | "unconfirmed" | "ended" | "replay";
-    };
+  | { readonly kind: "unranked"; readonly reason: "guest" | "ended" | "replay" };
 
 export interface DailyModeInput {
   readonly auth: AuthState;
@@ -33,7 +29,6 @@ export interface DailyModeInput {
 export function dailyMode({ auth, live, attempt, replay }: DailyModeInput): DailyMode {
   if (auth.status === "loading") return { kind: "loading" };
   if (auth.status === "guest") return { kind: "unranked", reason: "guest" };
-  if (!auth.user.emailVerified) return { kind: "unranked", reason: "unconfirmed" };
   if (attempt === undefined) return { kind: "loading" };
   if (attempt === "error") return { kind: "error" };
   if (attempt === null) return live ? { kind: "gate" } : { kind: "unranked", reason: "ended" };
@@ -57,10 +52,9 @@ export function boardRows(entries: readonly LeaderboardEntry[]): BoardRow[] {
   return rows;
 }
 
-/** The name a leaderboard row shows: "You" for the viewer, "Anonymous" for a player without one. */
+/** The name a leaderboard row shows: "You" for the viewer. */
 export function rowName(entry: LeaderboardEntry): string {
-  if (entry.me) return "You";
-  return entry.name ?? "Anonymous";
+  return entry.me ? "You" : entry.name;
 }
 
 /** A daily cover's status line (Home artboard). */

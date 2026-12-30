@@ -1,22 +1,63 @@
 <script lang="ts">
   import {
     type AdminHealth,
+    accounts,
     elapsedText,
     failureText,
     health,
     queueText,
+    type ResetLink,
+    type Signup,
     stockText,
   } from "$lib/admin/index.ts";
   import { auth } from "$lib/auth/index.ts";
+  import { copyText } from "$lib/clipboard.ts";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import { sizeName } from "$lib/daily/days.ts";
   import { type ReportedPuzzle, reports } from "$lib/puzzles/index.ts";
 
+  let waiting: Signup[] | null = $state(null);
+  let waitingError = $state("");
+  let resetName = $state("");
+  let resetError = $state("");
+  let link: ResetLink | null = $state(null);
+  let making = $state(false);
+  let copied = $state(false);
   let items: ReportedPuzzle[] | null = $state(null);
   let error = $state("");
   let report: AdminHealth | null = $state(null);
   let healthError = $state("");
   let checkedAt = $state(Date.now());
+
+  async function loadWaiting() {
+    waitingError = "";
+    waiting = await accounts.waiting();
+    checkedAt = Date.now();
+    if (waiting === null) waitingError = "Couldn't load the sign-ups.";
+  }
+
+  async function answer(action: "approve" | "decline", id: string) {
+    waitingError = "";
+    const result = await accounts[action](id);
+    if (result.ok) waiting = (waiting ?? []).filter((s) => s.id !== id);
+    else {
+      waitingError = result.message;
+      // It may be gone: declined by another admin, or expired.
+      waiting = (await accounts.waiting()) ?? waiting;
+    }
+  }
+
+  async function makeLink(event: SubmitEvent) {
+    event.preventDefault();
+    making = true;
+    resetError = "";
+    link = null;
+    copied = false;
+    const result = await accounts.resetLink(resetName);
+    making = false;
+    if (result.ok) link = result.link;
+    else resetError = result.message;
+  }
 
   async function loadHealth() {
     healthError = "";
@@ -39,6 +80,7 @@
 
   $effect(() => {
     if ($auth.status === "user" && $auth.user.isAdmin && items === null) {
+      loadWaiting();
       load();
       loadHealth();
     }
@@ -51,8 +93,9 @@
 
 <SiteHeader />
 
-<!-- The admins' page: system health (PRD §5) and reported puzzles that are still published
-     (FR-28). States are written in words, never shown by colour alone (NFR-5). -->
+<!-- The admins' page: players waiting for approval (FR-19), password reset links (FR-20), system
+     health (PRD §5) and reported puzzles that are still published (FR-28). States are written in
+     words, never shown by colour alone (NFR-5). -->
 <main class="auth">
   <h1>Admin</h1>
   {#if $auth.status === "loading"}
@@ -60,6 +103,53 @@
   {:else if $auth.status === "guest" || !$auth.user.isAdmin}
     <p>Admins only.</p>
   {:else}
+    <section aria-labelledby="waiting-heading">
+      <h2 id="waiting-heading">Waiting for approval</h2>
+      {#if waiting === null}
+        <p role="status">{waitingError || "Loading…"}</p>
+      {:else}
+        {#if waitingError}<p class="error" role="alert">{waitingError}</p>{/if}
+        {#if waiting.length === 0}
+          <p>No one is waiting.</p>
+        {/if}
+        <ul class="cards">
+          {#each waiting as s (s.id)}
+            <li>
+              <p><b>{s.username}</b> · asked {elapsedText(s.createdAt, checkedAt)} ago</p>
+              <div class="actions">
+                <button type="button" class="primary" aria-label="Approve {s.username}" onclick={() => answer("approve", s.id)}>Approve</button>
+                <button type="button" class="danger" aria-label="Decline {s.username}" onclick={() => answer("decline", s.id)}>Decline</button>
+              </div>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+
+    <section aria-labelledby="reset-heading">
+      <h2 id="reset-heading">Reset a password</h2>
+      <p>Makes a link that sets a new password once. Check that it's really them, then send it yourself.</p>
+      <form onsubmit={makeLink}>
+        <label>
+          Username
+          <input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="64" bind:value={resetName} />
+        </label>
+        {#if resetError}<p class="error" role="alert">{resetError}</p>{/if}
+        <button class="secondary" type="submit" disabled={making}>Make a link</button>
+      </form>
+      {#if link !== null}
+        {@const url = link.url}
+        <div class="done" role="status">
+          <p>
+            For <b>{link.username}</b>, until {new Date(link.expiresAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}.
+            It isn't shown again, and any earlier link has stopped working.
+          </p>
+          <input readonly value={url} aria-label="Reset link" onfocus={(e) => e.currentTarget.select()} />
+          <button type="button" class="secondary" onclick={async () => (copied = await copyText(url))}>{copied ? "Copied" : "Copy link"}</button>
+        </div>
+      {/if}
+    </section>
+
     <section aria-labelledby="health-heading">
       <h2 id="health-heading">System health</h2>
       {#if report === null}
@@ -112,7 +202,7 @@
         {#if items.length === 0}
           <p>No open reports.</p>
         {/if}
-        <ul class="reports">
+        <ul class="cards">
           {#each items as item (item.puzzleId)}
             <li>
               <p>
@@ -138,7 +228,7 @@
 </main>
 
 <style>
-  .reports {
+  .cards {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -147,11 +237,21 @@
     gap: 14px;
   }
 
-  .reports > li {
+  .cards > li {
     padding: 12px 14px;
     border: 2px solid var(--ink);
     border-radius: 6px;
     background: var(--sheet);
+  }
+
+  .done {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .done p {
+    margin: 0;
   }
 
   .reasons {

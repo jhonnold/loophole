@@ -51,7 +51,7 @@ export class PrometheusApiMetrics implements ApiMetrics, PhotoImportMetrics {
     });
     this.#authFailures = new Counter({
       name: "loophole_auth_failures_total",
-      help: "Refused logins, CAPTCHA checks, mailed links and cross-site requests, by reason.",
+      help: "Refused logins, bots' sign-ups, reset links and cross-site requests, by reason.",
       labelNames: ["reason"],
       registers,
     });

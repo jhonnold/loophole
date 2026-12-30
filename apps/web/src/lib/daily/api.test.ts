@@ -76,12 +76,12 @@ describe("createDailyApi", () => {
 
   test("a refused action carries its status and the server's reason", async () => {
     const { api } = apiFor(() =>
-      json(409, { type: "about:blank", title: "Name taken", status: 409, detail: "Taken." }),
+      json(409, { type: "about:blank", title: "Daily is over", status: 409, detail: "Over." }),
     );
-    expect(await api.setDisplayName("u1", "tsuru")).toEqual({
+    expect(await api.start("u1", "d7")).toEqual({
       ok: false,
       status: 409,
-      message: "Taken.",
+      message: "Over.",
     });
     const down = apiFor(() => {
       throw new TypeError("Failed to fetch");

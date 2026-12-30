@@ -11,13 +11,12 @@ import {
   verify,
 } from "@loophole/core";
 import { type APIRequestContext, type Browser, expect, type Page, test } from "@playwright/test";
+import { garageRuns, logInPlayer, NEEDS_GARAGE, newPlayer } from "./accounts.ts";
 import { board, boardView, edgePoint, lines } from "./board.ts";
-import { canSignUp, mailedLink, reachable } from "./mailpit.ts";
 
 // One test per user story in PRD §6, each as a new visitor or a new account, against the real
-// API, worker, database, blob store and mail (playwright.stories.config.ts).
+// API, worker, database and blob store (playwright.stories.config.ts).
 
-const PASSWORD = "hunter22-e2e";
 const PHONE = { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true };
 const DESKTOP = { viewport: { width: 1280, height: 800 } };
 
@@ -25,34 +24,8 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
 test.describe.configure({ timeout: 90_000 });
 
 test.beforeAll(async () => {
-  test.skip(
-    !(await canSignUp()) || !(await reachable("http://localhost:3903/health")),
-    "needs Mailpit and Garage (docker compose up -d, scripts/garage-init.sh) and access to challenges.cloudflare.com",
-  );
+  test.skip(!(await garageRuns()), NEEDS_GARAGE);
 });
-
-/** Signs up through the API and, unless `confirm` is false, confirms the email from Mailpit. */
-async function newAccount(request: APIRequestContext, confirm = true): Promise<string> {
-  const email = `story-${crypto.randomUUID()}@loophole.test`;
-  const res = await request.post("/api/auth/signup", {
-    data: { email, password: PASSWORD, captchaToken: "XXXX.DUMMY.TOKEN.XXXX" },
-  });
-  expect(res.status()).toBe(204);
-  if (confirm) {
-    const token = new URLSearchParams((await mailedLink(email)).split("#")[1]).get("token");
-    expect((await request.post("/api/auth/verify-email", { data: { token } })).status()).toBe(204);
-  }
-  return email;
-}
-
-/** Logs in through the login page, as a player would. */
-async function logIn(page: Page, email: string) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("link", { name: "Account" })).toBeVisible();
-}
 
 /** Today's daily puzzle of `size`, once the worker has generated it. */
 async function todaysDaily(request: APIRequestContext, size: number) {
@@ -152,12 +125,11 @@ test("as a player, I can leave a puzzle and resume it on another device", async 
   request,
 }) => {
   const id = await generatedPuzzle(request);
-  // Saving progress doesn't need a confirmed email.
-  const email = await newAccount(request, false);
+  const username = await newPlayer(request);
   const grid = createGrid(5, 5);
 
   const phone = await newPage(browser, PHONE);
-  await logIn(phone, email);
+  await logInPlayer(phone, username);
   await phone.goto(`/play/${id}`);
   await expect(board(phone)).toHaveAttribute("tabindex", "0");
   const saved = phone.waitForResponse(
@@ -169,7 +141,7 @@ test("as a player, I can leave a puzzle and resume it on another device", async 
   await phone.context().close();
 
   const laptop = await newPage(browser, DESKTOP);
-  await logIn(laptop, email);
+  await logInPlayer(laptop, username);
   await laptop.getByRole("link", { name: /^Practice · \w+ 5×5 \d\d:\d\d$/ }).click();
   await expect(laptop).toHaveURL(`/play/${id}`);
   await expect(lines(laptop)).toHaveCount(1);
@@ -212,10 +184,10 @@ test("as a player, I can see how my solve time ranks among puzzles of the same s
   request,
 }) => {
   const page = await newPage(browser, PHONE);
-  const email = await newAccount(page.request);
+  const username = await newPlayer(page.request);
   const { id, day } = await todaysDaily(request, 5);
   const { puzzle, lineEdges } = await solvedFromClues(request, id);
-  await logIn(page, email);
+  await logInPlayer(page, username);
   await page.goto(`/daily/${day}/5`);
   await page.getByRole("button", { name: "Start" }).click();
   await expect(board(page)).toBeVisible();
@@ -234,8 +206,8 @@ test("as a creator, I can enter clues and be told if the puzzle is unique, has n
   browser,
 }) => {
   const page = await newPage(browser, DESKTOP);
-  const email = await newAccount(page.request);
-  await logIn(page, email);
+  const username = await newPlayer(page.request);
+  await logInPlayer(page, username);
   const openDraft = async (draft: object) => {
     await page.evaluate(
       (text) => localStorage.setItem("loophole:editor-draft", text),
@@ -279,10 +251,10 @@ test("as a player, I can play today's daily puzzle and keep a streak", async ({
   request,
 }) => {
   const page = await newPage(browser, DESKTOP);
-  const email = await newAccount(page.request);
+  const username = await newPlayer(page.request);
   const { id } = await todaysDaily(request, 10);
   const { puzzle, lineEdges } = await solvedFromClues(request, id);
-  await logIn(page, email);
+  await logInPlayer(page, username);
   await page.goto("/");
   await expect(page.getByLabel("Streak")).toContainText("0 day streak");
   const covers = page.getByRole("list", { name: "Today's daily puzzles" });

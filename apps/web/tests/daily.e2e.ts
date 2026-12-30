@@ -204,7 +204,7 @@ test.describe("Solved screen (Solved artboard, FR-23, FR-24)", () => {
     const rows = page.getByRole("listitem");
     await expect(rows.filter({ hasText: "kuroneko" })).toContainText("01:12");
     await expect(rows.filter({ hasText: "You" })).toContainText("214");
-    await expect(rows.filter({ hasText: "Anonymous" })).toContainText("213");
+    await expect(rows.filter({ hasText: "bamboo" })).toContainText("213");
     await expect(page.getByRole("link", { name: /Next: Regular 10×10/ })).toHaveAttribute(
       "href",
       `/daily/${TODAY}/10`,

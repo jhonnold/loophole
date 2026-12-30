@@ -4,8 +4,8 @@ import type { ProgressRecord } from "../domain.ts";
 import type { ProgressManager } from "../managers/progress-manager.ts";
 import type { SessionManager } from "../managers/session-manager.ts";
 import type { RateLimiter, RateRule } from "../ports.ts";
-import { tooManyRequests } from "./accounts.ts";
-import { problem, problemResponse } from "./problem.ts";
+import { pathUser } from "./path-user.ts";
+import { problemResponse } from "./problem.ts";
 import {
   ProgressListQuerySchema,
   ProgressListSchema,
@@ -15,7 +15,6 @@ import {
   SaveProgressResultSchema,
   UserProgressParamSchema,
 } from "./progress-schemas.ts";
-import { currentUser } from "./session-cookie.ts";
 
 export interface ProgressRouteDeps {
   readonly progress: ProgressManager;
@@ -120,25 +119,8 @@ const deleteRoute = createRoute({
 export function registerProgressRoutes(app: OpenAPIHono, deps: ProgressRouteDeps): void {
   const { progress, sessions, limiter } = deps;
 
-  /**
-   * The logged-in user when the path names them, or the error response to send. Naming the user
-   * in the path means a page that still thinks someone else is logged in (after a login in another
-   * tab) gets a 403 instead of reading or writing the new account's progress.
-   */
-  async function owner(c: Context, userId: string) {
-    const user = await currentUser(c, sessions);
-    if (user === null) return { error: problem(c, 401, "Not logged in") };
-    if (user.id !== userId) {
-      return {
-        error: problem(c, 403, "Logged in as someone else", {
-          detail: "This progress belongs to another account. Reload the page.",
-        }),
-      };
-    }
-    const decision = limiter.hit(`progress:${user.id}`, PROGRESS_LIMIT);
-    if (!decision.allowed) return { error: tooManyRequests(c, decision.retryAfterMs) };
-    return { user };
-  }
+  const owner = (c: Context, userId: string) =>
+    pathUser(c, { sessions, limiter }, userId, "progress", PROGRESS_LIMIT);
 
   app.openapi(listRoute, async (c) => {
     const { userId } = c.req.valid("param");

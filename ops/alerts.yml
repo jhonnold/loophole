@@ -65,7 +65,7 @@ groups:
         expr: increase(loophole_rate_limit_evictions_total[10m]) > 0
         labels: { severity: info }
         annotations:
-          summary: "The rate limiter is evicting counters: a flood of distinct clients or emails."
+          summary: "The rate limiter is evicting counters: a flood of distinct clients or usernames."
 
       - alert: AuthFailuresHigh
         expr: sum(rate(loophole_auth_failures_total[5m])) > 1

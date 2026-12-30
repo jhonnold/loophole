@@ -15,14 +15,13 @@ describe("openDatabase and migrate", () => {
       .all()
       .map((r) => r.name);
     expect(tables).toEqual([
-      "account_tokens",
       "attempts",
       "dailies",
-      "display_names",
       "jobs",
       "progress",
       "puzzles",
       "reports",
+      "reset_tokens",
       "schema_migrations",
       "sessions",
       "submissions",
@@ -45,6 +44,7 @@ describe("openDatabase and migrate", () => {
       { version: 10 },
       { version: 11 },
       { version: 12 },
+      { version: 13 },
     ]);
   });
 
@@ -81,6 +81,31 @@ describe("openDatabase and migrate", () => {
         .query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table'")
         .all();
       expect(tables.map((r) => r.name)).toEqual(["schema_migrations"]);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  test("a migration may rebuild a table others refer to, but not leave rows without a parent", () => {
+    const dir = mkdtempSync(join(tmpdir(), "loophole-migrations-"));
+    try {
+      writeFileSync(
+        join(dir, "1_tables.sql"),
+        "CREATE TABLE p (id INTEGER PRIMARY KEY); CREATE TABLE c (p INTEGER REFERENCES p (id) ON DELETE CASCADE); INSERT INTO p VALUES (1); INSERT INTO c VALUES (1);",
+      );
+      writeFileSync(
+        join(dir, "2_rebuild.sql"),
+        "CREATE TABLE p2 (id INTEGER PRIMARY KEY); INSERT INTO p2 SELECT id FROM p; DROP TABLE p; ALTER TABLE p2 RENAME TO p;",
+      );
+      const db = new Database(":memory:", { strict: true });
+      db.run("PRAGMA foreign_keys = ON");
+      migrate(db, dir);
+      expect(db.query("SELECT p FROM c").all()).toEqual([{ p: 1 }]);
+
+      writeFileSync(join(dir, "3_orphan.sql"), "DELETE FROM p;");
+      expect(() => migrate(db, dir)).toThrow(/3_orphan\.sql leaves rows/);
+      expect(db.query("SELECT id FROM p").all()).toEqual([{ id: 1 }]); // rolled back
+      expect(db.query("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
     } finally {
       rmSync(dir, { recursive: true });
     }

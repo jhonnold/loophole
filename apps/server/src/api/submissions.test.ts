@@ -12,11 +12,10 @@ import { accountDeps } from "../test-support/accounts.ts";
 import { dailyDeps } from "../test-support/daily.ts";
 import { FakeClock, sequentialIds } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
+import { expectProblem, sender, sessionCookie } from "../test-support/http.ts";
 import { sqliteProgress } from "../test-support/progress.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
 import { createApp } from "./app.ts";
-import type { Problem } from "./problem.ts";
-import { SESSION_COOKIE } from "./session-cookie.ts";
 
 const UNIQUE = { width: 2, height: 2, clues: "2222" };
 
@@ -47,38 +46,13 @@ function setup() {
     ...deps,
   });
 
-  /** A request as the web app sends it: JSON, same origin, with an optional session cookie. */
-  const send = (
-    method: string,
-    path: string,
-    body?: unknown,
-    options: { cookie?: string; headers?: Record<string, string> } = {},
-  ) => {
-    const headers: Record<string, string> = { "Sec-Fetch-Site": "same-origin", ...options.headers };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
-    if (options.cookie !== undefined) headers.Cookie = `${SESSION_COOKIE}=${options.cookie}`;
-    return app.request(path, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  };
+  const send = sender(app);
 
-  /** Signs up and logs in; confirms the email unless told not to. Returns the session cookie. */
-  const player = async (
-    email: string,
-    options: { confirmed?: boolean; admin?: boolean } = {},
-  ): Promise<string> => {
-    await send("POST", "/api/auth/signup", { email, password: "hunter22", captchaToken: "c" });
-    if (options.confirmed ?? true) {
-      const token = deps.mailer.sent.at(-1)?.text.match(/#token=(\S+)/)?.[1];
-      await send("POST", "/api/auth/verify-email", { token });
-    }
-    if (options.admin) deps.users.setAdmin(email, true);
-    const res = await send("POST", "/api/auth/login", { email, password: "hunter22" });
-    const cookie = res.headers.getSetCookie().find((c) => c.startsWith(`${SESSION_COOKIE}=`));
-    if (cookie === undefined) throw new Error("not logged in");
-    return cookie.split(";")[0].slice(SESSION_COOKIE.length + 1);
+  /** Adds an account and logs it in. Returns the session cookie. */
+  const player = async (username: string, options: { admin?: boolean } = {}): Promise<string> => {
+    deps.addAccount(username, options);
+    const res = await send("POST", "/api/auth/login", { username, password: "hunter22" });
+    return sessionCookie(res);
   };
 
   const savePuzzle = (id: string, clues = [2, 2, 2, 2]) =>
@@ -91,18 +65,10 @@ function setup() {
   return { app, clock, queue, send, player, savePuzzle };
 }
 
-async function expectProblem(res: Response, status: number, title?: string): Promise<Problem> {
-  expect(res.status).toBe(status);
-  expect(res.headers.get("Content-Type")).toStartWith("application/problem+json");
-  const body = (await res.json()) as Problem;
-  if (title !== undefined) expect(body.title).toBe(title);
-  return body;
-}
-
 describe("POST /api/submissions", () => {
   test("queues the puzzle's verification and answers 202 with the pending submission", async () => {
     const { send, player, queue } = setup();
-    const cookie = await player("ann@example.com");
+    const cookie = await player("ann");
     const res = await send("POST", "/api/submissions", UNIQUE, { cookie });
     expect(res.status).toBe(202);
     expect(res.headers.get("Location")).toBe("/api/submissions/s-1");
@@ -119,20 +85,14 @@ describe("POST /api/submissions", () => {
     expect(queue.get("j-1")).toMatchObject({ kind: "verify", input: { submissionId: "s-1" } });
   });
 
-  test("needs a login (401) and a confirmed email (403)", async () => {
-    const { send, player } = setup();
+  test("needs a login (401)", async () => {
+    const { send } = setup();
     await expectProblem(await send("POST", "/api/submissions", UNIQUE), 401);
-    const cookie = await player("bob@example.com", { confirmed: false });
-    await expectProblem(
-      await send("POST", "/api/submissions", UNIQUE, { cookie }),
-      403,
-      "Email not confirmed",
-    );
   });
 
   test("is refused from another site (CSRF)", async () => {
     const { send, player } = setup();
-    const cookie = await player("ann@example.com");
+    const cookie = await player("ann");
     const res = await send("POST", "/api/submissions", UNIQUE, {
       cookie,
       headers: { "Sec-Fetch-Site": "cross-site" },
@@ -142,7 +102,7 @@ describe("POST /api/submissions", () => {
 
   test("validates the size and clues", async () => {
     const { send, player } = setup();
-    const cookie = await player("ann@example.com");
+    const cookie = await player("ann");
     for (const body of [
       { width: 2, height: 2, clues: "222" },
       { width: 2, height: 2, clues: "22x2" },
@@ -156,7 +116,7 @@ describe("POST /api/submissions", () => {
 
   test("answers 429 with Retry-After past the account's limit", async () => {
     const { send, player } = setup();
-    const cookie = await player("ann@example.com");
+    const cookie = await player("ann");
     for (let i = 0; i < SUBMISSIONS_PER_ACCOUNT.limit; i++) {
       // Distinct clues each time, so none is a duplicate decided without a job.
       const clues = i.toString(4).padStart(4, ".").slice(-4);
@@ -171,7 +131,7 @@ describe("POST /api/submissions", () => {
   test("clues that are already published come back published as a duplicate", async () => {
     const { send, player, savePuzzle } = setup();
     await savePuzzle("p1");
-    const cookie = await player("ann@example.com");
+    const cookie = await player("ann");
     const res = await send("POST", "/api/submissions", UNIQUE, { cookie });
     expect(await res.json()).toMatchObject({
       status: "published",
@@ -184,8 +144,8 @@ describe("POST /api/submissions", () => {
 describe("GET /api/submissions", () => {
   test("lists and reads only the player's own submissions", async () => {
     const { send, player } = setup();
-    const ann = await player("ann@example.com");
-    const bob = await player("bob@example.com");
+    const ann = await player("ann");
+    const bob = await player("bob");
     await send("POST", "/api/submissions", UNIQUE, { cookie: ann });
     const list = (await (
       await send("GET", "/api/submissions", undefined, { cookie: ann })
@@ -206,8 +166,8 @@ describe("reports and unpublishing", () => {
   test("a logged-in player reports a published puzzle; admins list, dismiss and unpublish", async () => {
     const { send, player, savePuzzle } = setup();
     await savePuzzle("p1");
-    const ann = await player("ann@example.com", { confirmed: false });
-    const admin = await player("root@example.com", { admin: true });
+    const ann = await player("ann");
+    const admin = await player("root", { admin: true });
 
     const report = await send(
       "POST",
@@ -255,8 +215,8 @@ describe("reports and unpublishing", () => {
   test("a submission whose puzzle is unpublished reads as removed, with no link, to its creator", async () => {
     const { send, player, savePuzzle } = setup();
     await savePuzzle("p1");
-    const ann = await player("ann@example.com");
-    const admin = await player("root@example.com", { admin: true });
+    const ann = await player("ann");
+    const admin = await player("root", { admin: true });
     const duplicate = await send("POST", "/api/submissions", UNIQUE, { cookie: ann });
     expect(await duplicate.json()).toMatchObject({
       id: "s-1",
@@ -279,7 +239,7 @@ describe("reports and unpublishing", () => {
     const { send, player, savePuzzle } = setup();
     await savePuzzle("p1");
     await expectProblem(await send("POST", "/api/puzzles/p1/report", { reason: "x" }), 401);
-    const ann = await player("ann@example.com");
+    const ann = await player("ann");
     for (const body of [{ reason: "   " }, { reason: "x".repeat(501) }, {}]) {
       await expectProblem(await send("POST", "/api/puzzles/p1/report", body, { cookie: ann }), 400);
     }
@@ -299,8 +259,8 @@ describe("reports and unpublishing", () => {
   test("admin routes refuse guests (401), players (403) and other sites (403)", async () => {
     const { send, player, savePuzzle } = setup();
     await savePuzzle("p1");
-    const ann = await player("ann@example.com");
-    const admin = await player("root@example.com", { admin: true });
+    const ann = await player("ann");
+    const admin = await player("root", { admin: true });
     const routes = [
       ["GET", "/api/admin/reports"],
       ["POST", "/api/admin/puzzles/p1/unpublish"],

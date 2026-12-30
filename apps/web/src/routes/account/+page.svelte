@@ -3,51 +3,16 @@
   import { auth } from "$lib/auth/index.ts";
   import GuestImport from "$lib/components/GuestImport.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
-  import { daily } from "$lib/daily/index.ts";
   import { submissions } from "$lib/editor/index.ts";
   import { type Submission, verdictText } from "$lib/editor/submit.ts";
   import { forgetAccount, forgetSyncedProgress } from "$lib/sync/index.ts";
 
-  let resent = $state(false);
-  // The password, or the email for an account without one (once made through single sign-on).
-  let confirmation = $state("");
+  let password = $state("");
   let error = $state("");
   let logOutError = $state("");
   let busy = $state(false);
   let mine: Submission[] | null = $state(null);
   let mineFailed = $state(false);
-  // The name shown on leaderboards: undefined until loaded.
-  let displayName: string | null | undefined = $state(undefined);
-  let nameDraft = $state("");
-  let nameError = $state("");
-  let nameSaved = $state(false);
-  let nameBusy = $state(false);
-
-  $effect(() => {
-    if ($auth.status === "user" && displayName === undefined) {
-      daily.displayName($auth.user.id).then((result) => {
-        displayName = result.ok ? result.value : null;
-        nameDraft = displayName ?? "";
-      });
-    }
-  });
-
-  async function saveName(event: SubmitEvent | null, userId: string, name: string | null) {
-    event?.preventDefault();
-    nameBusy = true;
-    nameError = "";
-    nameSaved = false;
-    const result = await daily.setDisplayName(userId, name);
-    nameBusy = false;
-    if (!result.ok) {
-      nameError = result.message;
-      return;
-    }
-    displayName = result.value;
-    nameDraft = result.value ?? "";
-    nameSaved = true;
-  }
-
   // The player's submitted puzzles and their verdicts (PRD FR-27).
   $effect(() => {
     if ($auth.status === "user" && mine === null) {
@@ -58,11 +23,6 @@
     }
   });
 
-  async function resend(email: string) {
-    const result = await auth.resendVerification(email);
-    if (result.ok) resent = true;
-  }
-
   async function logOut(userId: string) {
     logOutError = "";
     const result = await auth.logOut();
@@ -72,13 +32,11 @@
     } else logOutError = result.message;
   }
 
-  async function deleteAccount(event: SubmitEvent, userId: string, hasPassword: boolean) {
+  async function deleteAccount(event: SubmitEvent, userId: string) {
     event.preventDefault();
     busy = true;
     error = "";
-    const result = await auth.deleteAccount(
-      hasPassword ? { password: confirmation } : { email: confirmation },
-    );
+    const result = await auth.deleteAccount(password);
     busy = false;
     if (result.ok) {
       forgetAccount(userId);
@@ -101,46 +59,12 @@
     <p>You're not logged in. <a href="/login">Log in</a> or <a href="/signup">sign up</a>.</p>
   {:else}
     {@const user = $auth.user}
-    <p>Logged in as <b>{user.email}</b>.</p>
-    {#if !user.emailVerified}
-      {#if resent}
-        <p class="done" role="status">A new confirmation link is on its way to {user.email}.</p>
-      {:else}
-        <p>
-          Your email isn't confirmed yet. You can play as usual; confirming it will let you submit
-          puzzles, play daily puzzles ranked and appear on leaderboards.
-        </p>
-        <button class="secondary" type="button" onclick={() => resend(user.email)}>Send a new link</button>
-      {/if}
-    {/if}
+    <p>Logged in as <b>{user.username}</b>. Leaderboards and puzzles you publish show this name.</p>
     <GuestImport />
     <p><button class="primary" type="button" onclick={() => logOut(user.id)}>Log out</button></p>
     {#if logOutError}<p class="error" role="alert">{logOutError}</p>{/if}
     <p><a href="/settings">Settings: theme, crosses and mistakes</a></p>
-    {#if user.isAdmin}<p><a href="/admin">Admin: system health and reported puzzles</a></p>{/if}
-
-    <section class="part" aria-labelledby="name">
-      <h2 id="name">Name on leaderboards</h2>
-      <p>
-        Leaderboards show this name next to your times, for anyone to see. Without one you're listed as
-        Anonymous.
-      </p>
-      {#if displayName !== undefined}
-        <form onsubmit={(e) => saveName(e, user.id, nameDraft)}>
-          <label>
-            Name
-            <input type="text" autocomplete="nickname" required minlength="3" maxlength="20" bind:value={nameDraft} />
-            <span class="hint">3 to 20 of A–Z, 0–9, _ . or -, with a letter or digit</span>
-          </label>
-          {#if nameError}<p class="error" role="alert">{nameError}</p>{/if}
-          {#if nameSaved}<p class="done" role="status">Saved.</p>{/if}
-          <button class="primary" type="submit" disabled={nameBusy}>Save name</button>
-          {#if displayName !== null}
-            <button class="secondary" type="button" disabled={nameBusy} onclick={() => saveName(null, user.id, null)}>Remove my name</button>
-          {/if}
-        </form>
-      {/if}
-    </section>
+    {#if user.isAdmin}<p><a href="/admin">Admin: new players, reset links, system health and reports</a></p>{/if}
 
     <section class="part" aria-labelledby="mine-h">
       <h2 id="mine-h">Your puzzles</h2>
@@ -170,23 +94,16 @@
     <section class="part" aria-labelledby="delete-h">
       <h2 id="delete-h">Delete account</h2>
       <p>
-        This removes your email, password and everything saved for your account, for good, including
-        your times and name on the leaderboards and this browser's copy of your progress. Puzzles you
+        This removes your username, password and everything saved for your account, for good, including
+        your times on the leaderboards and this browser's copy of your progress. Puzzles you
         published stay up for others to play, no longer linked to you. Progress you saved here without
         an account stays.
       </p>
-      <form onsubmit={(e) => deleteAccount(e, user.id, user.hasPassword)}>
-        {#if user.hasPassword}
-          <label>
-            Password
-            <input type="password" autocomplete="current-password" required maxlength="128" bind:value={confirmation} />
-          </label>
-        {:else}
-          <label>
-            Type your email to confirm
-            <input type="email" autocomplete="off" required maxlength="254" bind:value={confirmation} />
-          </label>
-        {/if}
+      <form onsubmit={(e) => deleteAccount(e, user.id)}>
+        <label>
+          Password
+          <input type="password" autocomplete="current-password" required maxlength="128" bind:value={password} />
+        </label>
         {#if error}<p class="error" role="alert">{error}</p>{/if}
         <button class="danger" type="submit" disabled={busy}>Delete my account</button>
       </form>

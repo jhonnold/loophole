@@ -1,33 +1,35 @@
 import { describe, expect, test } from "bun:test";
-import { MemoryMailer } from "../adapters/mail/memory-mailer.ts";
 import { MemoryRateLimiter } from "../adapters/rate-limiter.ts";
 import {
-  FakeAccountTokenRepository,
-  FakeCaptcha,
   FakeClock,
+  FakeResetTokenRepository,
   FakeSessionRepository,
   FakeUserRepository,
   fakePasswordHasher,
   sequentialIds,
+  testUser,
 } from "../test-support/fakes.ts";
 import {
   AccountManager,
-  normalizeEmail,
+  MAX_WAITING,
+  REQUEST_TTL_MS,
+  REQUESTS_PER_ADDRESS,
   RESET_TOKEN_TTL_MS,
-  VERIFY_TOKEN_TTL_MS,
 } from "./account-manager.ts";
 import {
-  CaptchaFailedError,
+  AwaitingApprovalError,
   InvalidCredentialsError,
   InvalidTokenError,
   RateLimitedError,
+  UsernameNotAllowedError,
+  UsernameTakenError,
+  WaitingListFullError,
 } from "./errors.ts";
 import { SessionManager } from "./session-manager.ts";
 
-function setup() {
+function setup(passwords = fakePasswordHasher) {
   const clock = new FakeClock(1_000_000);
   const users = new FakeUserRepository();
-  const tokens = new FakeAccountTokenRepository();
   const sessions = new SessionManager({
     sessions: new FakeSessionRepository(),
     users,
@@ -35,279 +37,312 @@ function setup() {
     newToken: sequentialIds("session"),
     ttlMs: 60_000,
   });
-  const mailer = new MemoryMailer();
-  const captcha = new FakeCaptcha();
   const accounts = new AccountManager({
     users,
-    tokens,
+    tokens: new FakeResetTokenRepository(),
     sessions,
-    passwords: fakePasswordHasher,
-    captcha,
-    mailer,
+    passwords,
     limiter: new MemoryRateLimiter(clock),
     clock,
     newId: sequentialIds("u"),
-    newToken: sequentialIds("mailed"),
+    newToken: sequentialIds("link"),
     publicUrl: "http://web.test",
   });
-  const signUp = (email = " Ann@Example.com", password = "hunter22") =>
-    accounts.signUp({ email, password, captchaToken: "cap", remoteIp: "203.0.113.5" });
-  return { clock, users, tokens, sessions, mailer, captcha, accounts, signUp };
-}
-
-/** The token from the link in the last mail. */
-function lastLinkToken(mailer: MemoryMailer): string {
-  const match = mailer.sent.at(-1)?.text.match(/#token=(\S+)/);
-  if (!match) throw new Error("no link in the last mail");
-  return match[1];
-}
-
-describe("AccountManager sign-up and verification", () => {
-  test("normalizeEmail trims and lower-cases", () => {
-    expect(normalizeEmail("  Ann@Example.COM ")).toBe("ann@example.com");
-  });
-
-  test("signUp stores an unverified user with a hashed password and mails a link", async () => {
-    const { users, mailer, captcha, signUp } = setup();
-    await signUp();
-    expect(captcha.calls).toEqual([{ token: "cap", remoteIp: "203.0.113.5" }]);
-    expect(users.get("u-1")).toEqual({
-      id: "u-1",
-      email: "ann@example.com",
-      passwordHash: "hashed:hunter22",
-      hasPassword: true,
-      emailVerifiedAt: null,
-      isAdmin: false,
-      createdAt: 1_000_000,
+  const signUp = (username = "Ann", address = "203.0.113.5") =>
+    accounts.signUp({ username, password: "hunter22", address });
+  const logIn = (
+    username = "Ann",
+    password = "hunter22",
+    options: { address?: string; previousToken?: string } = {},
+  ) =>
+    accounts.logIn({
+      username,
+      password,
+      address: options.address ?? "203.0.113.5",
+      previousToken: options.previousToken ?? null,
     });
-    expect(mailer.sent).toHaveLength(1);
-    expect(mailer.sent[0].to).toBe("ann@example.com");
-    expect(mailer.sent[0].subject).toBe("Confirm your email for Loophole");
-    expect(mailer.sent[0].text).toContain("http://web.test/verify-email#token=mailed-1");
-  });
+  /** Adds the approved account "Ann" with the id "ann". */
+  const addAnn = () => users.insert(testUser("ann", { username: "Ann" }));
+  return { clock, users, sessions, accounts, signUp, logIn, addAnn };
+}
 
-  test("a failed CAPTCHA stores and mails nothing", async () => {
-    const { users, mailer, captcha, signUp } = setup();
-    captcha.ok = false;
-    await expect(signUp()).rejects.toBeInstanceOf(CaptchaFailedError);
-    expect(users.users.size).toBe(0);
-    expect(mailer.sent).toHaveLength(0);
-  });
+/** The token in a reset link made for `username`. */
+async function linkToken(accounts: AccountManager, username = "Ann"): Promise<string> {
+  const link = await accounts.createResetLink(username);
+  if (link === null) throw new Error("no link");
+  return link.url.split("#token=")[1];
+}
 
-  test("signing up with a taken email changes nothing and mails the owner a note", async () => {
-    const { users, mailer, signUp } = setup();
+describe("AccountManager sign-up", () => {
+  test("stores a waiting user with a hashed password", async () => {
+    const { users, accounts, signUp } = setup();
     await signUp();
-    await signUp("ann@example.com", "other-password");
+    expect(accounts.listRequests()).toEqual([
+      {
+        id: "u-1",
+        username: "Ann",
+        passwordHash: "hashed:hunter22",
+        approvedAt: null,
+        isAdmin: false,
+        createdAt: 1_000_000,
+      },
+    ]);
     expect(users.users.size).toBe(1);
-    expect(users.get("u-1")?.passwordHash).toBe("hashed:hunter22");
-    expect(mailer.sent.at(-1)).toMatchObject({
-      to: "ann@example.com",
-      subject: "You already have a Loophole account",
-    });
-    expect(mailer.sent.at(-1)?.text).toContain("http://web.test/forgot-password");
-    expect(mailer.sent.at(-1)?.text).not.toContain("#token=");
   });
 
-  test("verifyEmail marks the email verified, once", async () => {
-    const { clock, users, mailer, accounts, signUp } = setup();
+  test("refuses a name a player or a waiting sign-up has, ignoring case, and keeps theirs", async () => {
+    const { users, signUp, addAnn } = setup();
+    addAnn();
+    await expect(signUp("ANN")).rejects.toBeInstanceOf(UsernameTakenError);
+    await signUp("bob");
+    await expect(signUp("Bob")).rejects.toBeInstanceOf(UsernameTakenError);
+    expect([...users.users.values()].map((u) => u.username)).toEqual(["Ann", "bob"]);
+  });
+
+  test("refuses names that would pass for staff or mislead on a leaderboard", async () => {
+    const { users, signUp } = setup();
+    for (const name of ["You", "Anonymous", "Admin", "the-admin", "Loophole", "official.one"]) {
+      await expect(signUp(name)).rejects.toBeInstanceOf(UsernameNotAllowedError);
+    }
+    expect(users.users.size).toBe(0);
+  });
+
+  test("puts 3 sign-ups a day per address on the list; refused ones don't count", async () => {
+    const { clock, signUp } = setup();
+    for (let i = 0; i < REQUESTS_PER_ADDRESS.limit; i++) {
+      await signUp(`player${i}`);
+      await expect(signUp("admin")).rejects.toBeInstanceOf(UsernameNotAllowedError);
+    }
+    const limited = signUp("another");
+    await expect(limited).rejects.toBeInstanceOf(RateLimitedError);
+    await expect(limited).rejects.toMatchObject({ retryAfterMs: 24 * 60 * 60_000 });
+    await signUp("another", "203.0.113.6");
+    clock.advance(24 * 60 * 60_000);
+    await signUp("one-more");
+  });
+
+  test("a full waiting list refuses sign-ups until one is answered", async () => {
+    const { accounts, signUp } = setup();
+    for (let i = 0; i < MAX_WAITING; i++) await signUp(`player${i}`, `203.0.113.${i}`);
+    await expect(signUp("late", "203.0.113.99")).rejects.toBeInstanceOf(WaitingListFullError);
+    accounts.approve("u-1");
+    await signUp("late", "203.0.113.99");
+  });
+
+  test("sign-ups that come in at once can't overfill the list or share a name", async () => {
+    const { users, signUp } = setup();
+    for (let i = 1; i < MAX_WAITING; i++) await signUp(`player${i}`, `203.0.113.${i}`);
+    const both = await Promise.allSettled([signUp("one", "192.0.2.1"), signUp("two", "192.0.2.2")]);
+    expect(both.map((r) => r.status)).toEqual(["fulfilled", "rejected"]);
+    expect(users.countRequests()).toBe(MAX_WAITING);
+  });
+
+  test("a sign-up nobody answers is deleted after two weeks, and its name is free", async () => {
+    const { clock, accounts, signUp, addAnn } = setup();
+    addAnn();
+    await signUp("bob");
+    clock.advance(REQUEST_TTL_MS - 1);
+    expect(accounts.listRequests()).toHaveLength(1);
+    clock.advance(1);
+    await signUp("bob");
+    expect(accounts.listRequests().map((u) => u.id)).toEqual(["u-2"]);
+    clock.advance(REQUEST_TTL_MS);
+    expect(accounts.listRequests()).toEqual([]);
+    expect(await accounts.createResetLink("Ann")).not.toBeNull(); // approved accounts stay
+  });
+});
+
+describe("AccountManager approval", () => {
+  test("approve lets the player in, once", async () => {
+    const { clock, users, accounts, signUp, logIn } = setup();
     await signUp();
-    const token = lastLinkToken(mailer);
+    await expect(logIn()).rejects.toBeInstanceOf(AwaitingApprovalError);
     clock.advance(5);
-    await accounts.verifyEmail(token);
-    expect(users.get("u-1")?.emailVerifiedAt).toBe(1_000_005);
-    await expect(accounts.verifyEmail(token)).rejects.toBeInstanceOf(InvalidTokenError);
-    await expect(accounts.verifyEmail("made-up")).rejects.toBeInstanceOf(InvalidTokenError);
+    expect(accounts.approve("u-1")).toBe(true);
+    expect(users.get("u-1")?.approvedAt).toBe(1_000_005);
+    expect((await logIn()).user.id).toBe("u-1");
+    expect(accounts.approve("u-1")).toBe(false);
+    expect(accounts.approve("nobody")).toBe(false);
+    expect(accounts.listRequests()).toEqual([]);
   });
 
-  test("a verification link expires after 24 hours", async () => {
-    const { clock, users, mailer, accounts, signUp } = setup();
-    await signUp();
-    clock.advance(VERIFY_TOKEN_TTL_MS);
-    await expect(accounts.verifyEmail(lastLinkToken(mailer))).rejects.toBeInstanceOf(
-      InvalidTokenError,
-    );
-    expect(users.get("u-1")?.emailVerifiedAt).toBeNull();
-  });
-
-  test("resendVerification replaces the link, and mails only unverified accounts", async () => {
-    const { mailer, accounts, signUp } = setup();
-    await signUp();
-    const first = lastLinkToken(mailer);
-    await accounts.resendVerification("ANN@example.com");
-    const second = lastLinkToken(mailer);
-    expect(second).not.toBe(first);
-    await expect(accounts.verifyEmail(first)).rejects.toBeInstanceOf(InvalidTokenError);
-    await accounts.verifyEmail(second);
-    await accounts.resendVerification("ann@example.com");
-    await accounts.resendVerification("nobody@example.com");
-    expect(mailer.sent).toHaveLength(2);
-  });
-
-  test("at most 3 mails per address per hour; more are dropped silently", async () => {
-    const { clock, mailer, accounts, signUp } = setup();
-    await signUp();
-    for (let i = 0; i < 5; i++) await accounts.resendVerification("ann@example.com");
-    expect(mailer.sent).toHaveLength(3);
-    clock.advance(60 * 60_000);
-    await accounts.resendVerification("ann@example.com");
-    expect(mailer.sent).toHaveLength(4);
+  test("decline deletes a waiting sign-up, never an approved account", async () => {
+    const { users, accounts, signUp, logIn, addAnn } = setup();
+    addAnn();
+    await signUp("bob");
+    expect(accounts.decline("u-1")).toBe(true);
+    expect(accounts.decline("u-1")).toBe(false);
+    await expect(logIn("bob")).rejects.toBeInstanceOf(InvalidCredentialsError);
+    expect(accounts.decline("ann")).toBe(false);
+    expect(users.get("ann")).not.toBeNull();
   });
 });
 
 describe("AccountManager login", () => {
-  test("logIn checks the password and starts a session, verified or not", async () => {
-    const { accounts, sessions, signUp } = setup();
-    await signUp();
-    const { user, session } = await accounts.logIn("Ann@example.com", "hunter22", null);
-    expect(user.id).toBe("u-1");
+  test("checks the password, ignores the name's case and starts a session", async () => {
+    const { sessions, logIn, addAnn } = setup();
+    addAnn();
+    const { user, session } = await logIn("aNN");
+    expect(user.id).toBe("ann");
     expect(session.token).toBe("session-1");
-    expect((await sessions.authenticate("session-1"))?.id).toBe("u-1");
+    expect((await sessions.authenticate("session-1"))?.id).toBe("ann");
   });
 
-  test("a wrong password and an unknown email fail the same way", async () => {
-    const { accounts, signUp } = setup();
-    await signUp();
-    await expect(accounts.logIn("ann@example.com", "nope", null)).rejects.toBeInstanceOf(
-      InvalidCredentialsError,
-    );
-    await expect(accounts.logIn("bob@example.com", "hunter22", null)).rejects.toBeInstanceOf(
-      InvalidCredentialsError,
-    );
+  test("a wrong password fails the same for a player, a waiting one and nobody", async () => {
+    const { signUp, logIn, addAnn } = setup();
+    addAnn();
+    await signUp("bob");
+    for (const name of ["Ann", "bob", "nobody"]) {
+      await expect(logIn(name, "nope")).rejects.toBeInstanceOf(InvalidCredentialsError);
+    }
   });
 
   test("logging in again replaces the session sent with the request", async () => {
-    const { accounts, sessions, signUp } = setup();
-    await signUp();
-    await accounts.logIn("ann@example.com", "hunter22", null);
-    await accounts.logIn("ann@example.com", "hunter22", "session-1");
+    const { sessions, logIn, addAnn } = setup();
+    addAnn();
+    await logIn();
+    await logIn("Ann", "hunter22", { previousToken: "session-1" });
     expect(await sessions.authenticate("session-1")).toBeNull();
     expect(await sessions.authenticate("session-2")).not.toBeNull();
   });
 
-  test("after 10 attempts in 15 minutes an email is locked for the rest of the window", async () => {
-    const { clock, accounts, signUp } = setup();
-    await signUp();
+  test("10 attempts in 15 minutes lock an account for that address only", async () => {
+    const { clock, logIn, addAnn } = setup();
+    addAnn();
     for (let i = 0; i < 10; i++) {
-      await expect(accounts.logIn("ann@example.com", "nope", null)).rejects.toBeInstanceOf(
+      await expect(logIn(i % 2 ? "Ann" : "ANN", "nope")).rejects.toBeInstanceOf(
         InvalidCredentialsError,
       );
     }
     clock.advance(60_000);
-    const locked = accounts.logIn("ann@example.com", "hunter22", null);
+    const locked = logIn();
     await expect(locked).rejects.toBeInstanceOf(RateLimitedError);
     await expect(locked).rejects.toMatchObject({ retryAfterMs: 14 * 60_000 });
+    expect((await logIn("Ann", "hunter22", { address: "192.0.2.1" })).user.id).toBe("ann");
     clock.advance(14 * 60_000);
-    expect((await accounts.logIn("ann@example.com", "hunter22", null)).user.id).toBe("u-1");
+    expect((await logIn()).user.id).toBe("ann");
+  });
+
+  test("100 attempts in 15 minutes lock an account for every address", async () => {
+    const { logIn, addAnn } = setup();
+    addAnn();
+    for (let i = 0; i < 100; i++) {
+      await expect(logIn("Ann", "nope", { address: `192.0.2.${i}` })).rejects.toBeInstanceOf(
+        InvalidCredentialsError,
+      );
+    }
+    await expect(logIn("Ann", "hunter22", { address: "198.51.100.1" })).rejects.toBeInstanceOf(
+      RateLimitedError,
+    );
+  });
+
+  test("other people's attempts don't lock out an address the player logged in from", async () => {
+    const { logIn, addAnn } = setup();
+    addAnn();
+    await logIn();
+    for (let i = 0; i < 100; i++) {
+      await logIn("Ann", "nope", { address: `192.0.2.${i}` }).catch(() => {});
+    }
+    await expect(logIn("Ann", "hunter22", { address: "198.51.100.1" })).rejects.toBeInstanceOf(
+      RateLimitedError,
+    );
+    expect((await logIn()).user.id).toBe("ann");
+    // The limit per address still holds there.
+    for (let i = 0; i < 8; i++) await logIn("Ann", "nope").catch(() => {});
+    await expect(logIn()).rejects.toBeInstanceOf(RateLimitedError);
+  });
+
+  test("a login that overlaps a password reset gets no session", async () => {
+    let duringVerify = async () => {};
+    const { accounts, sessions, logIn, addAnn } = setup({
+      ...fakePasswordHasher,
+      verify: async (password, hash) => {
+        await duringVerify();
+        return fakePasswordHasher.verify(password, hash);
+      },
+    });
+    addAnn();
+    const token = await linkToken(accounts);
+    duringVerify = () => accounts.resetPassword(token, "new-password");
+    await expect(logIn()).rejects.toBeInstanceOf(InvalidCredentialsError);
+    expect(await sessions.authenticate("session-1")).toBeNull();
   });
 });
 
-describe("AccountManager password reset and deletion", () => {
-  test("a reset link sets the new password, verifies the email and logs out everywhere", async () => {
-    const { mailer, users, accounts, sessions, signUp } = setup();
-    await signUp();
-    await accounts.logIn("ann@example.com", "hunter22", null);
-    await accounts.requestPasswordReset(" ann@EXAMPLE.com");
-    expect(mailer.sent.at(-1)?.subject).toBe("Reset your Loophole password");
-    expect(mailer.sent.at(-1)?.text).toContain("http://web.test/reset-password#token=");
-    const token = lastLinkToken(mailer);
-    await accounts.resetPassword(token, "new-password");
-    expect(users.get("u-1")?.passwordHash).toBe("hashed:new-password");
-    expect(users.get("u-1")?.emailVerifiedAt).not.toBeNull();
+describe("AccountManager reset links and deletion", () => {
+  test("a link sets the new password once and logs out everywhere", async () => {
+    const { accounts, sessions, logIn, addAnn } = setup();
+    addAnn();
+    await logIn();
+    expect(await accounts.createResetLink("ann")).toEqual({
+      username: "Ann",
+      url: "http://web.test/reset-password#token=link-1",
+      expiresAt: 1_000_000 + RESET_TOKEN_TTL_MS,
+    });
+    // Nothing changes until the link is used.
+    expect(await sessions.authenticate("session-1")).not.toBeNull();
+    await accounts.resetPassword("link-1", "new-password");
     expect(await sessions.authenticate("session-1")).toBeNull();
-    await expect(accounts.logIn("ann@example.com", "hunter22", null)).rejects.toBeInstanceOf(
-      InvalidCredentialsError,
-    );
-    await accounts.logIn("ann@example.com", "new-password", null);
-    await expect(accounts.resetPassword(token, "again-again")).rejects.toBeInstanceOf(
+    await expect(logIn()).rejects.toBeInstanceOf(InvalidCredentialsError);
+    await logIn("Ann", "new-password");
+    await expect(accounts.resetPassword("link-1", "again-again")).rejects.toBeInstanceOf(
       InvalidTokenError,
     );
   });
 
-  test("reset links expire after an hour and are not verification links", async () => {
-    const { clock, mailer, accounts, signUp } = setup();
-    await signUp();
-    await accounts.requestPasswordReset("ann@example.com");
-    const token = lastLinkToken(mailer);
-    await expect(accounts.verifyEmail(token)).rejects.toBeInstanceOf(InvalidTokenError);
-    await accounts.requestPasswordReset("ann@example.com");
+  test("links expire after a day, and a new one replaces the last", async () => {
+    const { clock, accounts, addAnn } = setup();
+    addAnn();
+    const first = await linkToken(accounts);
+    const second = await linkToken(accounts);
+    for (const token of [first, "made-up"]) {
+      await expect(accounts.resetPassword(token, "new-password")).rejects.toBeInstanceOf(
+        InvalidTokenError,
+      );
+    }
+    clock.advance(RESET_TOKEN_TTL_MS - 1);
+    await accounts.resetPassword(second, "new-password");
+    const third = await linkToken(accounts);
     clock.advance(RESET_TOKEN_TTL_MS);
-    await expect(
-      accounts.resetPassword(lastLinkToken(mailer), "new-password"),
-    ).rejects.toBeInstanceOf(InvalidTokenError);
+    await expect(accounts.resetPassword(third, "new-password")).rejects.toBeInstanceOf(
+      InvalidTokenError,
+    );
   });
 
-  test("a request over the mail cap keeps the last mailed link working", async () => {
-    const { mailer, accounts, signUp } = setup();
+  test("only approved accounts get a link", async () => {
+    const { accounts, signUp } = setup();
     await signUp();
-    await accounts.requestPasswordReset("ann@example.com");
-    await accounts.requestPasswordReset("ann@example.com");
-    const last = lastLinkToken(mailer);
-    await accounts.requestPasswordReset("ann@example.com");
-    expect(mailer.sent).toHaveLength(3);
-    await accounts.resetPassword(last, "new-password");
-  });
-
-  test("a reset request for an unknown email mails nothing", async () => {
-    const { mailer, accounts } = setup();
-    await accounts.requestPasswordReset("nobody@example.com");
-    expect(mailer.sent).toHaveLength(0);
+    expect(await accounts.createResetLink("Ann")).toBeNull();
+    expect(await accounts.createResetLink("nobody")).toBeNull();
   });
 
   test("deleteAccount needs the password, then removes the user", async () => {
-    const { users, accounts, sessions, signUp } = setup();
-    await signUp();
-    await accounts.logIn("ann@example.com", "hunter22", null);
-    for (const wrong of [{ password: "nope" }, { email: "ann@example.com" }, {}]) {
-      await expect(accounts.deleteAccount("u-1", wrong)).rejects.toBeInstanceOf(
-        InvalidCredentialsError,
-      );
-    }
-    expect(users.get("u-1")).not.toBeNull();
-    await accounts.deleteAccount("u-1", { password: "hunter22" });
-    expect(users.get("u-1")).toBeNull();
+    const { users, accounts, sessions, logIn, addAnn } = setup();
+    addAnn();
+    await logIn();
+    await expect(accounts.deleteAccount("ann", "nope")).rejects.toBeInstanceOf(
+      InvalidCredentialsError,
+    );
+    expect(users.get("ann")).not.toBeNull();
+    await accounts.deleteAccount("ann", "hunter22");
+    expect(users.get("ann")).toBeNull();
     expect(await sessions.authenticate("session-1")).toBeNull();
-    await expect(accounts.deleteAccount("u-1", { password: "hunter22" })).rejects.toBeInstanceOf(
+    await expect(accounts.deleteAccount("ann", "hunter22")).rejects.toBeInstanceOf(
       InvalidCredentialsError,
     );
   });
 
-  test("an account without a password is deleted by typing its email", async () => {
-    const { users, accounts } = setup();
-    users.insert({
-      id: "u-9",
-      email: "sso@example.com",
-      passwordHash: "hashed:random",
-      hasPassword: false,
-      emailVerifiedAt: 1,
-      isAdmin: false,
-      createdAt: 1,
-    });
-    for (const wrong of [{ email: "other@example.com" }, { password: "random" }, {}]) {
-      await expect(accounts.deleteAccount("u-9", wrong)).rejects.toBeInstanceOf(
+  test("deleteAccount allows 10 attempts in 15 minutes, counted apart from logins", async () => {
+    const { accounts, logIn, addAnn } = setup();
+    addAnn();
+    for (let i = 0; i < 10; i++) {
+      await expect(accounts.deleteAccount("ann", "nope")).rejects.toBeInstanceOf(
         InvalidCredentialsError,
       );
     }
-    await accounts.deleteAccount("u-9", { email: " SSO@example.com " });
-    expect(users.get("u-9")).toBeNull();
-  });
-
-  test("a password reset gives an account without a password one", async () => {
-    const { users, accounts, mailer } = setup();
-    users.insert({
-      id: "u-9",
-      email: "sso@example.com",
-      passwordHash: "hashed:random",
-      hasPassword: false,
-      emailVerifiedAt: 1,
-      isAdmin: false,
-      createdAt: 1,
-    });
-    await accounts.requestPasswordReset("sso@example.com");
-    await accounts.resetPassword(lastLinkToken(mailer), "new-password");
-    expect(users.get("u-9")).toMatchObject({
-      hasPassword: true,
-      passwordHash: "hashed:new-password",
-    });
-    expect((await accounts.logIn("sso@example.com", "new-password", null)).user.id).toBe("u-9");
+    await expect(accounts.deleteAccount("ann", "hunter22")).rejects.toBeInstanceOf(
+      RateLimitedError,
+    );
+    expect((await logIn()).user.id).toBe("ann");
   });
 });
