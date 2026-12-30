@@ -92,7 +92,7 @@ All sizes scale with the cell size `S`.
 - **Solved:** the inside of the loop is washed pink, then the 完 seal appears.
 - **Keyboard focus:** an ai capsule around the current edge, or in shade mode a rounded ai square around the current cell, never under 20px.
 - **Touch targets:** each edge's tap area is a diamond centred on the edge. The diamonds tile the board with no gaps, so every tap selects the nearest edge. Cells are at least 44px, or at least 30px when that shows the whole board, as a 10×10 on a phone (FR-13); such a board can be pinched larger. Boards that would need smaller cells open at 44px and zoom instead.
-- **Zoom controls:** the − and + buttons sit in a 48px strip under the board, inside its frame, and only on boards too large to show whole. The overview map is on the board only while it is zoomed in. Nothing covers a board that is shown whole. (The Night artboard still has the buttons on the board.)
+- **Zoom controls:** the − and + buttons sit in a 48px strip under the board, inside its frame, and only on boards too large to show whole. The overview map is on the board only while it is zoomed in far enough to be pulled out from under it. Nothing covers a board that is shown whole. (The Night artboard still has the buttons on the board.)
 
 ## Mobile web rules
 

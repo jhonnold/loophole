@@ -106,6 +106,23 @@ export function clampView(grid: Grid, view: View, port: Size, limits: ZoomLimits
   };
 }
 
+/**
+ * Whether the overview map is on the board: once the board overflows by enough to be pulled out from
+ * under it (`OVERSCROLL_START`). Closer to the whole board, the map would hide edges for good.
+ */
+export function mapShown(grid: Grid, view: View, port: Size): boolean {
+  const { width, height } = viewLayout(grid, view.cell);
+  return Math.max(width - port.width, height - port.height) >= OVERSCROLL_START;
+}
+
+/**
+ * `view` as it is remembered (`FrameInput.zoomed`). All the way out is kept as cell 0, which clamps
+ * to the smallest zoom of any viewport, so a whole board stays whole when its room changes.
+ */
+export function rememberedView(view: View, limits: ZoomLimits | null): View {
+  return limits !== null && view.cell <= limits.min ? { ...view, cell: 0 } : view;
+}
+
 /** How a board sits on a screen (`boardFrame`). */
 export interface BoardFrame {
   readonly layout: Layout;
@@ -127,7 +144,7 @@ export interface FrameInput {
   readonly zoomHeight: number;
   /** The smallest cell without zoom, and the one a zoomed board opens at. */
   readonly minCell: number;
-  /** The last view the player chose, or null. */
+  /** The last view the player chose (`rememberedView`), or null. */
   readonly zoomed: View | null;
 }
 
@@ -281,7 +298,8 @@ function revealAxis(offset: number, start: number, length: number, port: number)
 
 /**
  * The smallest pan that brings `rect` (board pixels) fully into the viewport and out from under
- * the overview map (top-left `OVERSCROLL_START` square: moved right or down, whichever is shorter).
+ * the overview map, if shown (top-left `OVERSCROLL_START` square: moved right or down, whichever is
+ * shorter).
  */
 export function revealRect(
   grid: Grid,
@@ -294,7 +312,7 @@ export function revealRect(
   let y = revealAxis(view.y, rect.y, rect.height, port.height);
   const left = rect.x - x;
   const top = rect.y - y;
-  if (left < OVERSCROLL_START && top < OVERSCROLL_START) {
+  if (mapShown(grid, view, port) && left < OVERSCROLL_START && top < OVERSCROLL_START) {
     const dx = OVERSCROLL_START - left;
     const dy = OVERSCROLL_START - top;
     if (dx <= dy) x -= dx;

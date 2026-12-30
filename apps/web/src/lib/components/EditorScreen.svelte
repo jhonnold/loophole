@@ -25,7 +25,7 @@
   import { type SubmitResult, shareUrl, verdictText } from "../editor/submit.ts";
   import { POINTER_MIN_CELL, TOUCH_MIN_CELL } from "../game/geometry.ts";
   import { browserStorage } from "../game/progress.ts";
-  import { boardFrame, type View, viewLayout, ZOOM_BAR } from "../game/viewport.ts";
+  import { boardFrame, rememberedView, type View, viewLayout, ZOOM_BAR } from "../game/viewport.ts";
   import { levelName } from "../puzzles/source.ts";
   import AnswerFigure from "./AnswerFigure.svelte";
   import EditorBoard from "./EditorBoard.svelte";
@@ -185,7 +185,11 @@
     stageWidth > 0
       ? boardFrame(grid, {
           room: { width: roomWidth, height: roomHeight },
-          zoomHeight: Math.min(roomHeight, viewLayout(grid, minCell).height + ZOOM_BAR),
+          // At least five cells and the controls, as on the play screen.
+          zoomHeight: Math.min(
+            Math.max(5 * minCell + ZOOM_BAR, roomHeight),
+            viewLayout(grid, minCell).height + ZOOM_BAR,
+          ),
           minCell,
           zoomed,
         })
@@ -299,7 +303,7 @@
                 controls={frame.controls}
                 ontap={(cell) => edit(cell, brushEdit(brush))}
                 onkey={edit}
-                onview={(v) => (zoomed = v)}
+                onview={(v) => (zoomed = rememberedView(v, frame.zoom))}
               />
             {/key}
           </div>

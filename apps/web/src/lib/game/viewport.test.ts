@@ -7,12 +7,14 @@ import {
   boardFrame,
   clampView,
   MINI_BOX,
+  mapShown,
   miniJump,
   miniLayout,
   miniRect,
   OVERSCROLL_START,
   panBy,
   pinchView,
+  rememberedView,
   revealRect,
   type View,
   viewLayout,
@@ -261,6 +263,48 @@ describe("boardFrame", () => {
         },
       ),
     );
+  });
+});
+
+describe("mapShown", () => {
+  test("only once the board can be pulled out from under the map", () => {
+    const ten = createGrid(10, 10);
+    const { port, zoom } = boardFrame(ten, {
+      room: { width: 354, height: 420 },
+      zoomHeight: 400,
+      minCell: TOUCH_MIN_CELL,
+      zoomed: null,
+    });
+    if (zoom === null) throw new Error("expected a board that zooms");
+    expect(mapShown(ten, { cell: 33, x: 0, y: 0 }, port)).toBe(false);
+    for (let cell = 33; cell <= 88; cell++) {
+      const pulled = clampView(ten, { cell, x: -999, y: -999 }, port, zoom);
+      expect(mapShown(ten, pulled, port)).toBe(pulled.x === -OVERSCROLL_START);
+    }
+    expect(mapShown(ten, { cell: 66, x: 0, y: 0 }, port)).toBe(true);
+  });
+});
+
+describe("rememberedView", () => {
+  test("a board zoomed all the way out stays whole in a smaller room", () => {
+    for (const g of [createGrid(10, 10), grid]) {
+      const frame = (width: number, zoomHeight: number, zoomed: View | null) =>
+        boardFrame(g, {
+          room: { width, height: 420 },
+          zoomHeight,
+          minCell: TOUCH_MIN_CELL,
+          zoomed,
+        });
+      const out = frame(404, 400, { cell: 1, x: 0, y: 0 });
+      const small = frame(354, 350, rememberedView(out.view, out.zoom));
+      expect(small.view.cell).toBe(small.zoom?.min ?? 0);
+    }
+  });
+
+  test("any other view is kept as it is", () => {
+    const view = { cell: 50, x: 10, y: 20 };
+    expect(rememberedView(view, limits)).toEqual(view);
+    expect(rememberedView(view, null)).toEqual(view);
   });
 });
 

@@ -34,7 +34,7 @@
     start,
     stop,
   } from "../game/timer.ts";
-  import { boardFrame, type View, ZOOM_BAR } from "../game/viewport.ts";
+  import { boardFrame, rememberedView, type View, ZOOM_BAR } from "../game/viewport.ts";
   import { type PuzzleEntry, puzzleSource, puzzleSubtitle, puzzleTitle } from "../puzzles/index.ts";
   import { readSettings } from "../settings.ts";
   import { openSaves, type PuzzleSaves } from "../sync/index.ts";
@@ -484,7 +484,7 @@
               hint={hintMarks}
               onedit={edit}
               onshade={shade}
-              onview={(v) => (zoomed = v)}
+              onview={(v) => (zoomed = rememberedView(v, frame.zoom))}
             />
           {/if}
           {#if solved}

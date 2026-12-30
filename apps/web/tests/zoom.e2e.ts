@@ -23,7 +23,7 @@ function fitsTheWindow(page: Page): Promise<boolean> {
   return page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight);
 }
 
-/** The overview map, on show only while a board is zoomed in. */
+/** The overview map, on show only while a board is zoomed in far enough. */
 function overview(page: Page) {
   return page.getByRole("img", { name: /Overview/ });
 }
@@ -88,6 +88,12 @@ for (const { width, height, cell } of [
     }) => {
       await page.goto("/play/medium-10");
       const whole = await boardView(page);
+      // A little larger, the board can't be pulled clear of the map yet, so there is none.
+      await pinch(page, 80, 88);
+      await expect.poll(async () => (await boardView(page)).cell).toBeCloseTo(1.1 * cell, 1);
+      await expect(overview(page)).toHaveCount(0);
+      await pinch(page, 80, 40);
+      await expect.poll(() => boardView(page)).toEqual(whole);
       await pinch(page, 40, 80);
       await expect.poll(async () => (await boardView(page)).cell).toBeCloseTo(2 * cell, 1);
       await expect(overview(page)).toBeVisible();
@@ -305,6 +311,16 @@ test.describe("phone, resizing (NFR-2)", () => {
     await page.setViewportSize({ width: 360, height: 560 });
     await expect.poll(async () => (await boardView(page)).box.height).toBeLessThan(tall);
     await expect.poll(() => fitsTheWindow(page)).toBe(true);
+  });
+
+  test("a board zoomed all the way out stays whole when the window shrinks", async ({ page }) => {
+    await page.goto("/play/large-20");
+    const out = page.getByRole("button", { name: "Zoom out" });
+    while (await out.isEnabled()) await out.click();
+    const { cell } = await boardView(page);
+    await page.setViewportSize({ width: 360, height: 560 });
+    await expect.poll(async () => (await boardView(page)).cell).toBeLessThan(cell);
+    await expect(page.getByText("100%")).toBeVisible();
   });
 });
 

@@ -22,6 +22,7 @@
   } from "../game/keyboard.ts";
   import { BoardPointers } from "../game/pointers.ts";
   import {
+    mapShown,
     miniJump,
     miniLayout,
     revealRect,
@@ -363,8 +364,7 @@
   {/if}
   {#if zoom !== null}
     {@const limits = zoom}
-    <!-- Zoomed all the way out the map would show nothing new, and hide the board's corner. -->
-    {#if view.cell > limits.min}
+    {#if mapShown(grid, view, port)}
       <MiniMap
         {grid}
         {edges}
