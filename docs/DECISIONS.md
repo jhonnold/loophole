@@ -956,3 +956,8 @@ Entry format:
 - **Question:** `013` rebuilds `users`. With foreign keys on, SQLite's `DROP TABLE` deletes the rows first, and `ON DELETE CASCADE` takes every session, attempt and saved board with them.
 - **Decision:** `migrate` turns foreign keys off for all migrations and on again after. Each migration's transaction runs `PRAGMA foreign_key_check` and rolls back if it left a row without its parent.
 - **Reason:** It is the procedure SQLite's documentation gives for rebuilding a table. The setting can't change inside a transaction, so a migration file can't do it for itself.
+
+## 2026-12-30 · WT33 `accounts` · Mail removed until notifications
+- **Question:** Nothing sends mail any more, but notifications about waiting sign-ups will. Keep the mailer unused until then?
+- **Decision:** Remove it, with its settings, Mailpit, its metric and its alert, in one commit of its own (`chore: remove mail`). Reverting that commit brings it back.
+- **Reason:** Otherwise a production site must set up an SMTP server that nothing uses, since the API refuses to start without one.

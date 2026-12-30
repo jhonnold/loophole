@@ -1,7 +1,6 @@
 import { hostname } from "node:os";
 import { z } from "zod";
 import type { S3Settings } from "./adapters/blob/s3-blob-store.ts";
-import type { SmtpSettings } from "./adapters/mail/smtp-mailer.ts";
 import type { JobRunSettings } from "./managers/job-run-manager.ts";
 
 /**
@@ -12,8 +11,6 @@ export const DEV_DAILY_SEED_SECRET = "loophole-dev-daily-seed-secret";
 
 /** Garage's development access key (scripts/garage-init.sh); public, so never for a real site. */
 export const DEV_S3_ACCESS_KEY_ID = "GK1a2b3c4d5e6f708192a3b4c5";
-
-const DEFAULT_MAIL_FROM = "Loophole <no-reply@loophole.localhost>";
 
 const Port = z.coerce.number().int().min(1).max(65535);
 /** A port, or 0 for "don't listen". */
@@ -41,13 +38,6 @@ const EnvSchema = z.object({
   WORKER_DRAIN_MS: Ms.default(60_000),
   PUBLIC_URL: z.url(),
   TRUST_PROXY: z.stringbool().default(false),
-  SMTP_HOST: z.string().min(1).default("localhost"),
-  SMTP_PORT: Port.default(1025),
-  SMTP_SECURE: z.stringbool().default(false),
-  SMTP_USER: z.string().min(1).optional(),
-  SMTP_PASSWORD: z.string().min(1).optional(),
-  SMTP_REQUIRE_TLS: z.stringbool().optional(),
-  MAIL_FROM: z.string().min(1).default(DEFAULT_MAIL_FROM),
   DAILY_SEED_SECRET: z.string().min(16).default(DEV_DAILY_SEED_SECRET),
   DAILY_DAYS_AHEAD: z.coerce.number().int().min(1).max(30).default(3),
   APP_VERSION: z.string().min(1).default("dev"),
@@ -80,11 +70,10 @@ export interface Config {
    */
   readonly drainMs: number;
   readonly jobs: JobRunSettings;
-  /** Origin of the web app, without a trailing slash; links in mail point here. */
+  /** Origin of the web app, without a trailing slash; password reset links point here. */
   readonly publicUrl: string;
   /** Behind a reverse proxy: take the client's address from the last X-Forwarded-For entry. */
   readonly trustProxy: boolean;
-  readonly smtp: SmtpSettings;
   /** How long a login session lasts. */
   readonly sessionTtlMs: number;
   readonly dailies: {
@@ -142,17 +131,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       );
     }
     if (publicUrl.protocol !== "https:") {
-      problems.push(
-        "PUBLIC_URL must be https: the session cookie is Secure and links go out by mail.",
-      );
-    }
-    if (env.SMTP_HOST === undefined) {
-      problems.push(
-        "SMTP_HOST is not set, so mail would go to localhost:1025. Set the SMTP_* settings.",
-      );
-    }
-    if (e.MAIL_FROM === DEFAULT_MAIL_FROM) {
-      problems.push("MAIL_FROM is the development address. Set an address at your own domain.");
+      problems.push("PUBLIC_URL must be https: the session cookie is Secure.");
     }
   }
   if (problems.length > 0) {
@@ -187,15 +166,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     },
     publicUrl: e.PUBLIC_URL.replace(/\/+$/, ""),
     trustProxy: e.TRUST_PROXY,
-    smtp: {
-      host: e.SMTP_HOST,
-      port: e.SMTP_PORT,
-      secure: e.SMTP_SECURE,
-      user: e.SMTP_USER,
-      password: e.SMTP_PASSWORD,
-      from: e.MAIL_FROM,
-      requireTls: e.SMTP_REQUIRE_TLS,
-    },
     sessionTtlMs: 30 * 24 * 60 * 60 * 1000,
     dailies: { seedSecret: e.DAILY_SEED_SECRET, daysAhead: e.DAILY_DAYS_AHEAD, stockMs: 60_000 },
     version: e.APP_VERSION,

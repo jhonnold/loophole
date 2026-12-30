@@ -10,7 +10,7 @@ rule_files:
   - alerts.yml
 
 scrape_configs:
-  # HTTP requests by route and status, auth failures, mail failures, rate-limit evictions.
+  # HTTP requests by route and status, auth failures, rate-limit evictions.
   - job_name: loophole-api
     static_configs:
       - targets: ["127.0.0.1:9470"]

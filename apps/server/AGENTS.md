@@ -6,7 +6,7 @@ The code is layered, and Biome's import rules check the direction:
 
 - Entrypoints (HTTP routes, the worker loop) translate between wire shapes and domain types and validate input with zod. They call managers and hold no business logic.
 - Managers hold the business logic. They depend on the core package and on the adapter interfaces in the ports module, not on concrete adapters, so their tests run on the fakes in test support.
-- Adapters implement those interfaces (SQLite repositories and job queue, blob stores, the thread task runner, the clock, the mailer, password hashing, the rate limiter, the photo reader) and convert rows and objects to domain types.
+- Adapters implement those interfaces (SQLite repositories and job queue, blob stores, the thread task runner, the clock, password hashing, the rate limiter, the photo reader) and convert rows and objects to domain types.
 - Each process has a composition root that reads the settings and wires adapters into managers; the OpenAPI document has its own.
 
 Conventions:

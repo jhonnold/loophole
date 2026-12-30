@@ -178,17 +178,6 @@ export interface PasswordHasher {
   verify(password: string, hash: string): Promise<boolean>;
 }
 
-export interface MailMessage {
-  readonly to: string;
-  readonly subject: string;
-  /** Plain text body. */
-  readonly text: string;
-}
-
-export interface Mailer {
-  send(message: MailMessage): Promise<void>;
-}
-
 /** At most `limit` hits per `windowMs`. */
 export interface RateRule {
   readonly limit: number;

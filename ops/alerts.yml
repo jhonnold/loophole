@@ -29,12 +29,6 @@ groups:
         annotations:
           summary: "{{ $labels.size }}×{{ $labels.size }} daily generations keep failing."
 
-      - alert: MailFailing
-        expr: increase(loophole_mail_failures_total[15m]) > 0
-        labels: { severity: warning }
-        annotations:
-          summary: "Mail (verification, password reset) is failing to send; check the SMTP settings."
-
       - alert: JobTimeouts
         expr: sum(increase(loophole_jobs_finished_total{status="timeout"}[1h])) > 5
         labels: { severity: warning }

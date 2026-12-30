@@ -13,13 +13,6 @@ services:
       - garage-meta:/var/lib/garage/meta
       - garage-data:/var/lib/garage/data
 
-  mailpit:
-    image: axllent/mailpit:v1.32.0
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:1025:1025" # SMTP
-      - "127.0.0.1:8025:8025" # web UI and API
-
 volumes:
   garage-meta:
   garage-data:

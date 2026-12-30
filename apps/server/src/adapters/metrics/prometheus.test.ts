@@ -13,7 +13,6 @@ describe("Prometheus metrics", () => {
     metrics.request("GET", "/api/puzzles/:id", 200, 0.012);
     metrics.request("GET", "/api/puzzles/:id", 404, 0.002);
     metrics.authFailure("login");
-    metrics.mailFailure();
     metrics.rateLimitEviction();
     metrics.photoRead("limited");
     const text = await registry.metrics();
@@ -24,7 +23,6 @@ describe("Prometheus metrics", () => {
       'loophole_http_request_duration_seconds_count{method="GET",route="/api/puzzles/:id"} 2',
     );
     expect(text).toContain('loophole_auth_failures_total{reason="login"} 1');
-    expect(text).toContain("loophole_mail_failures_total 1");
     expect(text).toContain("loophole_rate_limit_evictions_total 1");
     expect(text).toContain('loophole_photo_reads_total{outcome="limited"} 1');
     expect(text).toMatch(/loophole_build_info\{version="test-1",runtime="bun [^"]+"\} 1/);
