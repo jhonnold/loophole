@@ -1,14 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createGrid, dotIndex } from "@loophole/core";
 import fc from "fast-check";
-import {
-  dotPoint,
-  fitLayout,
-  MAX_CELL,
-  POINTER_MIN_CELL,
-  TOUCH_FIT_CELL,
-  TOUCH_MIN_CELL,
-} from "./geometry.ts";
+import { dotPoint, fitLayout, MAX_CELL, POINTER_MIN_CELL, TOUCH_MIN_CELL } from "./geometry.ts";
 import {
   anchorView,
   boardFrame,
@@ -186,7 +179,6 @@ describe("boardFrame", () => {
     room: { width, height: 420 },
     zoomHeight: 400,
     minCell: TOUCH_MIN_CELL,
-    fitCell: TOUCH_FIT_CELL,
     zoomed,
   });
   const ten = createGrid(10, 10);
@@ -232,6 +224,7 @@ describe("boardFrame", () => {
     const f = boardFrame(grid, touch(354));
     expect(f.view).toEqual({ cell: TOUCH_MIN_CELL, x: 0, y: 0 });
     expect(f.port).toEqual({ width: 354, height: 400 - ZOOM_BAR });
+    expect(f.height).toBe(400);
     expect(f.zoom).toEqual(zoomLimits(grid, f.port));
     expect(f.controls).toBe(true);
   });
@@ -243,7 +236,7 @@ describe("boardFrame", () => {
   });
 
   test("with a mouse a board is whole or zooms with controls", () => {
-    const mouse = { ...touch(354), minCell: POINTER_MIN_CELL, fitCell: POINTER_MIN_CELL };
+    const mouse = { ...touch(354), minCell: POINTER_MIN_CELL };
     expect(boardFrame(ten, mouse).zoom).toBeNull();
     expect(boardFrame(grid, mouse).controls).toBe(true);
   });

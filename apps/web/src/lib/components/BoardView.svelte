@@ -29,7 +29,6 @@
     SVG_MAX_SIZE,
     type View,
     wheelView,
-    ZOOM_BAR,
     ZOOM_STEP,
     type ZoomLimits,
     zoomAround,
@@ -308,7 +307,6 @@
   bind:this={boardEl}
   class="board"
   style:width="{port.width}px"
-  style:height="{port.height + (controls ? ZOOM_BAR : 0)}px"
 >
   <!-- The board is one focusable widget: pointer input is hit-tested by geometry and keyboard input
        moves an edge or cell cursor, so neither needs DOM elements of its own. The data attributes

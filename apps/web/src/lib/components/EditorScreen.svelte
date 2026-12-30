@@ -23,7 +23,7 @@
   import type { CellEdit } from "../editor/keyboard.ts";
   import { checkCell, type PhotoReview } from "../editor/photo.ts";
   import { type SubmitResult, shareUrl, verdictText } from "../editor/submit.ts";
-  import { POINTER_MIN_CELL, TOUCH_FIT_CELL, TOUCH_MIN_CELL } from "../game/geometry.ts";
+  import { POINTER_MIN_CELL, TOUCH_MIN_CELL } from "../game/geometry.ts";
   import { browserStorage } from "../game/progress.ts";
   import { boardFrame, type View, viewLayout, ZOOM_BAR } from "../game/viewport.ts";
   import { levelName } from "../puzzles/source.ts";
@@ -187,7 +187,6 @@
           room: { width: roomWidth, height: roomHeight },
           zoomHeight: Math.min(roomHeight, viewLayout(grid, minCell).height + ZOOM_BAR),
           minCell,
-          fitCell: coarse ? TOUCH_FIT_CELL : minCell,
           zoomed,
         })
       : null,
@@ -288,7 +287,7 @@
     <section class="grid-col" aria-label="Puzzle grid">
       <div class="stage" bind:clientWidth={stageWidth}>
         {#if frame}
-          <div class="frame" style:width="{frame.port.width + FRAME}px" style:height="{frame.port.height + (frame.controls ? ZOOM_BAR : 0) + FRAME}px">
+          <div class="frame" style:width="{frame.port.width + FRAME}px" style:height="{frame.height + FRAME}px">
             {#key `${grid.width}x${grid.height}`}
               <EditorBoard
                 {puzzle}

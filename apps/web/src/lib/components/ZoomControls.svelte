@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type View, ZOOM_STEP, type ZoomLimits } from "../game/viewport.ts";
+  import { type View, ZOOM_BAR, ZOOM_STEP, type ZoomLimits } from "../game/viewport.ts";
 
   interface Props {
     view: View;
@@ -13,8 +13,8 @@
   const percent = $derived(Math.round((view.cell / limits.min) * 100));
 </script>
 
-<!-- A strip under a zoomable board, inside its frame and `ZOOM_BAR` high, so it covers no edges. -->
-<div class="zoom">
+<!-- A strip under a zoomable board, inside its frame, so it covers no edges. -->
+<div class="zoom" style:height="{ZOOM_BAR}px">
   <button
     type="button"
     aria-label="Zoom out"
@@ -36,7 +36,6 @@
 
 <style>
   .zoom {
-    height: 48px;
     display: flex;
     align-items: center;
     justify-content: center;

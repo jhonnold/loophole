@@ -19,7 +19,6 @@
   import {
     minBoardHeight,
     POINTER_MIN_CELL,
-    TOUCH_FIT_CELL,
     TOUCH_MIN_CELL,
   } from "../game/geometry.ts";
   import { type HintView, hintCurrent, hintView } from "../game/hint.ts";
@@ -147,7 +146,6 @@
           room: { width: roomWidth, height: roomHeight },
           zoomHeight: stageHeight - FRAME,
           minCell,
-          fitCell: coarse ? TOUCH_FIT_CELL : minCell,
           zoomed,
         })
       : null,
@@ -462,7 +460,7 @@
       style:min-height="{controls ? 5 * minCell + ZOOM_BAR + FRAME : stageMinHeight}px"
     >
       {#if frame}
-        <div class="frame" style:width="{frame.port.width + FRAME}px" style:height="{frame.port.height + (controls ? ZOOM_BAR : 0) + FRAME}px">
+        <div class="frame" style:width="{frame.port.width + FRAME}px" style:height="{frame.height + FRAME}px">
           {#if paused}
             <div class="paused">
               <span class="paused-title">一時停止</span>

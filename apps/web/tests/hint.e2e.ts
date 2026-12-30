@@ -13,7 +13,17 @@ import { expect, type Page, test } from "@playwright/test";
 import { hintView } from "../src/lib/game/hint.ts";
 import { FIXTURES } from "../src/lib/puzzles/fixtures.ts";
 import { FIXTURE_SOLUTIONS } from "../src/lib/test-support/solutions.ts";
-import { board, boardView, crosses, edgePoint, lines, savedLines, twoFingers } from "./board.ts";
+import {
+  board,
+  boardView,
+  centre,
+  crosses,
+  edgePoint,
+  lines,
+  pinch,
+  savedLines,
+  twoFingers,
+} from "./board.ts";
 
 const wire = FIXTURES.find((f) => f.id === "small-7")?.wire;
 if (wire === undefined) throw new Error("small-7 fixture missing");
@@ -333,8 +343,7 @@ test.describe("phone 390×664, zoomed board", () => {
 
   /** Moves two fingers down and to the right, which ends at the board's top-left corner. */
   async function panToCorner(page: Page) {
-    const { box } = await boardView(page);
-    const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const c = await centre(page);
     // Clear of the overview map, so three short moves rather than one long one.
     for (let i = 0; i < 3; i++) {
       await twoFingers(
@@ -357,19 +366,7 @@ test.describe("phone 390×664, zoomed board", () => {
   async function openZoomed(page: Page) {
     await page.goto("/play/medium-10");
     await expect(board(page)).toBeVisible();
-    const { box } = await boardView(page);
-    const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    await twoFingers(
-      page,
-      [
-        { x: c.x - 40, y: c.y },
-        { x: c.x + 40, y: c.y },
-      ],
-      [
-        { x: c.x - 80, y: c.y },
-        { x: c.x + 80, y: c.y },
-      ],
-    );
+    await pinch(page, 40, 80);
     await expect.poll(async () => (await boardView(page)).cell).toBeCloseTo(66, 1);
     await panToCorner(page);
   }

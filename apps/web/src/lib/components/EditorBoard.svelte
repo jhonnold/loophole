@@ -13,7 +13,6 @@
     SVG_MAX_SIZE,
     type View,
     wheelView,
-    ZOOM_BAR,
     ZOOM_STEP,
     type ZoomLimits,
     zoomAround,
@@ -172,7 +171,7 @@
   }
 </script>
 
-<div bind:this={boardEl} class="board" style:width="{port.width}px" style:height="{port.height + (controls ? ZOOM_BAR : 0)}px">
+<div bind:this={boardEl} class="board" style:width="{port.width}px">
   <!-- One focusable widget, like the play board: taps are hit-tested by geometry and the keyboard
        moves a cell cursor. The data attributes give tests the board's geometry. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->

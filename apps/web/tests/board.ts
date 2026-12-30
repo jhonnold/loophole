@@ -52,6 +52,12 @@ export async function dotAt(page: Page, row: number, col: number) {
   };
 }
 
+/** Page coordinates of the middle of the board's viewport. */
+export async function centre(page: Page) {
+  const { box } = await boardView(page);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
 /** Page coordinates of the middle of the horizontal edge nearest the centre of the viewport. */
 export async function centreEdge(page: Page) {
   const v = await boardView(page);
@@ -120,6 +126,22 @@ export async function twoFingers(
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(i / steps) });
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+/** Pinches around the board's centre: each finger goes from `from` to `to` pixels beside it. */
+export async function pinch(page: Page, from: number, to: number): Promise<void> {
+  const c = await centre(page);
+  await twoFingers(
+    page,
+    [
+      { x: c.x - from, y: c.y },
+      { x: c.x + from, y: c.y },
+    ],
+    [
+      { x: c.x - to, y: c.y },
+      { x: c.x + to, y: c.y },
+    ],
+  );
 }
 
 /** True when the page can scroll sideways (NFR-2 forbids it). */

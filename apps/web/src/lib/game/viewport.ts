@@ -1,5 +1,12 @@
 import type { Grid } from "@loophole/core";
-import { fitLayout, type Layout, MAX_CELL, MIN_MARGIN, type Point } from "./geometry.ts";
+import {
+  fitLayout,
+  type Layout,
+  MAX_CELL,
+  MIN_MARGIN,
+  type Point,
+  TOUCH_FIT_CELL,
+} from "./geometry.ts";
 
 /**
  * The part of a zoomable board on screen: the cell size, and where the viewport's top-left corner
@@ -109,6 +116,8 @@ export interface BoardFrame {
   readonly zoom: ZoomLimits | null;
   /** The zoom controls' strip (`ZOOM_BAR`) goes under the board. */
   readonly controls: boolean;
+  /** Height of the visible part and, if shown, the controls. */
+  readonly height: number;
 }
 
 export interface FrameInput {
@@ -118,8 +127,6 @@ export interface FrameInput {
   readonly zoomHeight: number;
   /** The smallest cell without zoom, and the one a zoomed board opens at. */
   readonly minCell: number;
-  /** The smallest cell at which a board is still shown whole, at most `minCell`. */
-  readonly fitCell: number;
   /** The last view the player chose, or null. */
   readonly zoomed: View | null;
 }
@@ -127,23 +134,24 @@ export interface FrameInput {
 /**
  * How a board is shown (FR-13):
  * - Cells of `minCell` or more fit the width: the board as `fitLayout` has it, no zoom.
- * - Cells of `fitCell` or more do, and the board is no taller than the room is wide: the board
- *   opens whole and can be pinched larger inside the same box. No controls take room from it.
+ * - Cells of `TOUCH_FIT_CELL` or more do, and the board is no taller than the room is wide: the
+ *   board opens whole and can be pinched larger inside the same box. No controls take room from it.
  * - Otherwise it opens at `minCell` and zooms and pans, with the controls under it.
  */
 export function boardFrame(grid: Grid, input: FrameInput): BoardFrame {
-  const { room, zoomHeight, minCell, fitCell, zoomed } = input;
+  const { room, zoomHeight, minCell, zoomed } = input;
   const fitted = fitLayout(grid.width, grid.height, room.width, room.height, minCell, MAX_CELL);
   const whole = {
     layout: fitted,
     view: { cell: fitted.cell, x: 0, y: 0 },
     port: { width: fitted.width, height: fitted.height },
     controls: false,
+    height: fitted.height,
   };
   if (fitted.cell >= minCell) return { ...whole, zoom: null };
-  if (fitted.cell >= fitCell && fitted.height <= room.width) {
+  if (fitted.cell >= TOUCH_FIT_CELL && fitted.height <= room.width) {
     const zoom = { min: fitted.cell, max: ZOOM_MAX_CELL };
-    const view = zoomed === null ? whole.view : clampView(grid, zoomed, whole.port, zoom);
+    const view = clampView(grid, zoomed ?? whole.view, whole.port, zoom);
     // Zoomed all the way out it is `fitLayout`'s board again, on whole pixels.
     if (view.cell <= zoom.min) return { ...whole, zoom };
     return { ...whole, layout: viewLayout(grid, view.cell), view, zoom };
@@ -151,7 +159,8 @@ export function boardFrame(grid: Grid, input: FrameInput): BoardFrame {
   const port = { width: room.width, height: zoomHeight - ZOOM_BAR };
   const zoom = zoomLimits(grid, port);
   const view = clampView(grid, zoomed ?? { cell: minCell, x: 0, y: 0 }, port, zoom);
-  return { layout: viewLayout(grid, view.cell), view, port, zoom, controls: true };
+  const layout = viewLayout(grid, view.cell);
+  return { layout, view, port, zoom, controls: true, height: zoomHeight };
 }
 
 /**
