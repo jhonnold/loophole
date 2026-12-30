@@ -1,4 +1,15 @@
-import { type EdgeState, edgeCoords, type Grid, hEdgeIndex, vEdgeIndex } from "@loophole/core";
+import {
+  type CellShade,
+  cellCoords,
+  cellIndex,
+  type EdgeState,
+  edgeCoords,
+  type Grid,
+  hEdgeIndex,
+  NO_CLUE,
+  NONE,
+  vEdgeIndex,
+} from "@loophole/core";
 
 export type Direction = "up" | "down" | "left" | "right";
 
@@ -52,14 +63,52 @@ export function moveCursor(grid: Grid, edge: number, direction: Direction): numb
   }
 }
 
-const ARROWS: Readonly<Record<string, Direction>> = {
+/** Moves the cell cursor one cell; it stops at the board's sides. */
+export function moveCell(grid: Grid, cell: number, direction: Direction): number {
+  const { row, col } = cellCoords(grid, cell);
+  switch (direction) {
+    case "up":
+      return row > 0 ? cellIndex(grid, row - 1, col) : cell;
+    case "down":
+      return row < grid.height - 1 ? cellIndex(grid, row + 1, col) : cell;
+    case "left":
+      return col > 0 ? cellIndex(grid, row, col - 1) : cell;
+    case "right":
+      return col < grid.width - 1 ? cellIndex(grid, row, col + 1) : cell;
+  }
+}
+
+/**
+ * Where the cell cursor goes when shade mode turns on: a cell beside the edge cursor. `cell` stays
+ * if it is one; otherwise the cell below or to the right, or the only one on the board's border.
+ */
+export function cellBeside(grid: Grid, edge: number, cell: number): number {
+  const before = grid.edgeCells[edge * 2];
+  const after = grid.edgeCells[edge * 2 + 1];
+  if (cell === before || cell === after) return cell;
+  return after === NONE ? before : after;
+}
+
+/**
+ * Where the edge cursor goes when shade mode turns off: `edge` if it is a side of the cell cursor's
+ * cell, otherwise that cell's top side.
+ */
+export function edgeBeside(grid: Grid, cell: number, edge: number): number {
+  const sides = grid.cellEdges.subarray(cell * 4, cell * 4 + 4);
+  return sides.includes(edge) ? edge : sides[0];
+}
+
+export const ARROWS: Readonly<Record<string, Direction>> = {
   ArrowUp: "up",
   ArrowDown: "down",
   ArrowLeft: "left",
   ArrowRight: "right",
 };
 
-/** Keys that act on the edge under the cursor, while the board has focus (Desktop artboard). */
+/**
+ * Keys that act on the edge under the cursor, or in shade mode the cell (where `cross` does
+ * nothing), while the board has focus (Desktop artboard).
+ */
 export function boardCommand(key: string): Command | null {
   const direction = ARROWS[key];
   if (direction !== undefined) return { type: "move", direction };
@@ -109,4 +158,13 @@ export function edgeLabel(grid: Grid, edge: number, state: EdgeState): string {
     ? `Row ${row + 1} · between columns ${col + 1} and ${col + 2}`
     : `Column ${col + 1} · between rows ${row + 1} and ${row + 2}`;
   return `${where} · ${STATE_WORDS[state]}`;
+}
+
+const SHADE_WORDS = ["not shaded", "inside", "outside"] as const;
+
+/** Spoken and shown name of a cell in shade mode, e.g. "Row 3 · column 4 · clue 2 · inside". 1-based. */
+export function shadeLabel(grid: Grid, cell: number, clue: number, shade: CellShade): string {
+  const { row, col } = cellCoords(grid, cell);
+  const has = clue === NO_CLUE ? "" : ` · clue ${clue}`;
+  return `Row ${row + 1} · column ${col + 1}${has} · ${SHADE_WORDS[shade]}`;
 }

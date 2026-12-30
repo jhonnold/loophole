@@ -82,7 +82,7 @@
   });
 </script>
 
-<!-- Pointer-only shortcut: keyboard players move the view with the edge cursor instead. -->
+<!-- Pointer-only shortcut: keyboard players move the view with the keyboard cursor instead. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
   class="mini"

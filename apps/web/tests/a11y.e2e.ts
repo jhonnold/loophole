@@ -59,6 +59,17 @@ const SCREENS: Screen[] = [
   },
   { name: "play", path: "/play/small-7" },
   {
+    name: "play, shading",
+    path: "/play/small-7",
+    act: async (p) => {
+      await expect(board(p)).toHaveAttribute("tabindex", "0");
+      await board(p).focus();
+      await p.keyboard.press("s");
+      await p.keyboard.press("Space");
+      await expect(p.locator("rect.cursor")).toBeVisible();
+    },
+  },
+  {
     name: "play, hint card",
     path: "/play/small-7",
     act: async (p) => {
