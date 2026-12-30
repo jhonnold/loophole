@@ -5,6 +5,7 @@
   import { moveCell } from "../game/keyboard.ts";
   import { BoardPointers } from "../game/pointers.ts";
   import {
+    mapShown,
     miniJump,
     miniLayout,
     panBy,
@@ -31,6 +32,8 @@
     view: View;
     port: Size;
     zoom: ZoomLimits | null;
+    /** The zoom controls go in a strip under the board. */
+    controls: boolean;
     /** A tap on a cell; the editor decides what it does. */
     ontap: (cell: number) => void;
     /** A key's edit to the cursor's cell. */
@@ -38,7 +41,7 @@
     onview: (view: View) => void;
   }
 
-  let { puzzle, highlight, layout, view, port, zoom, ontap, onkey, onview }: Props = $props();
+  let { puzzle, highlight, layout, view, port, zoom, controls, ontap, onkey, onview }: Props = $props();
 
   // The editor's board is drawn by the play board's renderers, with no lines.
   const grid = $derived(puzzle.grid);
@@ -141,7 +144,7 @@
     return { x: port.width / 2, y: port.height / 2 };
   }
 
-  /** Pans so the cursor's cell is on screen and clear of the overlays. */
+  /** Pans so the cursor's cell is on screen and clear of the overview map. */
   function reveal(cell: number) {
     if (zoom === null) return;
     const p = cellPoint(grid, layout, cell);
@@ -169,13 +172,14 @@
   }
 </script>
 
-<div bind:this={boardEl} class="board" style:width="{port.width}px" style:height="{port.height}px">
+<div bind:this={boardEl} class="board" style:width="{port.width}px">
   <!-- One focusable widget, like the play board: taps are hit-tested by geometry and the keyboard
        moves a cell cursor. The data attributes give tests the board's geometry. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div
     bind:this={surface}
     class="surface"
+    style:height="{port.height}px"
     role="application"
     aria-label="Puzzle grid, {grid.width} by {grid.height}. Arrow keys move between cells; type 0 to 3 to place a clue, Backspace to erase."
     aria-describedby="editor-cursor"
@@ -214,14 +218,18 @@
   </div>
   {#if zoom !== null}
     {@const limits = zoom}
-    <MiniMap
-      {grid}
-      {edges}
-      {view}
-      {port}
-      onjump={(x, y) => onview(miniJump(grid, view, x, y, miniLayout(grid), port, limits))}
-    />
-    <ZoomControls {view} {limits} onzoom={(factor) => zoomBy(factor, centre())} />
+    {#if mapShown(grid, view, port)}
+      <MiniMap
+        {grid}
+        {edges}
+        {view}
+        {port}
+        onjump={(x, y) => onview(miniJump(grid, view, x, y, miniLayout(grid), port, limits))}
+      />
+    {/if}
+    {#if controls}
+      <ZoomControls {view} {limits} onzoom={(factor) => zoomBy(factor, centre())} />
+    {/if}
   {/if}
   <p id="editor-cursor" class="visually-hidden" aria-live="polite">{showCursor ? cursorLabel : ""}</p>
 </div>
@@ -234,7 +242,6 @@
   .surface {
     position: relative;
     width: 100%;
-    height: 100%;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;

@@ -1,24 +1,27 @@
 import { describe, expect, test } from "bun:test";
 import { createGrid, dotIndex } from "@loophole/core";
 import fc from "fast-check";
-import { dotPoint } from "./geometry.ts";
+import { dotPoint, fitLayout, MAX_CELL, POINTER_MIN_CELL, TOUCH_MIN_CELL } from "./geometry.ts";
 import {
   anchorView,
+  boardFrame,
   clampView,
   MINI_BOX,
+  mapShown,
   miniJump,
   miniLayout,
   miniRect,
-  OVERSCROLL_END,
   OVERSCROLL_START,
   panBy,
   pinchView,
+  rememberedView,
   revealRect,
   type View,
   viewLayout,
   viewMargin,
   visibleCells,
   wheelView,
+  ZOOM_BAR,
   ZOOM_MAX_CELL,
   zoomAround,
   zoomLimits,
@@ -79,7 +82,7 @@ describe("clampView", () => {
     expect(clampView(grid, { cell: 1, x: 0, y: 0 }, port, limits).cell).toBe(limits.min);
   });
 
-  test("keeps the board over the viewport, give or take the overscroll", () => {
+  test("keeps the board over the viewport, give or take the overscroll at its top left", () => {
     const l = viewLayout(grid, 44);
     expect(clampView(grid, { cell: 44, x: -50, y: 30 }, port, limits)).toEqual({
       cell: 44,
@@ -93,15 +96,14 @@ describe("clampView", () => {
     });
     expect(clampView(grid, { cell: 44, x: 9999, y: 9999 }, port, limits)).toEqual({
       cell: 44,
-      x: l.width - port.width + OVERSCROLL_END,
-      y: l.height - port.height + OVERSCROLL_END,
+      x: l.width - port.width,
+      y: l.height - port.height,
     });
   });
 
-  test("the overscroll pulls the corners clear of the overview map and zoom controls", () => {
-    // Top left: the map covers 8…99px; bottom right: the controls reach 63px up from the bottom.
+  test("the overscroll pulls the corner clear of the overview map", () => {
+    // The map covers 8…99px.
     expect(OVERSCROLL_START).toBeGreaterThanOrEqual(8 + MINI_BOX + 3);
-    expect(OVERSCROLL_END).toBeGreaterThanOrEqual(8 + 44 + 2 * 4 + 3);
   });
 
   test("centres a board that fits the viewport", () => {
@@ -134,13 +136,13 @@ describe("clampView", () => {
 
   test("the overscroll shrinks with the overflow", () => {
     // 20 cells of 18px plus margins overflow the 354px viewport by 26px: the board may be pulled
-    // only 26px past either corner, not the full overscroll.
+    // only 26px past its corner, not the full overscroll.
     const l = viewLayout(grid, 18);
     const over = l.width - port.width;
     expect(over).toBeGreaterThan(0);
-    expect(over).toBeLessThan(OVERSCROLL_END);
+    expect(over).toBeLessThan(OVERSCROLL_START);
     expect(clampView(grid, { cell: 18, x: -999, y: 0 }, port, limits).x).toBeCloseTo(-over, 9);
-    expect(clampView(grid, { cell: 18, x: 999, y: 0 }, port, limits).x).toBeCloseTo(2 * over, 9);
+    expect(clampView(grid, { cell: 18, x: 999, y: 0 }, port, limits).x).toBeCloseTo(over, 9);
   });
 
   test("zooming out step by step ends with the whole board on screen", () => {
@@ -164,6 +166,145 @@ describe("clampView", () => {
     const l = viewLayout(grid, v.cell);
     expect(v.x).toBeLessThanOrEqual(1e-6);
     expect(v.x + port.width).toBeGreaterThanOrEqual(l.width - 1e-6);
+  });
+});
+
+describe("boardFrame", () => {
+  // The width of the board's room on phones: the screen less the gutters and the frame.
+  const ROOMS = [
+    { screen: 360, width: 328, cell: 30 },
+    { screen: 390, width: 354, cell: 33 },
+    { screen: 402, width: 366, cell: 34 },
+    { screen: 440, width: 404, cell: 38 },
+  ];
+  const touch = (width: number, zoomed: View | null = null) => ({
+    room: { width, height: 420 },
+    zoomHeight: 400,
+    minCell: TOUCH_MIN_CELL,
+    zoomed,
+  });
+  const ten = createGrid(10, 10);
+
+  test("a board with full-size cells does not zoom", () => {
+    const f = boardFrame(createGrid(7, 7), touch(328));
+    expect(f.layout).toEqual(fitLayout(7, 7, 328, 420, TOUCH_MIN_CELL, MAX_CELL));
+    expect(f.zoom).toBeNull();
+    expect(f.controls).toBe(false);
+  });
+
+  for (const { screen, width, cell } of ROOMS) {
+    test(`a 10×10 on a ${screen}px phone opens whole, without controls`, () => {
+      const f = boardFrame(ten, touch(width));
+      expect(f.layout).toEqual(fitLayout(10, 10, width, 420, TOUCH_MIN_CELL, MAX_CELL));
+      expect(f.view).toEqual({ cell, x: 0, y: 0 });
+      expect(f.port).toEqual({ width: f.layout.width, height: f.layout.height });
+      expect(f.port.width).toBeLessThanOrEqual(width);
+      expect(f.zoom).toEqual({ min: cell, max: ZOOM_MAX_CELL });
+      expect(f.controls).toBe(false);
+    });
+  }
+
+  test("pinched larger, a 10×10 keeps its box; pinched back out it is the fitted board", () => {
+    const whole = boardFrame(ten, touch(354));
+    const large = boardFrame(ten, touch(354, { cell: 60, x: 90, y: 70 }));
+    expect(large.view).toEqual({ cell: 60, x: 90, y: 70 });
+    expect(large.layout).toEqual(viewLayout(ten, 60));
+    expect(large.port).toEqual(whole.port);
+    fc.assert(
+      fc.property(
+        fc.double({ min: 1, max: 33, noNaN: true }),
+        fc.double({ min: -500, max: 500, noNaN: true }),
+        fc.double({ min: -500, max: 500, noNaN: true }),
+        (cell, x, y) => {
+          expect(boardFrame(ten, touch(354, { cell, x, y }))).toEqual(whole);
+        },
+      ),
+    );
+  });
+
+  test("a board with smaller cells than that zooms, above a strip for the controls", () => {
+    const f = boardFrame(grid, touch(354));
+    expect(f.view).toEqual({ cell: TOUCH_MIN_CELL, x: 0, y: 0 });
+    expect(f.port).toEqual({ width: 354, height: 400 - ZOOM_BAR });
+    expect(f.height).toBe(400);
+    expect(f.zoom).toEqual(zoomLimits(grid, f.port));
+    expect(f.controls).toBe(true);
+  });
+
+  test("so does one that fits the width but is taller than it", () => {
+    const f = boardFrame(createGrid(10, 30), touch(354));
+    expect(f.view.cell).toBe(TOUCH_MIN_CELL);
+    expect(f.controls).toBe(true);
+  });
+
+  test("with a mouse a board is whole or zooms with controls", () => {
+    const mouse = { ...touch(354), minCell: POINTER_MIN_CELL };
+    expect(boardFrame(ten, mouse).zoom).toBeNull();
+    expect(boardFrame(grid, mouse).controls).toBe(true);
+  });
+
+  test("the way a board is shown does not depend on the height", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 30 }),
+        fc.integer({ min: 1, max: 30 }),
+        fc.integer({ min: 280, max: 900 }),
+        fc.integer({ min: 0, max: 1200 }),
+        fc.integer({ min: 0, max: 1200 }),
+        (w, h, width, h1, h2) => {
+          const way = (height: number) => {
+            const f = boardFrame(createGrid(w, h), {
+              ...touch(width),
+              room: { width, height },
+            });
+            return [f.zoom === null, f.controls];
+          };
+          expect(way(h1)).toEqual(way(h2));
+        },
+      ),
+    );
+  });
+});
+
+describe("mapShown", () => {
+  test("only once the board can be pulled out from under the map", () => {
+    const ten = createGrid(10, 10);
+    const { port, zoom } = boardFrame(ten, {
+      room: { width: 354, height: 420 },
+      zoomHeight: 400,
+      minCell: TOUCH_MIN_CELL,
+      zoomed: null,
+    });
+    if (zoom === null) throw new Error("expected a board that zooms");
+    expect(mapShown(ten, { cell: 33, x: 0, y: 0 }, port)).toBe(false);
+    for (let cell = 33; cell <= 88; cell++) {
+      const pulled = clampView(ten, { cell, x: -999, y: -999 }, port, zoom);
+      expect(mapShown(ten, pulled, port)).toBe(pulled.x === -OVERSCROLL_START);
+    }
+    expect(mapShown(ten, { cell: 66, x: 0, y: 0 }, port)).toBe(true);
+  });
+});
+
+describe("rememberedView", () => {
+  test("a board zoomed all the way out stays whole in a smaller room", () => {
+    for (const g of [createGrid(10, 10), grid]) {
+      const frame = (width: number, zoomHeight: number, zoomed: View | null) =>
+        boardFrame(g, {
+          room: { width, height: 420 },
+          zoomHeight,
+          minCell: TOUCH_MIN_CELL,
+          zoomed,
+        });
+      const out = frame(404, 400, { cell: 1, x: 0, y: 0 });
+      const small = frame(354, 350, rememberedView(out.view, out.zoom));
+      expect(small.view.cell).toBe(small.zoom?.min ?? 0);
+    }
+  });
+
+  test("any other view is kept as it is", () => {
+    const view = { cell: 50, x: 10, y: 20 };
+    expect(rememberedView(view, limits)).toEqual(view);
+    expect(rememberedView(view, null)).toEqual(view);
   });
 });
 
@@ -261,15 +402,9 @@ describe("revealRect", () => {
     });
   });
 
-  test("moves the rectangle up from under the zoom controls", () => {
-    const start = clampView(grid, { cell: 44, x: 0, y: 0 }, port, limits);
-    const v = revealRect(grid, start, { x: 300, y: 350, width: 40, height: 40 }, port, limits);
-    expect(v).toEqual({ cell: 44, x: 0, y: 390 - (port.height - OVERSCROLL_END) });
-  });
-
   test("leaves the view alone when the rectangle is on screen", () => {
     const start = clampView(grid, { cell: 44, x: 40, y: 40 }, port, limits);
-    // On screen and clear of both overlays.
+    // On screen and clear of the overview map.
     expect(
       revealRect(grid, start, { x: 150, y: 150, width: 40, height: 40 }, port, limits),
     ).toEqual(start);
