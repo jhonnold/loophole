@@ -754,18 +754,6 @@ components:
         turnstileSiteKey:
           type: string
           description: Site key for the sign-up CAPTCHA.
-        oidc:
-          anyOf:
-            - type: object
-              properties:
-                name:
-                  type: string
-                  description: The identity provider's name, for the button.
-              required:
-                - name
-            - type: "null"
-          description: "Single sign-on: log in by opening `/api/auth/oidc/start`. Null
-            when it isn't set up."
         photoImport:
           anyOf:
             - type: object
@@ -780,7 +768,6 @@ components:
             isn't set up.
       required:
         - turnstileSiteKey
-        - oidc
         - photoImport
     Session:
       type: object
@@ -803,8 +790,8 @@ components:
           type: boolean
         hasPassword:
           type: boolean
-          description: False for an account made through single sign-on until a password
-            reset sets one; it is deleted by typing its email instead.
+          description: False for an account once made through single sign-on until a
+            password reset sets one; it is deleted by typing its email instead.
         isAdmin:
           type: boolean
         createdAt:
@@ -2233,46 +2220,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-        "429":
-          description: Too many attempts; `Retry-After` says when to try again.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-  /api/auth/oidc/start:
-    get:
-      summary: Log in through single sign-on
-      description: Open in the browser (not with fetch). Sends the browser to the
-        identity provider, which sends it back to the callback. Only when
-        `AuthConfig.oidc` is set; otherwise 404.
-      responses:
-        "302":
-          description: To the identity provider, or to `/login#oidc_error=unavailable`
-            when it can't be reached.
-          headers:
-            Location:
-              schema:
-                type: string
-        "429":
-          description: Too many attempts; `Retry-After` says when to try again.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-  /api/auth/oidc/callback:
-    get:
-      summary: Where the identity provider sends the browser back
-      description: Takes the provider's query parameters (`code`, `state`, `iss`, or
-        `error`). Logs in to the account tied to the identity or with its email,
-        or makes a new one, and sets a new session cookie.
-      responses:
-        "302":
-          description: To `/` when logged in, else to
-            `/login#oidc_error=<failed|no-email|email-unverified>`.
-          headers:
-            Location:
-              schema:
-                type: string
         "429":
           description: Too many attempts; `Retry-After` says when to try again.
           content:

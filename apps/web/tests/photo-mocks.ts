@@ -29,7 +29,6 @@ export async function mockPhotoApi(page: Page, options: PhotoMockOptions = {}) {
     route.fulfill({
       json: {
         turnstileSiteKey: "1x00000000000000000000AA",
-        oidc: null,
         photoImport: (options.on ?? true) ? { maxCells: 400 } : null,
       },
     }),

@@ -174,7 +174,7 @@ kbd {
   color: var(--ink);
 }
 
-.auth a:not(.button) {
+.auth a {
   color: var(--ai);
   font-weight: 700;
 }
@@ -238,12 +238,6 @@ kbd {
   border: 2px solid var(--shu);
   background: transparent;
   color: var(--shu);
-}
-
-.auth a.button {
-  display: inline-flex;
-  align-items: center;
-  color: var(--ink);
 }
 
 .auth button:disabled {

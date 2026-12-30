@@ -19,7 +19,6 @@ describe("openDatabase and migrate", () => {
       "attempts",
       "dailies",
       "display_names",
-      "identities",
       "jobs",
       "progress",
       "puzzles",
@@ -45,6 +44,7 @@ describe("openDatabase and migrate", () => {
       { version: 9 },
       { version: 10 },
       { version: 11 },
+      { version: 12 },
     ]);
   });
 

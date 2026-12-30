@@ -9,7 +9,7 @@
   import { forgetAccount, forgetSyncedProgress } from "$lib/sync/index.ts";
 
   let resent = $state(false);
-  // The password, or the email for an account without one (made through single sign-on).
+  // The password, or the email for an account without one (once made through single sign-on).
   let confirmation = $state("");
   let error = $state("");
   let logOutError = $state("");

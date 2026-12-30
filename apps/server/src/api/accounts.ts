@@ -2,7 +2,6 @@ import { createRoute, type OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
 import type { UserRecord } from "../domain.ts";
 import type { AccountManager } from "../managers/account-manager.ts";
-import type { OidcLoginManager } from "../managers/oidc-login-manager.ts";
 import { PHOTO_MAX_CELLS, type PhotoImportManager } from "../managers/photo-import-manager.ts";
 import type { SessionManager } from "../managers/session-manager.ts";
 import type { RateLimiter, RateRule } from "../ports.ts";
@@ -34,8 +33,6 @@ export interface AccountRouteDeps {
   /** Take the client's address from X-Forwarded-For (see `clientAddress`). */
   readonly trustProxy: boolean;
   readonly turnstileSiteKey: string;
-  /** Single sign-on, when it is set up; the login page shows a button named `name`. */
-  readonly oidc?: { readonly manager: OidcLoginManager; readonly name: string };
   /** Reading puzzles from photos, when it is set up. */
   readonly photoImport?: PhotoImportManager;
 }
@@ -209,7 +206,6 @@ export function registerAccountRoutes(app: OpenAPIHono, deps: AccountRouteDeps):
     c.json(
       {
         turnstileSiteKey: deps.turnstileSiteKey,
-        oidc: deps.oidc === undefined ? null : { name: deps.oidc.name },
         photoImport: deps.photoImport === undefined ? null : { maxCells: PHOTO_MAX_CELLS },
       },
       200,

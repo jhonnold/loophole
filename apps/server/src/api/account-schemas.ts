@@ -22,7 +22,7 @@ export const UserSchema = z
     emailVerified: z.boolean(),
     hasPassword: z.boolean().openapi({
       description:
-        "False for an account made through single sign-on until a password reset sets one; it is deleted by typing its email instead.",
+        "False for an account once made through single sign-on until a password reset sets one; it is deleted by typing its email instead.",
     }),
     isAdmin: z.boolean(),
     createdAt: z.iso.datetime(),
@@ -36,19 +36,6 @@ export const SessionSchema = z
 export const AuthConfigSchema = z
   .object({
     turnstileSiteKey: z.string().openapi({ description: "Site key for the sign-up CAPTCHA." }),
-    oidc: z
-      .union([
-        z.object({
-          name: z
-            .string()
-            .openapi({ description: "The identity provider's name, for the button." }),
-        }),
-        z.null(),
-      ])
-      .openapi({
-        description:
-          "Single sign-on: log in by opening `/api/auth/oidc/start`. Null when it isn't set up.",
-      }),
     photoImport: z
       .union([
         z.object({
