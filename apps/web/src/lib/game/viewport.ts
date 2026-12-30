@@ -1,5 +1,5 @@
 import type { Grid } from "@loophole/core";
-import { type Layout, MIN_MARGIN, type Point } from "./geometry.ts";
+import { fitLayout, type Layout, MAX_CELL, MIN_MARGIN, type Point } from "./geometry.ts";
 
 /**
  * The part of a zoomable board on screen: the cell size, and where the viewport's top-left corner
@@ -39,14 +39,12 @@ export const SVG_MAX_SIZE = 30;
 /** Outer size of the overview map (Night artboard). */
 export const MINI_BOX = 88;
 /**
- * How far the board may be pulled past its top-left and bottom-right corners, so the edges under
- * the overview map (top left: 8px inset, 88px box, borders) and the zoom controls (bottom right:
- * 44px buttons, padding, borders, 8px inset) can be brought into the open and tapped.
+ * How far the board may be pulled past its top-left corner, so the edges under the overview map
+ * (8px inset, 88px box, borders) can be brought into the open and tapped.
  */
 export const OVERSCROLL_START = MINI_BOX + 16;
-export const OVERSCROLL_END = 68;
-/** Width of the corner the zoom controls cover, from the viewport's right edge. */
-export const ZOOM_CONTROLS_WIDTH = 168;
+/** Height of the strip under the board that holds the zoom controls. */
+export const ZOOM_BAR = 48;
 
 /** Paper border around the dots of a zoomable board. */
 export function viewMargin(cell: number): number {
@@ -84,13 +82,12 @@ function clampAxis(offset: number, content: number, port: number): number {
   // The overscroll grows with the overflow, so a board that only just overflows (such as one
   // zoomed nearly all the way out) still shows whole.
   const lo = -Math.min(OVERSCROLL_START, over);
-  const hi = over + Math.min(OVERSCROLL_END, over);
-  return Math.min(Math.max(offset, lo), hi);
+  return Math.min(Math.max(offset, lo), over);
 }
 
 /**
  * Keeps the cell size within `limits` and the board over the viewport, give or take the overscroll
- * at each end. A board that fits the viewport is centred in it.
+ * at its top left. A board that fits the viewport is centred in it.
  */
 export function clampView(grid: Grid, view: View, port: Size, limits: ZoomLimits): View {
   const cell = Math.min(Math.max(view.cell, limits.min), limits.max);
@@ -100,6 +97,61 @@ export function clampView(grid: Grid, view: View, port: Size, limits: ZoomLimits
     x: clampAxis(view.x, l.width, port.width),
     y: clampAxis(view.y, l.height, port.height),
   };
+}
+
+/** How a board sits on a screen (`boardFrame`). */
+export interface BoardFrame {
+  readonly layout: Layout;
+  readonly view: View;
+  /** The visible part of the board, without the zoom controls. */
+  readonly port: Size;
+  /** Zoom range, or null for a board that doesn't zoom. */
+  readonly zoom: ZoomLimits | null;
+  /** The zoom controls' strip (`ZOOM_BAR`) goes under the board. */
+  readonly controls: boolean;
+}
+
+export interface FrameInput {
+  /** The room for the board. Only the width decides which way it is shown. */
+  readonly room: Size;
+  /** The height a zoomed board and its controls take. */
+  readonly zoomHeight: number;
+  /** The smallest cell without zoom, and the one a zoomed board opens at. */
+  readonly minCell: number;
+  /** The smallest cell at which a board is still shown whole, at most `minCell`. */
+  readonly fitCell: number;
+  /** The last view the player chose, or null. */
+  readonly zoomed: View | null;
+}
+
+/**
+ * How a board is shown (FR-13):
+ * - Cells of `minCell` or more fit the width: the board as `fitLayout` has it, no zoom.
+ * - Cells of `fitCell` or more do, and the board is no taller than the room is wide: the board
+ *   opens whole and can be pinched larger inside the same box. No controls take room from it.
+ * - Otherwise it opens at `minCell` and zooms and pans, with the controls under it.
+ */
+export function boardFrame(grid: Grid, input: FrameInput): BoardFrame {
+  const { room, zoomHeight, minCell, fitCell, zoomed } = input;
+  const fitted = fitLayout(grid.width, grid.height, room.width, room.height, minCell, MAX_CELL);
+  const whole = {
+    layout: fitted,
+    view: { cell: fitted.cell, x: 0, y: 0 },
+    port: { width: fitted.width, height: fitted.height },
+    controls: false,
+  };
+  if (fitted.cell >= minCell) return { ...whole, zoom: null };
+  if (fitted.cell >= fitCell && fitted.height <= room.width) {
+    const zoom = { min: fitted.cell, max: ZOOM_MAX_CELL };
+    const view = zoomed === null ? whole.view : clampView(grid, zoomed, whole.port, zoom);
+    // Zoomed all the way out it is `fitLayout`'s board again, on whole pixels.
+    if (view.cell <= zoom.min) return { ...whole, zoom };
+    return { ...whole, layout: viewLayout(grid, view.cell), view, zoom };
+  }
+  const port = { width: room.width, height: zoomHeight - ZOOM_BAR };
+  const zoom = zoomLimits(grid, port);
+  const view = clampView(grid, zoomed ?? { cell: minCell, x: 0, y: 0 }, port, zoom);
+  return { layout: viewLayout(grid, view.cell), view, port, zoom, controls: true };
 }
 
 /**
@@ -220,8 +272,7 @@ function revealAxis(offset: number, start: number, length: number, port: number)
 
 /**
  * The smallest pan that brings `rect` (board pixels) fully into the viewport and out from under
- * the overview map (top-left `OVERSCROLL_START` square: moved right or down, whichever is shorter)
- * and the zoom controls (bottom-right `ZOOM_CONTROLS_WIDTH` × `OVERSCROLL_END`: moved up).
+ * the overview map (top-left `OVERSCROLL_START` square: moved right or down, whichever is shorter).
  */
 export function revealRect(
   grid: Grid,
@@ -240,8 +291,6 @@ export function revealRect(
     if (dx <= dy) x -= dx;
     else y -= dy;
   }
-  const below = top + rect.height - (port.height - OVERSCROLL_END);
-  if (left + rect.width > port.width - ZOOM_CONTROLS_WIDTH && below > 0) y += below;
   return clampView(grid, { cell: view.cell, x, y }, port, limits);
 }
 

@@ -91,14 +91,15 @@ All sizes scale with the cell size `S`.
 - **Player shades:** in shade mode (the tray's Shade button, lit in ai while on, or S) a tap cycles a cell inside, outside, none, and a drag shades a run; the arrow keys, Space and Backspace do the same from the keyboard. Shades use the hint's inside and outside tints, whole cells, under everything else, and go once the puzzle is solved.
 - **Solved:** the inside of the loop is washed pink, then the 完 seal appears.
 - **Keyboard focus:** an ai capsule around the current edge, or in shade mode a rounded ai square around the current cell, never under 20px.
-- **Touch targets:** each edge's tap area is a diamond centred on the edge. The diamonds tile the board with no gaps, so every tap selects the nearest edge. Cells are never smaller than 44px (FR-13); boards that would need smaller cells use pinch-zoom instead.
+- **Touch targets:** each edge's tap area is a diamond centred on the edge. The diamonds tile the board with no gaps, so every tap selects the nearest edge. Cells are at least 44px, or at least 30px when that shows the whole board, as a 10×10 on a phone (FR-13); such a board can be pinched larger. Boards that would need smaller cells open at 44px and zoom instead.
+- **Zoom controls:** the − and + buttons sit in a 48px strip under the board, inside its frame, and only on boards too large to show whole. The overview map is on the board only while it is zoomed in. Nothing covers a board that is shown whole. (The Night artboard still has the buttons on the board.)
 
 ## Mobile web rules
 
 The PRD rules out native and installable (PWA) apps, so phones always run Loophole in a browser tab:
 
 - **No fixed bottom bars.** iOS Safari and Android Chrome keep their own controls at the bottom of the screen. Main navigation lives in the header; the puzzle tools sit in a tray directly under the board.
-- **Size the play screen to the visible area:** use `100dvh`, plus `env(safe-area-inset-bottom)` padding. The board takes whatever height is left, but never below 44px cells.
+- **Size the play screen to the visible area:** use `100dvh`, plus `env(safe-area-inset-bottom)` padding. The board takes whatever height is left, with the smallest cells given under Touch targets.
 - **Hints replace the tool tray**, rather than sliding up from the bottom edge.
 - **Touch settings:**
   - `touch-action: none` on the board, so drawing and pinching don't scroll or zoom the page.

@@ -13,7 +13,7 @@
   const percent = $derived(Math.round((view.cell / limits.min) * 100));
 </script>
 
-<!-- Zoom controls (Night artboard): bottom right of a zoomable board. -->
+<!-- A strip under a zoomable board, inside its frame and `ZOOM_BAR` high, so it covers no edges. -->
 <div class="zoom">
   <button
     type="button"
@@ -36,17 +36,13 @@
 
 <style>
   .zoom {
-    position: absolute;
-    right: 8px;
-    bottom: 8px;
+    height: 48px;
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    padding: 4px;
-    background: color-mix(in srgb, var(--ground) 92%, transparent);
-    border: 1.5px solid var(--hairline);
-    border-radius: 999px;
-    z-index: 1;
+    border-top: 1.5px solid var(--hairline);
+    touch-action: manipulation;
   }
 
   .zoom button {

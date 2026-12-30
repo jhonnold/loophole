@@ -34,8 +34,10 @@ export interface Segment {
 
 /** Narrowest paper border around the dots. */
 export const MIN_MARGIN = 10;
-/** Cells are never smaller than this on touch screens (FR-13). */
+/** On touch screens a board zooms from cells of this size, unless it fits whole (FR-13). */
 export const TOUCH_MIN_CELL = 44;
+/** Smallest cell on touch screens for a board shown whole: a 10×10 on a 360px phone. */
+export const TOUCH_FIT_CELL = 30;
 /** Smallest cell for mouse and keyboard play. */
 export const POINTER_MIN_CELL = 24;
 /** Largest cell, as on the desktop artboard. */
@@ -44,8 +46,8 @@ export const MAX_CELL = 58;
 /**
  * The largest layout that fits `availWidth` × `availHeight`, with cells between `minCell` and
  * `maxCell`. Width always wins: the board never gets wider than `availWidth` (NFR-2), so a wide
- * puzzle on a narrow screen gets smaller cells than `minCell`; the play screen zooms those instead
- * (`viewport.ts`).
+ * puzzle on a narrow screen gets smaller cells than `minCell`; those can zoom (`boardFrame` in
+ * `viewport.ts`).
  * Height gives way to `minCell`, and the page scrolls vertically instead.
  */
 export function fitLayout(

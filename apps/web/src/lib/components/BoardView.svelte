@@ -29,6 +29,7 @@
     SVG_MAX_SIZE,
     type View,
     wheelView,
+    ZOOM_BAR,
     ZOOM_STEP,
     type ZoomLimits,
     zoomAround,
@@ -54,6 +55,8 @@
     port: Size;
     /** Zoom range, or null when the board fits and does not zoom. */
     zoom: ZoomLimits | null;
+    /** The zoom controls go in a strip under the board. */
+    controls: boolean;
     /** No drawing: paused or solved. Zoom and pan still work. */
     locked: boolean;
     /** The hint on show, drawn over the board; null for none. */
@@ -76,6 +79,7 @@
     view,
     port,
     zoom,
+    controls,
     locked,
     hint,
     onedit,
@@ -201,7 +205,7 @@
   // Wheel and trackpad: Ctrl/⌘ + wheel (and trackpad pinch, which the browser reports the same
   // way) zooms around the pointer; plain wheel and two-finger scroll pan. Svelte adds wheel
   // listeners as passive, so this one is added by hand to be able to stop page zoom and scroll. It
-  // covers the whole board, overview map and zoom pill included, and stays put while the view moves
+  // covers the whole board, overview map and zoom controls included, and stays put while the view moves
   // (a new `zoom` object comes with every view).
   let boardEl: HTMLDivElement | undefined = $state();
   const zoomable = $derived(zoom !== null);
@@ -226,7 +230,7 @@
     return { x: port.width / 2, y: port.height / 2 };
   }
 
-  /** Pans so the cursor, with half a cell around it, is on screen and clear of the overlays. */
+  /** Pans so the cursor, with half a cell around it, is on screen and clear of the overview map. */
   function reveal() {
     if (zoom === null) return;
     const s = cursorSpan;
@@ -304,7 +308,7 @@
   bind:this={boardEl}
   class="board"
   style:width="{port.width}px"
-  style:height="{port.height}px"
+  style:height="{port.height + (controls ? ZOOM_BAR : 0)}px"
 >
   <!-- The board is one focusable widget: pointer input is hit-tested by geometry and keyboard input
        moves an edge or cell cursor, so neither needs DOM elements of its own. The data attributes
@@ -313,6 +317,7 @@
   <div
     bind:this={surface}
     class="surface"
+    style:height="{port.height}px"
     role="application"
     aria-label="Puzzle board, {grid.width} by {grid.height}. {shading
       ? 'Arrow keys move the cell cursor; Space cycles inside, outside, not shaded.'
@@ -360,14 +365,19 @@
   {/if}
   {#if zoom !== null}
     {@const limits = zoom}
-    <MiniMap
-      {grid}
-      {edges}
-      {view}
-      {port}
-      onjump={(x, y) => onview(miniJump(grid, view, x, y, miniLayout(grid), port, limits))}
-    />
-    <ZoomControls {view} {limits} onzoom={(factor) => zoomBy(factor, centre())} />
+    <!-- Zoomed all the way out the map would show nothing new, and hide the board's corner. -->
+    {#if view.cell > limits.min}
+      <MiniMap
+        {grid}
+        {edges}
+        {view}
+        {port}
+        onjump={(x, y) => onview(miniJump(grid, view, x, y, miniLayout(grid), port, limits))}
+      />
+    {/if}
+    {#if controls}
+      <ZoomControls {view} {limits} onzoom={(factor) => zoomBy(factor, centre())} />
+    {/if}
   {/if}
   <p id="board-cursor" class="visually-hidden" aria-live="polite">{showCursor ? cursorLabel : ""}</p>
 </div>
@@ -380,7 +390,6 @@
   .surface {
     position: relative;
     width: 100%;
-    height: 100%;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;

@@ -75,7 +75,7 @@ Priority: **P0** = required for launch, **P1** = soon after.
 
 ### 7.4 Player client
 - FR-12 (P1). Hint: highlights the cells involved in the next forced line and the forced crosses it rests on, using only the rules of the puzzle's level, and explains each step's rule in words, one step at a time. Using a hint marks the solve as assisted and excludes it from ranked leaderboards.
-- FR-13 (P0). Input: tap/click an edge to cycle line → X → empty; drag to draw. Hit targets are at least 44px on touch devices; pinch-zoom and pan for large grids.
+- FR-13 (P0). Input: tap/click an edge to cycle line → X → empty; drag to draw. On touch devices cells are at least 44px, or at least 30px when that shows the whole board (a 10×10 on a phone); larger grids open at 44px and pinch-zoom and pan.
 - FR-14 (P0). Undo/redo, timer, pause, and clear.
 - FR-15 (P0). Error highlighting only for definite violations: a dot with 3+ lines, a cell with more lines than its clue, a closed loop that is not a full solution, or a clue that can no longer be satisfied. Merely-wrong guesses are not flagged.
 - FR-16 (P0). Light and dark themes (follow system, user override).

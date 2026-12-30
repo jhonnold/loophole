@@ -23,9 +23,9 @@
   import type { CellEdit } from "../editor/keyboard.ts";
   import { checkCell, type PhotoReview } from "../editor/photo.ts";
   import { type SubmitResult, shareUrl, verdictText } from "../editor/submit.ts";
-  import { fitLayout, MAX_CELL, POINTER_MIN_CELL, TOUCH_MIN_CELL } from "../game/geometry.ts";
+  import { POINTER_MIN_CELL, TOUCH_FIT_CELL, TOUCH_MIN_CELL } from "../game/geometry.ts";
   import { browserStorage } from "../game/progress.ts";
-  import { clampView, type View, viewLayout, zoomLimits } from "../game/viewport.ts";
+  import { boardFrame, type View, viewLayout, ZOOM_BAR } from "../game/viewport.ts";
   import { levelName } from "../puzzles/source.ts";
   import AnswerFigure from "./AnswerFigure.svelte";
   import EditorBoard from "./EditorBoard.svelte";
@@ -181,25 +181,17 @@
   const roomWidth = $derived(stageWidth - FRAME);
   const roomHeight = $derived(Math.max(5 * minCell, windowHeight - 160));
   let zoomed: View | null = $state.raw(null);
-  const frame = $derived.by(() => {
-    if (stageWidth <= 0) return null;
-    const fitted = fitLayout(grid.width, grid.height, roomWidth, roomHeight, minCell, MAX_CELL);
-    if (fitted.cell >= minCell) {
-      return {
-        layout: fitted,
-        view: { cell: fitted.cell, x: 0, y: 0 },
-        port: { width: fitted.width, height: fitted.height },
-        zoom: null,
-      };
-    }
-    const port = {
-      width: roomWidth,
-      height: Math.min(roomHeight, viewLayout(grid, minCell).height),
-    };
-    const zoom = zoomLimits(grid, port);
-    const view = clampView(grid, zoomed ?? { cell: minCell, x: 0, y: 0 }, port, zoom);
-    return { layout: viewLayout(grid, view.cell), view, port, zoom };
-  });
+  const frame = $derived(
+    stageWidth > 0
+      ? boardFrame(grid, {
+          room: { width: roomWidth, height: roomHeight },
+          zoomHeight: Math.min(roomHeight, viewLayout(grid, minCell).height + ZOOM_BAR),
+          minCell,
+          fitCell: coarse ? TOUCH_FIT_CELL : minCell,
+          zoomed,
+        })
+      : null,
+  );
 
   onMount(() => {
     coarse = matchMedia("(pointer: coarse)").matches;
@@ -296,7 +288,7 @@
     <section class="grid-col" aria-label="Puzzle grid">
       <div class="stage" bind:clientWidth={stageWidth}>
         {#if frame}
-          <div class="frame" style:width="{frame.port.width + FRAME}px" style:height="{frame.port.height + FRAME}px">
+          <div class="frame" style:width="{frame.port.width + FRAME}px" style:height="{frame.port.height + (frame.controls ? ZOOM_BAR : 0) + FRAME}px">
             {#key `${grid.width}x${grid.height}`}
               <EditorBoard
                 {puzzle}
@@ -305,6 +297,7 @@
                 view={frame.view}
                 port={frame.port}
                 zoom={frame.zoom}
+                controls={frame.controls}
                 ontap={(cell) => edit(cell, brushEdit(brush))}
                 onkey={edit}
                 onview={(v) => (zoomed = v)}
@@ -315,7 +308,7 @@
       </div>
       <span class="caption">
         {clues} {clues === 1 ? "clue" : "clues"} · {draft.width}×{draft.height} · {review === null ? "draft saved on this device" : "not saved until you confirm it"}
-        {#if frame?.zoom}· pinch or use +/− to zoom{/if}
+        {#if frame?.controls}· pinch or use +/− to zoom{:else if frame?.zoom}· pinch to enlarge{/if}
       </span>
     </section>
 

@@ -331,67 +331,79 @@ for (const [width, height] of [
 test.describe("phone 390×664, zoomed board", () => {
   test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
 
-  test("a hint pans a zoomed board to show its move, page by page", async ({ page }) => {
+  /** Moves two fingers down and to the right, which ends at the board's top-left corner. */
+  async function panToCorner(page: Page) {
+    const { box } = await boardView(page);
+    const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    // Clear of the overview map, so three short moves rather than one long one.
+    for (let i = 0; i < 3; i++) {
+      await twoFingers(
+        page,
+        [
+          { x: c.x - 60, y: c.y - 60 },
+          { x: c.x - 20, y: c.y - 60 },
+        ],
+        [
+          { x: c.x + 120, y: c.y + 140 },
+          { x: c.x + 160, y: c.y + 140 },
+        ],
+      );
+    }
+    await expect.poll(async () => (await boardView(page)).x).toBe(-104);
+    expect((await boardView(page)).y).toBe(-104);
+  }
+
+  /** Opens medium-10 pinched to twice its size, at its top-left corner. */
+  async function openZoomed(page: Page) {
     await page.goto("/play/medium-10");
     await expect(board(page)).toBeVisible();
-    // Two fingers up and to the left move the view to the board's bottom-right corner.
-    const box = (await boardView(page)).box;
+    const { box } = await boardView(page);
     const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await twoFingers(
       page,
       [
-        { x: c.x + 60, y: c.y + 80 },
-        { x: c.x + 120, y: c.y + 80 },
+        { x: c.x - 40, y: c.y },
+        { x: c.x + 40, y: c.y },
       ],
       [
-        { x: c.x - 160, y: c.y - 140 },
-        { x: c.x - 100, y: c.y - 140 },
+        { x: c.x - 80, y: c.y },
+        { x: c.x + 80, y: c.y },
       ],
     );
-    await expect.poll(async () => (await boardView(page)).y).toBeGreaterThan(100);
-    // medium-10's first hint is the 3 at the 0 in the top row, out of view now: the 0's four
-    // crosses, then the 3's two lines.
+    await expect.poll(async () => (await boardView(page)).cell).toBeCloseTo(66, 1);
+    await panToCorner(page);
+  }
+
+  test("a hint pans a zoomed board to show its move, page by page", async ({ page }) => {
+    await openZoomed(page);
+    const before = await boardView(page);
+    // medium-10's first hint is a 0 near the middle, out of view now, and the 3 at its corner: the
+    // 0's four crosses, then the 3's two lines.
     await page.getByRole("button", { name: "Hint" }).click();
     await expect(ghosts(page)).toHaveCount(4);
+    await expect.poll(async () => (await boardView(page)).x).toBeGreaterThan(before.x);
     await page.getByRole("button", { name: "Next step" }).click();
     await expect(ghosts(page)).toHaveCount(6);
     const frame = await board(page).boundingBox();
     if (frame === null) throw new Error("board not visible");
+    // The pan ends at the ghosts' ends; their round tips may stick out by half a line's thickness.
+    const tip = 0.07 * (await boardView(page)).cell;
     for (const g of await ghosts(page).all()) {
       const b = await g.boundingBox();
       if (b === null) throw new Error("ghost not drawn");
-      expect(b.x).toBeGreaterThanOrEqual(frame.x);
-      expect(b.y).toBeGreaterThanOrEqual(frame.y);
-      expect(b.x + b.width).toBeLessThanOrEqual(frame.x + frame.width);
-      expect(b.y + b.height).toBeLessThanOrEqual(frame.y + frame.height);
+      expect(b.x).toBeGreaterThanOrEqual(frame.x - tip);
+      expect(b.y).toBeGreaterThanOrEqual(frame.y - tip);
+      expect(b.x + b.width).toBeLessThanOrEqual(frame.x + frame.width + tip);
+      expect(b.y + b.height).toBeLessThanOrEqual(frame.y + frame.height + tip);
     }
   });
 
   test("resuming after a pause does not pan a zoomed board back to the hint", async ({ page }) => {
-    await page.goto("/play/medium-10");
-    await expect(board(page)).toBeVisible();
-    const box = (await boardView(page)).box;
-    const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    // Two fingers up and to the left move the view to the board's bottom-right corner.
-    const panToCorner = () =>
-      twoFingers(
-        page,
-        [
-          { x: c.x + 60, y: c.y + 80 },
-          { x: c.x + 120, y: c.y + 80 },
-        ],
-        [
-          { x: c.x - 160, y: c.y - 140 },
-          { x: c.x - 100, y: c.y - 140 },
-        ],
-      );
-    await panToCorner();
-    await expect.poll(async () => (await boardView(page)).y).toBeGreaterThan(100);
+    await openZoomed(page);
     await page.getByRole("button", { name: "Hint" }).click();
     await expect(ghosts(page)).toHaveCount(4);
     // Pan away from the hint, then pause and resume: the board remounts and must stay where it is.
-    await panToCorner();
-    await expect.poll(async () => (await boardView(page)).y).toBeGreaterThan(100);
+    await panToCorner(page);
     const before = await boardView(page);
     // Pointer pause and resume: a keyboard resume would bring the cursor into view, which is a different pan.
     await page.getByRole("button", { name: "Pause" }).click();
