@@ -45,7 +45,7 @@ test.describe("on a phone", () => {
   test("the button under the covers resumes a daily in progress", async ({ page }) => {
     await mockDailyApi(page, { user: true, attempt: attempt({ elapsedMs: 30_000 }) });
     await page.goto("/");
-    await expect(page.getByRole("link", { name: "Resume Small · 7×7" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Resume Small · 5×5" })).toBeVisible();
   });
 
   test("All in progress lists every unsolved puzzle, each with ×", async ({ page }) => {

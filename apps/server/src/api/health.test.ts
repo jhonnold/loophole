@@ -137,10 +137,8 @@ describe("GET /api/admin/health", () => {
       blobs: { ok: false, error: "connect ECONNREFUSED 127.0.0.1:3900" },
       jobs: { queued: 1, running: 0, oldestQueuedAt: "2026-10-25T11:30:00.000Z" },
       dailies: [
-        { size: 7, days: 0 },
+        { size: 5, days: 0 },
         { size: 10, days: 0 },
-        { size: 20, days: 0 },
-        { size: 40, days: 0 },
       ],
       failures: [
         {

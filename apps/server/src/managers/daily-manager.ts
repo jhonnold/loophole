@@ -1,28 +1,30 @@
-import { DEFAULT_LEVEL, type Level } from "@loophole/core";
+import type { Level } from "@loophole/core";
 import type { DailyRecord } from "../domain.ts";
 import type { Clock, DailyRepository } from "../ports.ts";
 import { addDays, dayStart, utcDay } from "./days.ts";
 import { DailyNotFoundError } from "./errors.ts";
 import type { PuzzleManager } from "./puzzle-manager.ts";
 
-/**
- * The daily size classes (PRD §14 question 6, design kit) and the level each one's puzzle is made
- * at (PRD FR-22, FR-23): each day has a W×W puzzle of each, at that level. One level per size
- * class; all hard for now (DECISIONS, WT21 "Levels on the server").
- */
-export const DAILY_CLASSES: readonly { readonly size: number; readonly level: Level }[] = [
-  { size: 7, level: "hard" },
-  { size: 10, level: "hard" },
-  { size: 20, level: "hard" },
-  { size: 40, level: "hard" },
+/** The daily size classes, smallest first: each day has an N×N puzzle of each (PRD FR-22). */
+export const DAILY_SIZES: readonly number[] = [5, 10];
+
+/** The level of each weekday's dailies, Sunday first (`Date.getUTCDay`). */
+const WEEKDAY_LEVELS: readonly Level[] = [
+  "hard",
+  "easy",
+  "easy",
+  "medium",
+  "medium",
+  "medium",
+  "hard",
 ];
 
-/** The daily size classes, smallest first. */
-export const DAILY_SIZES: readonly number[] = DAILY_CLASSES.map((c) => c.size);
-
-/** The level a size class's daily puzzle is made at; hard for a size without a daily. */
-export function dailyLevel(size: number): Level {
-  return DAILY_CLASSES.find((c) => c.size === size)?.level ?? DEFAULT_LEVEL;
+/**
+ * The level the daily puzzles of `day` are made at, both sizes alike (PRD FR-22): Monday and Tuesday
+ * easy, Wednesday to Friday medium, Saturday and Sunday hard.
+ */
+export function dailyLevel(day: string): Level {
+  return WEEKDAY_LEVELS[new Date(dayStart(day)).getUTCDay()];
 }
 
 /** A day's daily puzzles. */
@@ -34,7 +36,8 @@ export interface DailySet {
   readonly nextAt: number;
   /**
    * One per size class, smallest first; `puzzleId` is null while the puzzle isn't ready. `level` is
-   * the stored puzzle's, or the size class's while there is none.
+   * the stored puzzle's, or the day's (`dailyLevel`) while there is none. An earlier day has the
+   * sizes that were made for it, which may be ones no longer made.
    */
   readonly puzzles: readonly {
     readonly size: number;
@@ -71,18 +74,21 @@ export class DailyManager {
     const { dailies, puzzles } = this.#deps;
     const today = this.today();
     if (day > today) throw new DailyNotFoundError("That day's daily puzzles aren't out yet.");
+    const live = day === today;
     const rows = new Map(dailies.listDay(day).map((r) => [r.size, r]));
+    // An earlier day's puzzles stay playable after the size classes change.
+    const sizes = live || rows.size === 0 ? DAILY_SIZES : [...rows.keys()];
     return {
       day,
-      live: day === today,
+      live,
       nextAt: dayStart(addDays(today, 1)),
-      puzzles: DAILY_SIZES.map((size) => {
+      puzzles: sizes.map((size) => {
         const puzzleId = rows.get(size)?.puzzleId ?? null;
         // An admin may have unpublished a broken daily.
         const record = puzzleId === null ? null : puzzles.get(puzzleId);
         return {
           size,
-          level: record?.level ?? dailyLevel(size),
+          level: record?.level ?? dailyLevel(day),
           puzzleId: record === null ? null : puzzleId,
         };
       }),

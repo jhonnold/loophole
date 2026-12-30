@@ -8,8 +8,8 @@ import { attempt, BOARD, DAILY_ID, dayAfter, mockDailyApi, TODAY } from "./daily
 // Daily puzzles, ranked play and leaderboards against a stand-in for the API (daily-mocks.ts):
 // `bun run test:e2e` runs with no server. The real API is covered by daily.auth-e2e.ts.
 
-const grid7 = createGrid(7, 7);
-const SOLUTION = FIXTURE_SOLUTIONS["small-7"];
+const grid5 = createGrid(5, 5);
+const SOLUTION = FIXTURE_SOLUTIONS["tiny-5"];
 
 test.describe("home on a phone (HomeV2 artboards, FR-22, FR-24)", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -23,15 +23,15 @@ test.describe("home on a phone (HomeV2 artboards, FR-22, FR-24)", () => {
     await expect(page.getByRole("timer")).toContainText("new puzzles in");
     const covers = page.getByRole("list", { name: "Today's daily puzzles" });
     const small = covers.getByRole("link", { name: /Small.*New · not started/ });
-    await expect(small).toHaveAttribute("href", `/daily/${TODAY}/7`);
+    await expect(small).toHaveAttribute("href", `/daily/${TODAY}/5`);
     await expect(small).toHaveCSS("background-color", "rgb(242, 196, 206)");
-    // The dailies' level, said once for all four (PRD FR-7, FR-22).
+    // The dailies' level, said once for both (PRD FR-7, FR-22).
     await expect(page.getByText("All hard · same for everyone")).toBeVisible();
-    await expect(covers.getByText("Not ready yet")).toHaveCount(3);
+    await expect(covers.getByText("Not ready yet")).toHaveCount(1);
     // The button under the covers starts the first daily ready.
-    await expect(page.getByRole("link", { name: "Start Small · 7×7" })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: "Start Small · 5×5" })).toHaveAttribute(
       "href",
-      `/daily/${TODAY}/7`,
+      `/daily/${TODAY}/5`,
     );
     await expect(page.getByText("With an account, your daily solves are ranked")).toBeVisible();
     await expect(page.getByRole("link", { name: "Sign up" })).toHaveAttribute("href", "/signup");
@@ -55,8 +55,8 @@ test.describe("home on a phone (HomeV2 artboards, FR-22, FR-24)", () => {
   }) => {
     await mockDailyApi(page, { user: true, inProgress: true });
     await page.goto("/");
-    const resume = page.getByRole("link", { name: `Daily · ${shortDay(TODAY)} · Small 7×7` });
-    await expect(resume).toHaveAttribute("href", `/daily/${TODAY}/7`);
+    const resume = page.getByRole("link", { name: `Daily · ${shortDay(TODAY)} · Small 5×5` });
+    await expect(resume).toHaveAttribute("href", `/daily/${TODAY}/5`);
     await expect(page.locator(`a[href="/play/${DAILY_ID}"]`)).toHaveCount(0);
   });
 
@@ -92,8 +92,8 @@ test.describe("daily play", () => {
 
   test("a guest plays today's daily unranked", async ({ page }) => {
     await mockDailyApi(page);
-    await page.goto(`/daily/${TODAY}/7`);
-    await expect(page.getByRole("heading", { name: "Small · 7×7" })).toBeVisible();
+    await page.goto(`/daily/${TODAY}/5`);
+    await expect(page.getByRole("heading", { name: "Small · 5×5" })).toBeVisible();
     await expect(page.getByText(/^Daily · .* · Hard$/).first()).toBeVisible();
     await expect(board(page)).toBeVisible();
     await expect(page.getByText("Playing unranked.")).toBeVisible();
@@ -114,7 +114,7 @@ test.describe("daily play", () => {
         finishedAt: new Date().toISOString(),
       }),
     });
-    await page.goto(`/daily/${TODAY}/7`);
+    await page.goto(`/daily/${TODAY}/5`);
     await expect(page.getByRole("heading", { name: "Ranked solve" })).toBeVisible();
     await expect(board(page)).toHaveCount(0);
     await expect(page.getByText("Starting clears any unranked progress")).toBeVisible();
@@ -126,7 +126,7 @@ test.describe("daily play", () => {
     const finish = page.waitForRequest((r) => r.url().endsWith(`/attempts/${DAILY_ID}/finish`));
     for (let e = 0; e < SOLUTION.length; e++) {
       if (SOLUTION[e] !== "1") continue;
-      const p = await edgePoint(page, grid7, e);
+      const p = await edgePoint(page, grid5, e);
       await page.touchscreen.tap(p.x, p.y);
     }
     const sent = (await finish).postDataJSON() as { edges: string; elapsedMs: number };
@@ -141,7 +141,7 @@ test.describe("daily play", () => {
     page,
   }) => {
     await mockDailyApi(page, { user: true, attempt: attempt({ elapsedMs: 30_000 }) });
-    await page.goto(`/daily/${TODAY}/7`);
+    await page.goto(`/daily/${TODAY}/5`);
     await expect(page.getByRole("timer")).toContainText("00:3");
     await page.getByRole("button", { name: "Hint" }).click();
     await expect(page.getByText("Hint used · unranked").first()).toBeVisible();
@@ -167,7 +167,7 @@ test.describe("daily play", () => {
       lost = true;
       return route.abort();
     });
-    await page.goto(`/daily/${TODAY}/7`);
+    await page.goto(`/daily/${TODAY}/5`);
     await expect(page.getByText("Couldn't reach the server")).toBeVisible();
     await expect(page.getByRole("img", { name: "Solved", exact: true })).toBeVisible({
       timeout: 15_000,
@@ -177,7 +177,7 @@ test.describe("daily play", () => {
 
   test("a Start refused because the day ended plays on unranked (FR-22)", async ({ page }) => {
     await mockDailyApi(page, { user: true, endsOnStart: true });
-    await page.goto(`/daily/${TODAY}/7`);
+    await page.goto(`/daily/${TODAY}/5`);
     await page.getByRole("button", { name: "Start" }).click();
     await expect(page.getByText("This daily's day is over")).toBeVisible();
     await expect(board(page)).toBeVisible();
@@ -193,14 +193,14 @@ test.describe("Solved screen (Solved artboard, FR-23, FR-24)", () => {
       attempt: attempt({ status: "finished", elapsedMs: 198_000, ranked: true, rank: 214 }),
       progress: SOLUTION,
     });
-    await page.goto(`/daily/${TODAY}/7`);
+    await page.goto(`/daily/${TODAY}/5`);
     await expect(page.getByRole("img", { name: "Solved", exact: true })).toBeVisible();
     await expect(page.getByRole("img", { name: "Your solved board" })).toBeVisible();
     await expect(page.getByText("03:18").first()).toBeVisible();
     await expect(page.getByText("#214")).toBeVisible();
     await expect(page.getByText("02:51")).toBeVisible();
     await expect(page.getByRole("heading", { name: "番付 Leaderboard" })).toBeVisible();
-    await expect(page.getByText("49 cells · today")).toBeVisible();
+    await expect(page.getByText("25 cells · today")).toBeVisible();
     const rows = page.getByRole("listitem");
     await expect(rows.filter({ hasText: "kuroneko" })).toContainText("01:12");
     await expect(rows.filter({ hasText: "You" })).toContainText("214");
@@ -208,6 +208,10 @@ test.describe("Solved screen (Solved artboard, FR-23, FR-24)", () => {
     await expect(page.getByRole("link", { name: /Next: Regular 10×10/ })).toHaveAttribute(
       "href",
       `/daily/${TODAY}/10`,
+    );
+    await expect(page.getByRole("link", { name: "All-time board" })).toHaveAttribute(
+      "href",
+      "/leaderboard?size=5&scope=all&level=hard",
     );
     expect(await scrollsSideways(page)).toBe(false);
 
@@ -223,7 +227,7 @@ test.describe("Solved screen (Solved artboard, FR-23, FR-24)", () => {
       attempt: attempt({ status: "finished", elapsedMs: 198_000, ranked: true, rank: 214 }),
       progress: SOLUTION,
     });
-    await page.goto(`/daily/${TODAY}/7`);
+    await page.goto(`/daily/${TODAY}/5`);
     await page.getByRole("button", { name: "Share result" }).click();
     await expect(page.getByRole("status")).toHaveText("Result copied.");
   });
@@ -239,7 +243,7 @@ test.describe("Solved screen (Solved artboard, FR-23, FR-24)", () => {
       attempt: attempt({ status: "finished", elapsedMs: 198_000, ranked: true, rank: 214 }),
       progress: SOLUTION,
     });
-    await page.goto(`/daily/${TODAY}/7`);
+    await page.goto(`/daily/${TODAY}/5`);
     await page.getByRole("button", { name: "Share result" }).click();
     await expect(page.getByRole("status")).toHaveText("Result shared.");
   });
@@ -255,8 +259,57 @@ test.describe("leaderboard page (FR-23)", () => {
     await expect(page.getByRole("listitem").filter({ hasText: "tsuru" })).toBeVisible();
     await page.getByRole("button", { name: "All time" }).click();
     await expect(page).toHaveURL(/scope=all/);
-    await expect(page.getByText("49 cells · all time")).toBeVisible();
+    await expect(page.getByText("25 cells · hard · all time")).toBeVisible();
     expect(await scrollsSideways(page)).toBe(false);
+  });
+
+  test("all time has a board per level, opening on today's (FR-23)", async ({ page }) => {
+    await mockDailyApi(page);
+    const asked: string[] = [];
+    await page.route("**/api/leaderboards/areas/**", (route) => {
+      const url = new URL(route.request().url());
+      asked.push(`${url.pathname.split("/").at(-1)} ${url.searchParams.get("level")}`);
+      return route.fallback();
+    });
+    await page.goto("/leaderboard?size=10&scope=all");
+    const levels = page.getByRole("group", { name: "Level" });
+    await expect(levels.getByRole("button", { name: "Hard" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.getByText("100 cells · hard · all time")).toBeVisible();
+    await levels.getByRole("button", { name: "Easy" }).click();
+    await expect(page).toHaveURL(/\?size=10&scope=all&level=easy$/);
+    await expect(page.getByText("100 cells · easy · all time")).toBeVisible();
+    // The level stays when the size changes, and Today has none.
+    await page.getByRole("button", { name: "Small 5×5" }).click();
+    await expect(page.getByText("25 cells · easy · all time")).toBeVisible();
+    await expect.poll(() => asked).toEqual(["100 hard", "100 easy", "25 easy"]);
+    await page.getByRole("button", { name: "Today", exact: true }).click();
+    await expect(page).toHaveURL(/\?size=5$/);
+    await expect(levels).toHaveCount(0);
+    expect(await scrollsSideways(page)).toBe(false);
+  });
+
+  test("an earlier daily of a past size links to that size's all-time board", async ({ page }) => {
+    await mockDailyApi(page);
+    await page.route("**/api/daily?day=2026-10-25", (route) =>
+      route.fulfill({
+        json: {
+          day: "2026-10-25",
+          live: false,
+          nextAt: new Date(Date.now() + 3_600_000).toISOString(),
+          puzzles: [{ size: 7, level: "hard", puzzleId: DAILY_ID }],
+        },
+      }),
+    );
+    await page.goto("/daily/2026-10-25/7");
+    await page.getByRole("link", { name: "Leaderboard" }).click();
+    await expect(page).toHaveURL(/\?size=7&scope=all&level=hard$/);
+    await expect(page.getByText("49 cells · hard · all time")).toBeVisible();
+    // It has no board for today: that is the smallest current size's.
+    await page.getByRole("button", { name: "Today", exact: true }).click();
+    await expect(page.getByText("25 cells · today")).toBeVisible();
   });
 
   test("an answer to an earlier choice does not replace the board on screen", async ({ page }) => {
@@ -292,7 +345,7 @@ test.describe("leaderboard page (FR-23)", () => {
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
-    await expect(page.getByText("49 cells · today")).toBeVisible();
+    await expect(page.getByText("25 cells · today")).toBeVisible();
     await expect(page.getByText("slowpoke")).toHaveCount(0);
   });
 });

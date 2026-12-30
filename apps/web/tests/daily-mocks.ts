@@ -5,18 +5,18 @@ import { FIXTURES } from "../src/lib/puzzles/fixtures.ts";
 import { FIXTURE_SOLUTIONS } from "../src/lib/test-support/solutions.ts";
 
 // A stand-in for the daily puzzle API, so the guest end-to-end tests (`bun run test:e2e`, no
-// server) can open daily puzzles, ranked attempts and leaderboards. Today's 7×7 daily is the
-// small-7 fixture under the id below; the other sizes aren't ready.
+// server) can open daily puzzles, ranked attempts and leaderboards. Today's 5×5 daily is the
+// tiny-5 fixture under the id below; the 10×10 isn't ready.
 
-export const DAILY_ID = "e2e-daily-7";
+export const DAILY_ID = "e2e-daily-5";
 export const TODAY = new Date().toISOString().slice(0, 10);
 
-const small7 = FIXTURES.find((f) => f.id === "small-7");
-if (small7 === undefined) throw new Error("small-7 fixture missing");
-const small7Puzzle = parsePuzzle(small7.wire);
-const small7Text = FIXTURE_SOLUTIONS["small-7"];
-if (small7Text === undefined) throw new Error("small-7 solution missing");
-const small7Solution = decodeEdges(small7Puzzle.grid, small7Text);
+const tiny5 = FIXTURES.find((f) => f.id === "tiny-5");
+if (tiny5 === undefined) throw new Error("tiny-5 fixture missing");
+const tiny5Puzzle = parsePuzzle(tiny5.wire);
+const tiny5Text = FIXTURE_SOLUTIONS["tiny-5"];
+if (tiny5Text === undefined) throw new Error("tiny-5 solution missing");
+const tiny5Solution = decodeEdges(tiny5Puzzle.grid, tiny5Text);
 
 export const USER: Schemas["User"] = {
   id: "u1",
@@ -31,7 +31,7 @@ export function attempt(changes: Partial<Schemas["Attempt"]> = {}): Schemas["Att
   return {
     puzzleId: DAILY_ID,
     day: TODAY,
-    area: 49,
+    area: 25,
     level: "hard",
     status: "playing",
     startedAt: new Date().toISOString(),
@@ -46,7 +46,7 @@ export function attempt(changes: Partial<Schemas["Attempt"]> = {}): Schemas["Att
 
 /** The Solved artboard's board: the top three, a gap, then the player and their neighbours. */
 export const BOARD: Schemas["Leaderboard"] = {
-  area: 49,
+  area: 25,
   level: "hard",
   total: 480,
   entries: [
@@ -70,16 +70,16 @@ const json = (route: Route, body: unknown, status = 200) =>
 export interface MockOptions {
   /** Log in as `USER`; a guest otherwise. */
   readonly user?: boolean;
-  /** The player's attempt at today's 7×7, as the server first reports it. */
+  /** The player's attempt at today's 5×5, as the server first reports it. */
   readonly attempt?: Schemas["Attempt"] | null;
   /** The saved board on the daily, in the edge-state encoding. */
   readonly progress?: string;
   /** What finishing the attempt answers. */
   readonly finished?: Schemas["Attempt"];
-  /** The player has today's 7×7 unfinished, so it is listed under "Continue". */
+  /** The player has today's 5×5 unfinished, so it is listed under "Continue". */
   readonly inProgress?: boolean;
   /**
-   * The account's unsolved puzzles, newest first, in place of today's 7×7 (`inProgress`). The list
+   * The account's unsolved puzzles, newest first, in place of today's 5×5 (`inProgress`). The list
    * is live: DELETE on a puzzle's progress takes it out.
    */
   readonly progressList?: Schemas["ProgressSummary"][];
@@ -143,17 +143,15 @@ export async function mockDailyApi(page: Page, options: MockOptions = {}) {
       live: !ended,
       nextAt: `${dayAfter(served.current)}T00:00:00.000Z`,
       puzzles: [
-        { size: 7, level: "hard", puzzleId: DAILY_ID },
+        { size: 5, level: "hard", puzzleId: DAILY_ID },
         { size: 10, level: "hard", puzzleId: null },
-        { size: 20, level: "hard", puzzleId: null },
-        { size: 40, level: "hard", puzzleId: null },
       ],
     }),
   );
   await page.route(`**/api/puzzles/${DAILY_ID}`, (route) =>
     json(route, {
       id: DAILY_ID,
-      puzzle: small7?.wire,
+      puzzle: tiny5?.wire,
       origin: "generated",
       level: "hard",
       createdAt: `${TODAY}T00:00:00.000Z`,
@@ -169,7 +167,7 @@ export async function mockDailyApi(page: Page, options: MockOptions = {}) {
         finished: back > 0,
       })),
       attempts: current === null ? [] : [current],
-      bests: [{ area: 49, level: "hard", timeMs: 171_000 }],
+      bests: [{ area: 25, level: "hard", timeMs: 171_000 }],
     }),
   );
   await page.route(`**/api/users/u1/attempts/${DAILY_ID}`, (route) => {
@@ -186,10 +184,10 @@ export async function mockDailyApi(page: Page, options: MockOptions = {}) {
     }
     return json(route, { attempt: current });
   });
-  // The hint for today's 7×7, worked out from its solution as the app's own hints are.
+  // The hint for today's 5×5, worked out from its solution as the app's own hints are.
   await page.route(`**/api/puzzles/${DAILY_ID}/hint`, (route) => {
     const { edges } = route.request().postDataJSON() as { edges: string };
-    const hint = findHint(small7Puzzle, small7Solution, decodeEdges(small7Puzzle.grid, edges));
+    const hint = findHint(tiny5Puzzle, tiny5Solution, decodeEdges(tiny5Puzzle.grid, edges));
     if (hint.kind !== "step") throw new Error(`expected a step, got ${hint.kind}`);
     const wireStep = (s: Step): Schemas["HintStep"] => ({
       rule: s.rule,
@@ -212,11 +210,11 @@ export async function mockDailyApi(page: Page, options: MockOptions = {}) {
       ? [
           {
             puzzleId: DAILY_ID,
-            width: 7,
-            height: 7,
+            width: 5,
+            height: 5,
             source: "generated",
             level: "hard",
-            daily: { day: TODAY, size: 7 },
+            daily: { day: TODAY, size: 5 },
             elapsedMs: 30_000,
             assisted: false,
             updatedAt: new Date().toISOString(),

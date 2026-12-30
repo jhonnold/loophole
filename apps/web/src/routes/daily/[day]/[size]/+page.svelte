@@ -7,7 +7,7 @@
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import SolvedView from "$lib/components/SolvedView.svelte";
   import type { Attempt } from "$lib/daily/api.ts";
-  import { sizeName } from "$lib/daily/days.ts";
+  import { DAILY_SIZES, leaderboardPath, sizeName } from "$lib/daily/days.ts";
   import { daily, finisherFor } from "$lib/daily/index.ts";
   import { dailyMode } from "$lib/daily/view.ts";
   import { puzzleSubtitle } from "$lib/puzzles/index.ts";
@@ -106,6 +106,13 @@
     }
   }
 
+  // A size no longer made has no board for today, only the all-time one.
+  const boardPath = $derived(
+    DAILY_SIZES.includes(data.size)
+      ? leaderboardPath(data.size)
+      : leaderboardPath(data.size, "all", data.entry?.level ?? null),
+  );
+
   const unrankedNote: Record<string, string> = {
     guest: "Playing unranked.",
     unconfirmed: "Playing unranked: confirm your email to rank your solves and keep a streak.",
@@ -167,7 +174,7 @@
     <PlayScreen entry={data.entry} ranked={{ elapsedMs: mode.attempt.elapsedMs, onsolve, status: rankedStatus }} />
   {/key}
   <footer class="daily-footer">
-    <p>Ranked solve: the clock doesn't stop. <a href="/leaderboard?size={data.size}">Leaderboard</a></p>
+    <p>Ranked solve: the clock doesn't stop. <a href={boardPath}>Leaderboard</a></p>
   </footer>
 {:else if mode.kind === "unranked"}
   {#key data.entry.id}
@@ -177,7 +184,7 @@
     <p>
       {unrankedNote[mode.reason]}
       {#if mode.reason === "guest"}<a href="/login">Log in</a> to rank your solves and keep a streak.{/if}
-      <a href="/leaderboard?size={data.size}">Leaderboard</a>
+      <a href={boardPath}>Leaderboard</a>
     </p>
   </footer>
 {/if}

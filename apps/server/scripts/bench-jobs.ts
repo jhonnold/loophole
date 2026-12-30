@@ -9,7 +9,7 @@ import type { PuzzleWireV1 } from "@loophole/core";
 import { ThreadTaskRunner } from "../src/adapters/tasks/thread-task-runner.ts";
 import type { Task } from "../src/domain.ts";
 
-/** NFR-1: generation p95 under 10 s up to 30×30 and under 30 s at 40×40, the largest daily. */
+/** NFR-1: generation p95 under 10 s up to 30×30 and under 30 s at 40×40. */
 function generateBudgetMs(size: number): number | null {
   if (size <= 30) return 10_000;
   return size <= 40 ? 30_000 : null;

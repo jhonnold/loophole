@@ -115,7 +115,10 @@ export interface GenerateInput {
   readonly width: number;
   readonly height: number;
   readonly seed: string;
-  /** Set when the puzzle is a daily puzzle: its UTC day, `YYYY-MM-DD` (PRD FR-22). */
+  /**
+   * Set when the puzzle is a daily puzzle: its UTC day, `YYYY-MM-DD` (PRD FR-22). A daily must need
+   * its level, so the worker tries further seeds until one does.
+   */
   readonly day?: string;
   /** The level to generate at (PRD FR-7). Left out in jobs queued before levels: hard. */
   readonly level?: Level;

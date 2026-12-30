@@ -18,7 +18,7 @@ test("shows system health in words: checks, queue, daily stock, failures, versio
   await expect(health).toContainText("OK");
   await expect(health).toContainText("Down: No answer within 2000 ms");
   await expect(health).toContainText(/2 waiting \(oldest 2m \d\ds\), 1 running/);
-  await expect(health).toContainText("Small 7×7: 3 days ahead");
+  await expect(health).toContainText("Small 5×5: 3 days ahead");
   await expect(health).toContainText("Large 20×20: today only");
   await expect(health).toContainText("Giant 40×40: today's is missing");
   await expect(health).toContainText("app 4f8cb61, generator 1, bun 1.3.13");

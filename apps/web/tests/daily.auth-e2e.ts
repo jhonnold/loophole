@@ -18,7 +18,7 @@ test.beforeAll(async () => {
 
 test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
 
-test("a confirmed player solves today's 7×7 ranked and sees their rank", async ({ page }) => {
+test("a confirmed player solves today's 5×5 ranked and sees their rank", async ({ page }) => {
   test.setTimeout(90_000);
   // Sign up, confirm and log in through the API; the account test covers those pages.
   const email = `e2e-${crypto.randomUUID()}@loophole.test`;
@@ -44,7 +44,7 @@ test("a confirmed player solves today's 7×7 ranked and sees their rank", async 
           puzzles: { size: number; puzzleId: string | null }[];
         };
         day = set.day;
-        puzzleId = set.puzzles.find((p) => p.size === 7)?.puzzleId ?? "";
+        puzzleId = set.puzzles.find((p) => p.size === 5)?.puzzleId ?? "";
         return puzzleId;
       },
       { timeout: 30_000 },
@@ -56,7 +56,10 @@ test("a confirmed player solves today's 7×7 ranked and sees their rank", async 
   const served = (await (await page.request.get(`/api/puzzles/${puzzleId}`)).json()) as {
     puzzle: Record<string, unknown>;
   };
-  expect(Object.keys(served.puzzle).sort()).toEqual(["clues", "height", "v", "width"]);
+  // Only an easy or medium day's puzzle has `meta`, and then only the level.
+  const { meta, ...clues } = served.puzzle;
+  expect(Object.keys(clues).sort()).toEqual(["clues", "height", "v", "width"]);
+  if (meta !== undefined) expect(meta).toEqual({ level: expect.any(String) });
   const puzzle = parsePuzzle(served.puzzle);
   const [solution] = verify(puzzle).solutions;
 
@@ -64,7 +67,7 @@ test("a confirmed player solves today's 7×7 ranked and sees their rank", async 
   const covers = page.getByRole("list", { name: "Today's daily puzzles" });
   await expect(page.getByLabel("Streak")).toContainText("0 day streak");
   await covers.getByRole("link", { name: /Small.*New · not started/ }).click();
-  await expect(page).toHaveURL(`/daily/${day}/7`);
+  await expect(page).toHaveURL(`/daily/${day}/5`);
   await page.getByRole("button", { name: "Start" }).click();
   await expect(board(page)).toBeVisible();
   const started = Date.now();
@@ -74,7 +77,7 @@ test("a confirmed player solves today's 7×7 ranked and sees their rank", async 
     const p = await edgePoint(page, puzzle.grid, e);
     await page.touchscreen.tap(p.x, p.y);
   }
-  // A solve faster than the loop can be drawn (5 s for 49 cells) isn't ranked.
+  // A solve faster than the loop can be drawn (5 s for 25 cells) isn't ranked.
   await page.waitForTimeout(Math.max(0, 6_000 - (Date.now() - started)));
   const last = await edgePoint(page, puzzle.grid, lines[lines.length - 1]);
   await page.touchscreen.tap(last.x, last.y);

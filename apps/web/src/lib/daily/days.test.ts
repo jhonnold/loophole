@@ -2,10 +2,12 @@ import { describe, expect, test } from "bun:test";
 import {
   countdown,
   coverTint,
+  DAILY_SIZES,
   dailyPath,
   dailyRefreshDue,
   dailySubtitle,
   dayHeading,
+  leaderboardPath,
   msToNextDay,
   shortDay,
   sizeName,
@@ -15,7 +17,9 @@ import {
 
 describe("daily names and dates", () => {
   test("size classes have the Home artboard's names and cover tints", () => {
-    expect([7, 10, 20, 40].map(sizeName)).toEqual(["Small", "Regular", "Large", "Giant"]);
+    expect(DAILY_SIZES.map(sizeName)).toEqual(["Small", "Regular"]);
+    // Dailies from before the 5×5 keep their names.
+    expect([7, 20, 40].map(sizeName)).toEqual(["Small", "Large", "Giant"]);
     expect(sizeName(15)).toBe("15×15");
     expect([7, 10, 20, 40].map(coverTint)).toEqual(["#F2C4CE", "#E8DFC4", "#C8DAE6", "#D5E3C2"]);
     // Library sizes (Puzzles artboard): 5×5 sakura, 12×12 and 15×15 kinari, 25×25 wakaba.
@@ -59,5 +63,12 @@ describe("daily names and dates", () => {
     expect(dailySubtitle("2026-10-25", true)).toBe("Daily · 25 Oct · 今日の問題");
     expect(dailySubtitle("2026-10-24", false)).toBe("Daily · 24 Oct");
     expect(dailyPath("2026-10-25", 7)).toBe("/daily/2026-10-25/7");
+  });
+
+  test("leaderboards link to today's board, or to all time at a level", () => {
+    expect(leaderboardPath(5)).toBe("/leaderboard?size=5");
+    expect(leaderboardPath(10, "today", "hard")).toBe("/leaderboard?size=10");
+    expect(leaderboardPath(10, "all")).toBe("/leaderboard?size=10&scope=all");
+    expect(leaderboardPath(10, "all", "easy")).toBe("/leaderboard?size=10&scope=all&level=easy");
   });
 });

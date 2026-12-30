@@ -14,7 +14,7 @@ for (const [path, label, current] of [
   ["/create", "Create", "page"],
   ["/leaderboard", "Ranks", "page"],
   ["/techniques", "Today", "true"],
-  [`/daily/${TODAY}/7`, "Today", "true"],
+  [`/daily/${TODAY}/5`, "Today", "true"],
 ] as const) {
   test(`${path} underlines ${label}`, async ({ page }) => {
     await mockDailyApi(page, { user: true });

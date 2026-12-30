@@ -1,17 +1,28 @@
 // Names, colours and dates for daily puzzles (PRD FR-22). Days are UTC days, `YYYY-MM-DD`.
 
+import type { Level } from "@loophole/core";
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The daily size classes, smallest first. */
-export const DAILY_SIZES = [7, 10, 20, 40];
+export const DAILY_SIZES = [5, 10];
+/** Size classes no longer made (WT31). Their dailies and all-time leaderboards stay. */
+export const PAST_DAILY_SIZES = [7, 20, 40];
 
 /**
  * Display names of the daily size classes (Home artboard). The artboard's "Medium" for 10×10 is
- * "Regular" here, since Medium is also a level (DECISIONS, WT21).
+ * "Regular" here, since Medium is also a level (DECISIONS, WT21). 7, 20 and 40 are no longer made
+ * but name the dailies from before (WT31).
  */
-const SIZE_NAMES: Record<number, string> = { 7: "Small", 10: "Regular", 20: "Large", 40: "Giant" };
+const SIZE_NAMES: Record<number, string> = {
+  5: "Small",
+  7: "Small",
+  10: "Regular",
+  20: "Large",
+  40: "Giant",
+};
 
-/** "Small" for 7, … ; "15×15" for a size without a name. */
+/** "Small" for 5, … ; "15×15" for a size without a name. */
 export function sizeName(size: number): string {
   return SIZE_NAMES[size] ?? `${size}×${size}`;
 }
@@ -88,6 +99,16 @@ export function weekdayLetter(day: string): string {
 /** The play page of a daily puzzle. */
 export function dailyPath(day: string, size: number): string {
   return `/daily/${day}/${size}`;
+}
+
+/** The leaderboard of a size: today's, or of all time at `level` (null for today's level). */
+export function leaderboardPath(
+  size: number,
+  scope: "today" | "all" = "today",
+  level: Level | null = null,
+): string {
+  const all = level === null ? "&scope=all" : `&scope=all&level=${level}`;
+  return `/leaderboard?size=${size}${scope === "all" ? all : ""}`;
 }
 
 /** The second header line of a daily: "Daily · 25 Oct · 今日の問題" on its day. */

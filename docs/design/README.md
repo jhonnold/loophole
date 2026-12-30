@@ -69,7 +69,7 @@ Colours that must be told apart also differ in lightness or shape, not just hue.
 | Hint: sides known only relative to each other (the second hatched the other way) | Ai `rgb(46 76 138 / 0.16)` | `rgb(143 177 240 / 0.2)` |
 | Hint: the marks a side chain runs along | Ai `rgb(46 76 138 / 0.3)` | `rgb(143 177 240 / 0.34)` |
 
-Each daily size class gets a pale cover tint: Sakura `#F2C4CE` (7×7), Kinari `#E8DFC4` (10×10), Sora `#C8DAE6` (20×20), Wakaba `#D5E3C2` (40×40). Text on covers is always ink.
+Covers get a pale tint by size: Sakura `#F2C4CE` (up to 7, the daily 5×5), Kinari `#E8DFC4` (up to 15, the daily 10×10), Sora `#C8DAE6` (up to 20), Wakaba `#D5E3C2` (above). Text on covers is always ink.
 
 ## Type
 
@@ -108,7 +108,7 @@ The PRD rules out native and installable (PWA) apps, so phones always run Loopho
 
 ## Assumptions and open items
 
-- **Daily sizes:** 7×7, 10×10, 20×20 and 40×40 are assumed (PRD §14, question 6).
+- **Daily sizes:** the artboards show 7×7, 10×10, 20×20 and 40×40. The dailies are 5×5 and 10×10 (PRD FR-22).
 - **Viewport heights:** 664px (iPhone Safari with browser bars) and 560px (small Android) are estimates, not measurements.
 - **Sample data:** leaderboard names, times and ranks are made up.
 - **Not prototyped:** drag-to-draw (FR-13) is specified but not built into the mock.

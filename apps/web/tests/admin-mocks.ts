@@ -11,7 +11,7 @@ function health(): Schemas["AdminHealth"] {
     blobs: { ok: false, ms: 2000, error: "No answer within 2000 ms" },
     jobs: { queued: 2, running: 1, oldestQueuedAt: new Date(Date.now() - 125_000).toISOString() },
     dailies: [
-      { size: 7, days: 3 },
+      { size: 5, days: 3 },
       { size: 10, days: 3 },
       { size: 20, days: 1 },
       { size: 40, days: 0 },

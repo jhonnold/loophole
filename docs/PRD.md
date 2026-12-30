@@ -90,7 +90,7 @@ Priority: **P0** = required for launch, **P1** = soon after.
 - FR-21 (P0). Auto-saved in-progress state per puzzle, synced across devices; guests use local storage and can migrate to an account.
 
 ### 7.6 Daily puzzle and leaderboards
-- FR-22 (P0). One daily puzzle per size class, the same for everyone, switching at 00:00 UTC. Each size class has one level (FR-29). Home shows today's puzzles as covers with a button that resumes the first one in progress or starts the first one not solved, a logged-in player's newest unsolved puzzles (Continue, each with × to drop it, and every one of them on an In progress page; FR-21), a new practice puzzle (FR-7), and links to the puzzle library (FR-32) and the techniques (FR-31); a guest gets an invitation to sign up and to the techniques instead of Continue (updated 2026-12-02).
+- FR-22 (P0). A 5×5 and a 10×10 daily puzzle, the same for everyone, switching at 00:00 UTC (sizes and levels updated 2026-12-30). The UTC weekday sets the level of both: Monday and Tuesday easy, Wednesday to Friday medium, Saturday and Sunday hard. A daily can't be solved with an easier level's techniques alone. Home shows today's puzzles as covers with a button that resumes the first one in progress or starts the first one not solved, a logged-in player's newest unsolved puzzles (Continue, each with × to drop it, and every one of them on an In progress page; FR-21), a new practice puzzle (FR-7), and links to the puzzle library (FR-32) and the techniques (FR-31); a guest gets an invitation to sign up and to the techniques instead of Continue (updated 2026-12-02).
 - FR-23 (P0). Leaderboards are bucketed by area (W×H, so 10×15 and 5×30 share a bucket) and level. Rank is by solve time. Hint-assisted solves are excluded.
 - FR-24 (P1). Streaks and personal bests.
 - FR-25 (P0). For ranked puzzles the server does not send the solution; it validates a submitted solution and sanity-checks timing.
@@ -102,7 +102,7 @@ Priority: **P0** = required for launch, **P1** = soon after.
 - FR-34 (P2). A player with a confirmed email can make a puzzle from a photo (added 2026-12-28): they give the grid's size, a vision model reads the clues, and the board opens in the editor, where the verifier checks and rates it. The player compares it with the photo, corrects it and confirms it before it can be published, which works as in FR-27. Reads are limited per account and for the whole site.
 
 ### 7.8 Levels
-- FR-29 (P1). Puzzles have a level: easy, medium or hard (FR-3, FR-7). A generated puzzle keeps the level it was made at, a submitted or built-in one has the easiest level whose rules solve it (submitted ones since 2026-12-28; those from before count as hard), and the player sees a puzzle's level in the library (FR-32) and while playing. The editor shows the level of a puzzle with one answer before it is published. Players choose the level of a new practice puzzle. Each daily size class has one level, hard for every size in v1, and leaderboards are bucketed by it (FR-23).
+- FR-29 (P1). Puzzles have a level: easy, medium or hard (FR-3, FR-7). A generated puzzle keeps the level it was made at, a submitted or built-in one has the easiest level whose rules solve it (submitted ones since 2026-12-28; those from before count as hard), and the player sees a puzzle's level in the library (FR-32) and while playing. The editor shows the level of a puzzle with one answer before it is published. Players choose the level of a new practice puzzle. The weekday sets the daily puzzles' level (FR-22), and leaderboards are bucketed by it (FR-23), so each daily size has an all-time board per level.
 
 ### 7.9 Puzzle library
 - FR-32 (P1). A Puzzles page lists every published puzzle that isn't a daily: built-in, player-made and generated, newest first, a page at a time (added 2026-12-02). Players filter by size (by the larger side: 5–7, 8–15, 16–30, over 30), level and source, and logged-in players also by status (not started, in progress, solved). The filters are part of the page's address. Each puzzle shows its size, level, where it came from (a player-made one with its maker's display name and date) and the player's status.
@@ -163,12 +163,12 @@ Working name: **Loophole** (pun on the loop you draw and the "way out" of a logi
 
 ## 14. Open questions
 
-1. Difficulty: which techniques define levels? Answered (WT20 and WT21, `docs/DECISIONS.md`): three levels, easy, medium and hard, set by the rules the solver may use and how many clues stay (FR-3, FR-7); the server stores and serves each puzzle's level, and players pick one for practice puzzles (FR-29). Still open: whether a size class's daily should be other than hard, or come at more than one level.
+1. Difficulty: which techniques define levels? Answered (WT20 and WT21, `docs/DECISIONS.md`): three levels, easy, medium and hard, set by the rules the solver may use and how many clues stay (FR-3, FR-7); the server stores and serves each puzzle's level, and players pick one for practice puzzles (FR-29). The dailies' level follows the weekday (WT31, FR-22).
 2. Hosting target and database choice (Postgres assumed).
 3. CAPTCHA provider (e.g. hCaptcha, Cloudflare Turnstile).
 4. SMTP provider for verification and reset emails.
 5. Exact thresholds for loop coverage (FR-8) and the verification time budget (NFR-1).
-6. Which size classes get a daily puzzle?
+6. Which size classes get a daily puzzle? Answered (WT31): 5×5 and 10×10 (FR-22).
 7. Will submission limits and reporting be needed before launch?
 
 ## References
