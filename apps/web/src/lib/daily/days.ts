@@ -3,15 +3,22 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The daily size classes, smallest first. */
-export const DAILY_SIZES = [7, 10, 20, 40];
+export const DAILY_SIZES = [5, 10];
 
 /**
  * Display names of the daily size classes (Home artboard). The artboard's "Medium" for 10×10 is
- * "Regular" here, since Medium is also a level (DECISIONS, WT21).
+ * "Regular" here, since Medium is also a level (DECISIONS, WT21). 7, 20 and 40 are no longer made
+ * but name the dailies from before (WT31).
  */
-const SIZE_NAMES: Record<number, string> = { 7: "Small", 10: "Regular", 20: "Large", 40: "Giant" };
+const SIZE_NAMES: Record<number, string> = {
+  5: "Small",
+  7: "Small",
+  10: "Regular",
+  20: "Large",
+  40: "Giant",
+};
 
-/** "Small" for 7, … ; "15×15" for a size without a name. */
+/** "Small" for 5, … ; "15×15" for a size without a name. */
 export function sizeName(size: number): string {
   return SIZE_NAMES[size] ?? `${size}×${size}`;
 }

@@ -131,7 +131,7 @@ test("as a guest, I can start a puzzle in one tap and solve it on my phone", asy
   browser,
   request,
 }) => {
-  const { id } = await todaysDaily(request, 7);
+  const { id } = await todaysDaily(request, 5);
   const { puzzle, lineEdges } = await solvedFromClues(request, id);
   const page = await newPage(browser, PHONE);
   await page.goto("/");
@@ -213,19 +213,19 @@ test("as a player, I can see how my solve time ranks among puzzles of the same s
 }) => {
   const page = await newPage(browser, PHONE);
   const email = await newAccount(page.request);
-  const { id, day } = await todaysDaily(request, 7);
+  const { id, day } = await todaysDaily(request, 5);
   const { puzzle, lineEdges } = await solvedFromClues(request, id);
   await logIn(page, email);
-  await page.goto(`/daily/${day}/7`);
+  await page.goto(`/daily/${day}/5`);
   await page.getByRole("button", { name: "Start" }).click();
   await expect(board(page)).toBeVisible();
   await drawSolution(page, puzzle, lineEdges, true, 6_000);
   await expect(page.getByText("Rank today")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("49 cells · today")).toBeVisible();
+  await expect(page.getByText("25 cells · today")).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "You" })).toBeVisible();
-  // The all-time board of the same area (7×7 = 49 cells) and level.
-  await page.goto("/leaderboard?size=7&scope=all");
-  await expect(page.getByText("49 cells · all time")).toBeVisible();
+  // The all-time board of the same area (5×5 = 25 cells) and level.
+  await page.goto("/leaderboard?size=5&scope=all");
+  await expect(page.getByText(/^25 cells · (easy|medium|hard) · all time$/)).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "You" })).toBeVisible();
   await page.context().close();
 });

@@ -114,17 +114,15 @@ describe("HealthManager", () => {
     });
     jobs.claimNext("w", 2);
     jobs.finish("f", "w", { status: "timeout", error: "Stopped after the 45 s time limit." }, 3);
-    stock(dailies, "2026-10-25", 7);
-    stock(dailies, "2026-10-26", 7);
+    stock(dailies, "2026-10-25", 5);
+    stock(dailies, "2026-10-26", 5);
     stock(dailies, "2026-10-26", 10);
     const report = await health.report();
     expect(report.readiness.ok).toBe(true);
     expect(report.jobs).toEqual({ queued: 1, running: 0, oldestQueuedAt: 7 });
     expect(report.dailies).toEqual([
-      { size: 7, days: 2 },
+      { size: 5, days: 2 },
       { size: 10, days: 0 },
-      { size: 20, days: 0 },
-      { size: 40, days: 0 },
     ]);
     expect(report.failures.map((j) => [j.id, j.status, j.error])).toEqual([
       ["f", "timeout", "Stopped after the 45 s time limit."],

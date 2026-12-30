@@ -121,8 +121,8 @@ describe("runWorkerLoop", () => {
     const log = spyOn(console, "log").mockImplementation(() => {});
     let time = 0;
     const reports: StockReport[] = [
-      { queued: 8, missingToday: [7, 10, 20, 40] },
-      { queued: 0, missingToday: [40] },
+      { queued: 4, missingToday: [5, 10] },
+      { queued: 0, missingToday: [10] },
       { queued: 0, missingToday: [] },
     ];
     let stocks = 0;
@@ -152,10 +152,10 @@ describe("runWorkerLoop", () => {
       signal: controller.signal,
     });
     expect(stocks).toBe(3);
-    expect(log).toHaveBeenCalledWith("Queued 8 daily puzzle generation(s)");
-    // Only the 40×40, missing at two checks in a row, is late.
+    expect(log).toHaveBeenCalledWith("Queued 4 daily puzzle generation(s)");
+    // Only the 10×10, missing at two checks in a row, is late.
     expect(error).toHaveBeenCalledTimes(1);
-    expect(error).toHaveBeenCalledWith("Today's daily puzzles are late: 40×40 not generated yet");
+    expect(error).toHaveBeenCalledWith("Today's daily puzzles are late: 10×10 not generated yet");
     error.mockRestore();
     log.mockRestore();
   });

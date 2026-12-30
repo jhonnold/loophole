@@ -119,7 +119,7 @@ export class DailyStockManager {
         height: size,
         seed: seeds.seed(day, size, attempt),
         day,
-        level: dailyLevel(size),
+        level: dailyLevel(day),
       });
       return true;
     });

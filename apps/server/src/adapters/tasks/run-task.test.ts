@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createPuzzle, serializePuzzle } from "@loophole/core";
+import { createPuzzle, gradeLevel, parsePuzzle, serializePuzzle } from "@loophole/core";
 import { runTask } from "./run-task.ts";
 
 describe("runTask", () => {
@@ -33,6 +33,36 @@ describe("runTask", () => {
     // Hard is the default, and the generator leaves `meta.level` out for it.
     expect(at("hard").puzzle.meta?.level).toBeUndefined();
     expect(at()).toEqual(at("hard"));
+  });
+
+  test("a daily needs its level, trying further seeds until it does (FR-22)", () => {
+    const make = (seed: string, level: "easy" | "medium" | "hard", day?: string) => {
+      const out = runTask(
+        { kind: "generate", input: { width: 5, height: 5, seed, level, day } },
+        () => {},
+      );
+      if (out.kind !== "generate") throw new Error("expected generate output");
+      return out.generated;
+    };
+    const grade = (g: ReturnType<typeof make>) => gradeLevel(parsePuzzle(g.puzzle));
+    for (const level of ["easy", "medium", "hard"] as const) {
+      let retried = 0;
+      for (let i = 0; i < 50; i++) {
+        const seed = `daily-${i}`;
+        const practice = make(seed, level);
+        const daily = make(seed, level, "2026-10-25");
+        expect(grade(daily)).toBe(level);
+        expect(make(seed, level, "2026-10-25")).toEqual(daily);
+        // A first try that needs its level is kept as it is; practice puzzles never retry.
+        if (grade(practice) === level) expect(daily).toEqual(practice);
+        else {
+          retried++;
+          expect(daily.puzzle.seed).toMatch(/^daily-\d+:\d+$/);
+        }
+      }
+      if (level === "easy") expect(retried).toBe(0);
+      else expect(retried).toBeGreaterThan(0);
+    }
   });
 
   test("verify reports unique with the solution, and multiple", () => {

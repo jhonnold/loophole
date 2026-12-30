@@ -117,19 +117,17 @@ describe("leaderboard rows", () => {
 
 describe("coverStatus", () => {
   test("shows a ranked attempt first, then progress on the device, then new", () => {
-    expect(coverStatus({ size: 7, ready: true, attempt: FINISHED })).toEqual({
+    expect(coverStatus({ ready: true, attempt: FINISHED })).toEqual({
       kind: "solved",
       text: "Solved · 03:18",
     });
-    expect(coverStatus({ size: 7, ready: true, attempt: PLAYING }).text).toBe(
-      "In progress · ranked",
-    );
-    expect(
-      coverStatus({ size: 10, ready: true, progress: { solved: false, elapsedMs: 400_000 } }),
-    ).toEqual({ kind: "playing", text: "In progress · 06:40" });
-    expect(coverStatus({ size: 20, ready: true, progress: null }).text).toBe("New · not started");
-    expect(coverStatus({ size: 40, ready: true }).text).toBe("New · best on a big screen");
-    expect(coverStatus({ size: 40, ready: false }).kind).toBe("missing");
+    expect(coverStatus({ ready: true, attempt: PLAYING }).text).toBe("In progress · ranked");
+    expect(coverStatus({ ready: true, progress: { solved: false, elapsedMs: 400_000 } })).toEqual({
+      kind: "playing",
+      text: "In progress · 06:40",
+    });
+    expect(coverStatus({ ready: true, progress: null }).text).toBe("New · not started");
+    expect(coverStatus({ ready: false }).kind).toBe("missing");
   });
 });
 

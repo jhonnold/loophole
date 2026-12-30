@@ -30,7 +30,7 @@
   // What the share button did last: "Result copied." or "Result shared." (empty if nothing was sent).
   let shareNote = $state("");
 
-  const nextSize = $derived(DAILY_SIZES[DAILY_SIZES.indexOf(size) + 1]);
+  const nextSize = $derived(DAILY_SIZES.find((s) => s > size));
   const note = $derived(
     attempt.assisted
       ? "A hint was used, so this solve isn't on the leaderboard."
@@ -131,7 +131,7 @@
     {:else}
       <a class="primary" href="/">Back to today</a>
     {/if}
-    <a class="outline" href="/leaderboard?size={size}">All-time board</a>
+    <a class="outline" href="/leaderboard?size={size}&scope=all&level={attempt.level}">All-time board</a>
     <button type="button" class="text" onclick={onreplay}>Play again, unranked</button>
   </div>
 </div>

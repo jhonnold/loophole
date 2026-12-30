@@ -123,16 +123,21 @@ const SCREENS: Screen[] = [
   { name: "forgot password", path: "/forgot-password" },
   {
     name: "daily, ranked start",
-    path: `/daily/${TODAY}/7`,
+    path: `/daily/${TODAY}/5`,
     mock: (p) => mockDailyApi(p, { user: true }),
   },
   {
     name: "daily, solved",
-    path: `/daily/${TODAY}/7`,
+    path: `/daily/${TODAY}/5`,
     mock: (p) =>
-      mockDailyApi(p, { user: true, attempt: FINISHED, progress: FIXTURE_SOLUTIONS["small-7"] }),
+      mockDailyApi(p, { user: true, attempt: FINISHED, progress: FIXTURE_SOLUTIONS["tiny-5"] }),
   },
   { name: "leaderboard", path: "/leaderboard", mock: (p) => mockDailyApi(p, { user: true }) },
+  {
+    name: "leaderboard, all time",
+    path: "/leaderboard?scope=all",
+    mock: (p) => mockDailyApi(p, { user: true }),
+  },
   { name: "account", path: "/account", mock: (p) => mockDailyApi(p, { user: true }) },
   { name: "admin", path: "/admin", mock: mockAdminApi },
 ];

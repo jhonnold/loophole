@@ -1,5 +1,8 @@
 import {
+  DEFAULT_LEVEL,
   encodeEdges,
+  type GenerateOptions,
+  type GenerateResult,
   generate,
   gradeLevel,
   parsePuzzle,
@@ -21,6 +24,25 @@ const REMOVAL_SHARE = 0.9;
  */
 export const TRACE_TIME_LIMIT_MS = 5_000;
 
+/** Puzzles a daily's generation makes at most to find one that needs its level. */
+const MAX_LEVEL_TRIES = 100;
+
+/**
+ * `generate` for a daily puzzle: makes puzzles until one needs its level, so that a hard day feels
+ * hard (PRD FR-22). The generator only promises that the level's rules solve the puzzle; on a 5×5
+ * an easier level's often do too. The first try uses the seed as it is, the next ones `<seed>:1`,
+ * `<seed>:2` and so on, so the same input gives the same puzzle.
+ */
+function generateDaily(options: GenerateOptions): GenerateResult {
+  const level = options.level ?? DEFAULT_LEVEL;
+  for (let i = 0; i < MAX_LEVEL_TRIES; i++) {
+    const seed = i === 0 ? options.seed : `${options.seed}:${i}`;
+    const result = generate({ ...options, seed });
+    if (gradeLevel(result.puzzle) === level) return result;
+  }
+  throw new Error(`no puzzle that needs ${level} after ${MAX_LEVEL_TRIES} tries`);
+}
+
 /**
  * Runs one task to the end on the calling thread. `onProgress` gets values from 0 to 1, only when
  * the whole percent changes. Throws what the core throws for bad input.
@@ -35,8 +57,9 @@ export function runTask(task: Task, onProgress: (progress: number) => void): Tas
   };
   switch (task.kind) {
     case "generate": {
-      const { width, height, seed, level } = task.input;
-      const result = generate({
+      const { width, height, seed, level, day } = task.input;
+      const make = day === undefined ? generate : generateDaily;
+      const result = make({
         width,
         height,
         seed,

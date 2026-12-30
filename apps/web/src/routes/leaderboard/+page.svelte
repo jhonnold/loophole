@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isLevel, LEVELS, type Level } from "@loophole/core";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { auth } from "$lib/auth/index.ts";
@@ -7,19 +8,35 @@
   import type { Leaderboard } from "$lib/daily/api.ts";
   import { DAILY_SIZES, sizeName } from "$lib/daily/days.ts";
   import { daily } from "$lib/daily/index.ts";
+  import { levelName } from "$lib/puzzles/index.ts";
 
-  // The board shown comes from the address, so it can be linked: ?size=10&scope=all.
+  // The board shown comes from the address, so it can be linked:
+  // ?size=10&scope=all&level=easy.
   const asked = $derived(Number(page.url.searchParams.get("size")));
-  const size = $derived(DAILY_SIZES.includes(asked) ? asked : 7);
+  const size = $derived(DAILY_SIZES.includes(asked) ? asked : 5);
   const scope = $derived(page.url.searchParams.get("scope") === "all" ? "all" : "today");
+  const askedLevel = $derived.by(() => {
+    const level = page.url.searchParams.get("level");
+    return isLevel(level) ? level : null;
+  });
+
+  // The level of today's dailies, which All time opens on; null until the server has said.
+  let todayLevel = $state<Level | null>(null);
+  const level = $derived(askedLevel ?? todayLevel);
 
   let board = $state<Leaderboard | null | undefined>(undefined);
   let missing = $state(false);
 
+  const caption = $derived(
+    scope === "today"
+      ? `${size * size} cells · today`
+      : `${size * size} cells${level === null ? "" : ` · ${level}`} · all time`,
+  );
+
   // Only the latest choice's answers are shown: a slower answer to an earlier choice is dropped.
   let loads = 0;
 
-  async function load(forSize: number, forScope: string) {
+  async function load(forSize: number, forScope: string, forLevel: Level | null) {
     const token = ++loads;
     const latest = () => token === loads;
     board = undefined;
@@ -27,9 +44,11 @@
     const today = await daily.day();
     if (!latest()) return;
     const ofSize = today?.puzzles.find((p) => p.size === forSize);
+    todayLevel = ofSize?.level ?? null;
     if (forScope === "all") {
-      // The bucket is the size's area at the level its dailies are made at (PRD FR-23).
-      const result = await daily.bucketBoard(forSize * forSize, ofSize?.level ?? "hard");
+      // One board per area and level (PRD FR-23).
+      const wanted = forLevel ?? ofSize?.level;
+      const result = wanted === undefined ? null : await daily.bucketBoard(forSize * forSize, wanted);
       if (latest()) board = result;
       return;
     }
@@ -45,11 +64,12 @@
 
   // Reload when the board chosen changes, and when who is logged in is known (their own row).
   $effect(() => {
-    if ($auth.status !== "loading") void load(size, scope);
+    if ($auth.status !== "loading") void load(size, scope, askedLevel);
   });
 
-  function choose(nextSize: number, nextScope: string) {
-    const query = nextScope === "all" ? `?size=${nextSize}&scope=all` : `?size=${nextSize}`;
+  function choose(nextSize: number, nextScope: string, nextLevel = askedLevel) {
+    const all = nextLevel === null ? "&scope=all" : `&scope=all&level=${nextLevel}`;
+    const query = `?size=${nextSize}${nextScope === "all" ? all : ""}`;
     void goto(`/leaderboard${query}`, { replaceState: true, keepFocus: true, noScroll: true });
   }
 </script>
@@ -76,14 +96,22 @@
     <button type="button" class="chip" aria-pressed={scope === "today"} onclick={() => choose(size, "today")}>Today</button>
     <button type="button" class="chip" aria-pressed={scope === "all"} onclick={() => choose(size, "all")}>All time</button>
   </fieldset>
+  {#if scope === "all"}
+    <fieldset class="choices">
+      <legend class="visually-hidden">Level</legend>
+      {#each LEVELS as l (l)}
+        <button type="button" class="chip" aria-pressed={l === level} onclick={() => choose(size, "all", l)}>{levelName(l)}</button>
+      {/each}
+    </fieldset>
+  {/if}
 
   {#if missing}
     <p class="soft">Today's {sizeName(size)} puzzle isn't ready yet.</p>
   {:else}
-    <LeaderboardCard --rank-width="52px" {board} caption="{size * size} cells · {scope === 'all' ? 'all time' : 'today'}" />
+    <LeaderboardCard --rank-width="52px" {board} {caption} />
   {/if}
   {#if scope === "all"}
-    <p class="soft">Each player's best time on any daily puzzle of this size.</p>
+    <p class="soft">Each player's best time on any daily puzzle of this size and level.</p>
   {/if}
 </main>
 

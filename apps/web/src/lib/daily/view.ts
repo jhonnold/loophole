@@ -70,7 +70,6 @@ export interface CoverStatus {
 }
 
 export interface CoverInput {
-  readonly size: number;
   /** False while the server hasn't generated the puzzle. */
   readonly ready: boolean;
   /** The player's ranked attempt, if any. */
@@ -79,7 +78,7 @@ export interface CoverInput {
   readonly progress?: { readonly solved: boolean; readonly elapsedMs: number } | null;
 }
 
-export function coverStatus({ size, ready, attempt, progress }: CoverInput): CoverStatus {
+export function coverStatus({ ready, attempt, progress }: CoverInput): CoverStatus {
   if (!ready) return { kind: "missing", text: "Not ready yet" };
   if (attempt?.status === "finished") {
     return { kind: "solved", text: `Solved · ${formatClock(attempt.elapsedMs)}` };
@@ -89,7 +88,7 @@ export function coverStatus({ size, ready, attempt, progress }: CoverInput): Cov
     return { kind: "solved", text: `Solved · ${formatClock(progress.elapsedMs)}` };
   if (progress)
     return { kind: "playing", text: `In progress · ${formatClock(progress.elapsedMs)}` };
-  return { kind: "new", text: size >= 40 ? "New · best on a big screen" : "New · not started" };
+  return { kind: "new", text: "New · not started" };
 }
 
 /**

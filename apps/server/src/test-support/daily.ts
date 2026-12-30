@@ -32,7 +32,7 @@ export async function storeDaily(
   puzzles: PuzzleManager,
   day: string,
   id: string,
-  size = 7,
+  size = 5,
 ): Promise<void> {
   await puzzles.saveDaily(id, SMALL_DAILY, dayStart(day));
   dailies.insert({

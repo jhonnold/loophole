@@ -120,21 +120,19 @@ describe("GET /api/daily (FR-22)", () => {
       live: true,
       nextAt: "2026-10-26T00:00:00.000Z",
       puzzles: [
-        { size: 7, level: "hard", puzzleId: "d25" },
+        { size: 5, level: "hard", puzzleId: "d25" },
         { size: 10, level: "hard", puzzleId: null },
-        { size: 20, level: "hard", puzzleId: null },
-        { size: 40, level: "hard", puzzleId: null },
       ],
     });
     const past = (await (await send("GET", "/api/daily?day=2026-10-24")).json()) as DailySet;
     expect(past).toMatchObject({ day: "2026-10-24", live: false });
-    expect(past.puzzles[0]).toEqual({ size: 7, level: "hard", puzzleId: "d24" });
+    expect(past.puzzles[0]).toEqual({ size: 5, level: "hard", puzzleId: "d24" });
     await expectProblem(await send("GET", "/api/daily?day=2026-10-26"), 404);
     await expectProblem(await send("GET", "/api/daily?day=2026-02-30"), 400);
     clock.time = MIDNIGHT;
     const next = (await (await send("GET", "/api/daily")).json()) as DailySet;
     expect(next).toMatchObject({ day: "2026-10-26", live: true });
-    expect(next.puzzles[0]).toEqual({ size: 7, level: "hard", puzzleId: "d26" });
+    expect(next.puzzles[0]).toEqual({ size: 5, level: "hard", puzzleId: "d26" });
   });
 
   test("a daily is served with clues only, no seed or generator version, and only from its day (FR-25)", async () => {

@@ -64,7 +64,7 @@
       const attempt = summary?.attempts.find((a) => a.puzzleId === p.puzzleId);
       const progress =
         p.puzzleId === null ? null : await localProgress(p.puzzleId, createGrid(p.size, p.size));
-      dailyStatuses[p.size] = coverStatus({ size: p.size, ready: p.puzzleId !== null, attempt, progress });
+      dailyStatuses[p.size] = coverStatus({ ready: p.puzzleId !== null, attempt, progress });
     }
   }
 
@@ -152,7 +152,7 @@
     {#if today === null}
       <p class="card">Daily puzzles need the server, which can't be reached right now.</p>
     {:else}
-      <!-- Until the set arrives, the four covers keep their place, hidden, so nothing below moves. -->
+      <!-- Until the set arrives, the covers keep their place, hidden, so nothing below moves. -->
       <ul class="covers" class:pending={today === undefined} aria-busy={today === undefined} aria-label="Today's daily puzzles">
         {#each dailyCovers as p (p.size)}
           <li>
@@ -161,7 +161,7 @@
               width={p.size}
               height={p.size}
               name={sizeName(p.size)}
-              status={dailyStatuses[p.size] ?? coverStatus({ size: p.size, ready: p.puzzleId !== null })}
+              status={dailyStatuses[p.size] ?? coverStatus({ ready: p.puzzleId !== null })}
             />
           </li>
         {/each}
@@ -364,13 +364,6 @@
     gap: 12px;
   }
 
-  /* Two by two on phones (HomeV2 artboard), one row on wide screens. */
-  @media (min-width: 720px) {
-    .covers {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-
   .covers.pending {
     visibility: hidden;
   }
@@ -434,7 +427,7 @@
     color: var(--ai);
   }
 
-  /* The four daily cover tints, the same in both themes. */
+  /* The four cover tints, the same in both themes. */
   .tints {
     flex: 0 0 auto;
     display: grid;
