@@ -71,14 +71,18 @@ export function crosses(page: Page): Locator {
   return page.locator("[role=application] path.cross");
 }
 
-/** Number of lines in the saved progress of puzzle `id`; works for canvas boards too. */
+/** The saved edges and shades of puzzle `id`; works for canvas boards too. No edges when unsaved. */
+export async function saved(page: Page, id: string): Promise<{ edges: string; shades?: string }> {
+  return page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key) ?? '{"edges":""}'),
+    `loophole:progress:${id}`,
+  );
+}
+
+/** Number of lines in the saved progress of puzzle `id`. */
 export async function savedLines(page: Page, id: string): Promise<number> {
-  return page.evaluate((key) => {
-    const raw = localStorage.getItem(key);
-    if (raw === null) return 0;
-    const edges: string = JSON.parse(raw).edges;
-    return edges.split("").filter((ch) => ch === "1").length;
-  }, `loophole:progress:${id}`);
+  const { edges } = await saved(page, id);
+  return edges.split("").filter((ch) => ch === "1").length;
 }
 
 type TouchPoint = { x: number; y: number };

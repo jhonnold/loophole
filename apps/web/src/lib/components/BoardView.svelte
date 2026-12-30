@@ -8,7 +8,7 @@
   import { type BoardAnalysis, CellShade, EdgeState, NONE, type Puzzle } from "@loophole/core";
   import { untrack } from "svelte";
   import { type CellChange, type EdgeChange, nextShade, nextState } from "../game/board.ts";
-  import { cellPoint, edgeMidpoint, edgeSegment, type Layout, type Point } from "../game/geometry.ts";
+  import { cellPoint, edgeSegment, type Layout, type Point, type Segment } from "../game/geometry.ts";
   import { PointerGesture, ShadeGesture } from "../game/gesture.ts";
   import { type HintMarks, hintRect } from "../game/hint.ts";
   import {
@@ -100,14 +100,20 @@
       ? shadeLabel(grid, cellCursor, puzzle.clues[cellCursor], shades[cellCursor] as CellShade)
       : edgeLabel(grid, cursor, edges[cursor] as EdgeState),
   );
+  /** The cursor's ends in board pixels: the edge's two dots, or the cell's opposite corners. */
+  const cursorSpan: Segment = $derived.by(() => {
+    if (!shading) return edgeSegment(grid, layout, cursor);
+    const p = cellPoint(grid, layout, cellCursor);
+    return { x1: p.x - S / 2, y1: p.y - S / 2, x2: p.x + S / 2, y2: p.y + S / 2 };
+  });
   const cursorBox = $derived.by(() => {
+    const s = cursorSpan;
     if (shading) {
       // Inside the cell's lines, but never too small to see on a board zoomed far out.
-      const p = cellPoint(grid, layout, cellCursor);
       const side = Math.max(20, S - 4);
-      return { x: p.x - side / 2 - view.x, y: p.y - side / 2 - view.y, width: side, height: side, radius: 4 };
+      const inset = (S - side) / 2;
+      return { x: s.x1 + inset - view.x, y: s.y1 + inset - view.y, width: side, height: side, radius: 4 };
     }
-    const s = edgeSegment(grid, layout, cursor);
     const thick = Math.max(20, Math.round(S * 0.48));
     const horizontal = s.y1 === s.y2;
     const len = S + 12;
@@ -223,12 +229,7 @@
   /** Pans so the cursor, with half a cell around it, is on screen and clear of the overlays. */
   function reveal() {
     if (zoom === null) return;
-    if (shading) {
-      const p = cellPoint(grid, layout, cellCursor);
-      onview(revealRect(grid, view, { x: p.x - S, y: p.y - S, width: 2 * S, height: 2 * S }, port, zoom));
-      return;
-    }
-    const s = edgeSegment(grid, layout, cursor);
+    const s = cursorSpan;
     const rect = {
       x: s.x1 - S / 2,
       y: s.y1 - S / 2,
@@ -239,10 +240,13 @@
   }
 
   // Turning shade mode on or off hands the cursor over between the edges and the cells, so a
-  // keyboard player keeps their place. Before the DOM updates, so no stale label is read out.
+  // keyboard player keeps their place. Before the DOM updates, so no stale label is read out. It
+  // also ends a press or drag still held, which would go on in the old mode.
   $effect.pre(() => {
     const on = shading;
     untrack(() => {
+      gesture?.cancel();
+      gesture = null;
       if (on) cellCursor = cellBeside(grid, cursor, cellCursor);
       else cursor = edgeBeside(grid, cellCursor, cursor);
       if (showCursor) reveal();
@@ -273,8 +277,9 @@
     if (gesture !== null) return;
     if (zoom !== null && (e.key === "+" || e.key === "=" || e.key === "-")) {
       e.preventDefault();
-      const p = shading ? cellPoint(grid, layout, cellCursor) : edgeMidpoint(grid, layout, cursor);
-      zoomBy(e.key === "-" ? 1 / ZOOM_STEP : ZOOM_STEP, { x: p.x - view.x, y: p.y - view.y });
+      const s = cursorSpan;
+      const at = { x: (s.x1 + s.x2) / 2 - view.x, y: (s.y1 + s.y2) / 2 - view.y };
+      zoomBy(e.key === "-" ? 1 / ZOOM_STEP : ZOOM_STEP, at);
       return;
     }
     const cmd = boardCommand(e.key);

@@ -98,7 +98,7 @@ export function edgeBeside(grid: Grid, cell: number, edge: number): number {
   return sides.includes(edge) ? edge : sides[0];
 }
 
-const ARROWS: Readonly<Record<string, Direction>> = {
+export const ARROWS: Readonly<Record<string, Direction>> = {
   ArrowUp: "up",
   ArrowDown: "down",
   ArrowLeft: "left",

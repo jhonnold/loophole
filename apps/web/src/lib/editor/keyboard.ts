@@ -1,5 +1,5 @@
 import { cellCoords, type Grid, NO_CLUE } from "@loophole/core";
-import type { Direction } from "../game/keyboard.ts";
+import { ARROWS, type Direction } from "../game/keyboard.ts";
 
 /** What a key does to the cell under the editor's keyboard cursor. */
 export type CellCommand =
@@ -7,13 +7,6 @@ export type CellCommand =
   | { readonly type: "set"; readonly clue: number }
   | { readonly type: "erase" }
   | { readonly type: "cycle" };
-
-const ARROWS: Readonly<Record<string, Direction>> = {
-  ArrowUp: "up",
-  ArrowDown: "down",
-  ArrowLeft: "left",
-  ArrowRight: "right",
-};
 
 /** Keys for the editor board (Editor artboard): arrows move, 0–3 place, Backspace erases. */
 export function cellCommand(key: string): CellCommand | null {

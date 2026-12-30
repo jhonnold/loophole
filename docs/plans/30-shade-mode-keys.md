@@ -19,7 +19,7 @@ With shading on, no board key changes an edge. `BoardView` is the one input surf
 3. **`PlayScreen.svelte`**: the keyboard card's words follow the mode. The rows stay the same, because the side column's height can change the board's fit.
 4. **Tests**:
    - Unit tests for the three new functions, with a property test that S twice returns the same edge.
-   - `shade.e2e.ts`: the keys on `small-7` (SVG) and `giant-100` (canvas, checked in the saved progress), the cursor staying in view, a click bringing the cursor along, and the board keeping its size.
+   - `shade.e2e.ts`: the keys on `small-7` (SVG) and `giant-100` (canvas, checked in the saved progress), the cursor staying in view, a click bringing the cursor along, `+` zooming around it, S ending a press or drag still held, and the board keeping its size.
    - The older S test now waits until the board takes keys. It had failed now and then because it pressed S before the saved board loaded (`27-settings.md`).
    - An a11y screen for play with shading on.
 
@@ -28,5 +28,5 @@ Out of scope: the Line, Cross and Shade pens (phase 7).
 ## Validated
 
 - `bun run check` passes.
-- `bun run test:e2e`: 261 of 261. `shade.e2e.ts` with `--repeat-each 5`: 30 of 30.
+- `bun run test:e2e`: 262 of 262. `shade.e2e.ts` with `--repeat-each 5`: 35 of 35.
 - Screenshots checked by eye at 1280×800: the cursor on plain, inside and outside cells, on SVG and canvas boards, and on `giant-100` zoomed all the way out. Both themes were covered between them.

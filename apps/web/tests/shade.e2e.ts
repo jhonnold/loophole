@@ -1,12 +1,15 @@
 import { expect, type Page, test } from "@playwright/test";
-import { board, boardView, crosses, dotAt, lines, touchDrag } from "./board.ts";
-
-/** The centre of cell (row, col): halfway between its top-left and bottom-right dots. */
-async function cellPoint(page: Page, row: number, col: number) {
-  const a = await dotAt(page, row, col);
-  const b = await dotAt(page, row + 1, col + 1);
-  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-}
+import {
+  board,
+  boardView,
+  cellPoint,
+  clickCell,
+  crosses,
+  dotAt,
+  lines,
+  saved,
+  touchDrag,
+} from "./board.ts";
 
 const shades = (page: Page) => page.locator("[role=application] .shade");
 const outside = (page: Page) => page.locator("[role=application] .shade.side-out");
@@ -70,14 +73,6 @@ async function open(page: Page, id: string) {
   await expect(board(page)).toHaveAttribute("tabindex", "0");
 }
 
-/** The saved edges and shades of puzzle `id`, which a canvas board can't show. */
-async function saved(page: Page, id: string): Promise<{ edges: string; shades?: string }> {
-  return page.evaluate(
-    (key) => JSON.parse(localStorage.getItem(key) ?? '{"edges":""}'),
-    `loophole:progress:${id}`,
-  );
-}
-
 test("S turns shade mode on and off from the keyboard", async ({ page }) => {
   await open(page, "small-7");
   const toggle = page.getByRole("button", { name: "Shade" });
@@ -110,8 +105,8 @@ test.describe("shade-mode keys (NFR-5)", () => {
     const label = page.locator("#board-cursor");
     await expect(label).toHaveText(/^Row 2 · column 2 · (clue \d · )?not shaded$/);
     // The cursor is a square around that cell.
-    const cursor = await page.locator("rect.cursor").boundingBox();
     const cell = await cellPoint(page, 1, 1);
+    const cursor = await page.locator("rect.cursor").boundingBox();
     if (cursor === null) throw new Error("no cursor");
     expect(cursor.x + cursor.width / 2).toBeCloseTo(cell.x, 0);
     expect(cursor.y + cursor.height / 2).toBeCloseTo(cell.y, 0);
@@ -148,11 +143,38 @@ test.describe("shade-mode keys (NFR-5)", () => {
   test("a click in shade mode brings the cell cursor along", async ({ page }) => {
     await open(page, "small-7");
     await page.keyboard.press("s");
-    const c = await cellPoint(page, 3, 4);
-    await page.mouse.click(c.x, c.y);
+    await clickCell(page, 3, 4);
     await expect(shades(page)).toHaveCount(1);
     await page.keyboard.press("ArrowRight");
     await expect(page.locator("#board-cursor")).toHaveText(/^Row 4 · column 6 ·/);
+  });
+
+  test("S in the middle of a press or drag ends it, so no edge is marked in shade mode", async ({
+    page,
+  }) => {
+    await open(page, "small-7");
+    const from = await dotAt(page, 2, 1);
+    const to = await dotAt(page, 2, 4);
+    // A press on the middle of an edge, let go after S.
+    await page.mouse.move((from.x * 5 + to.x) / 6, from.y);
+    await page.mouse.down();
+    await page.keyboard.press("s");
+    await page.mouse.up();
+    await page.keyboard.press("s");
+    // A drag along the dots, with S after its first line.
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move((from.x * 2 + to.x) / 3, from.y);
+    await expect(lines(page)).toHaveCount(1);
+    await page.keyboard.press("s");
+    await page.mouse.move(to.x, to.y);
+    await page.mouse.up();
+    await expect(page.getByRole("button", { name: "Shade" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(lines(page)).toHaveCount(1);
+    await expect(shades(page)).toHaveCount(0);
   });
 
   test("on a canvas board the cell cursor stays in view and no key marks an edge", async ({
@@ -179,6 +201,19 @@ test.describe("shade-mode keys (NFR-5)", () => {
     for (let i = 0; i < 40; i++) await page.keyboard.press("ArrowDown");
     await expect(label).toHaveText(/^Row 41 · column 61 ·/);
     await inView();
+
+    // + zooms around the cell cursor, which stays where it is on screen.
+    const centre = async () => {
+      const box = await page.locator("rect.cursor").boundingBox();
+      if (box === null) throw new Error("no cursor");
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const at0 = await centre();
+    const { cell } = await boardView(page);
+    await page.keyboard.press("+");
+    await expect.poll(async () => (await boardView(page)).cell).toBeGreaterThan(cell);
+    const at1 = await centre();
+    expect(Math.hypot(at1.x - at0.x, at1.y - at0.y)).toBeLessThan(2);
 
     await page.keyboard.press("x");
     await page.keyboard.press("Space");
