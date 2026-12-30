@@ -68,7 +68,7 @@
   let board: Board = $state.raw(
     createBoard(entry.puzzle.grid.edgeCount, undefined, entry.puzzle.grid.cellCount),
   );
-  // Shade mode: taps and drags shade cells instead of marking edges.
+  // Shade mode: taps, drags and board keys shade cells instead of marking edges.
   let shading = $state(false);
   let watch: Stopwatch = $state.raw(createStopwatch());
   let now = $state(0);
@@ -579,17 +579,18 @@
       <section class="card keys" aria-labelledby="keys-h">
         <h2 id="keys-h">Keyboard</h2>
         <dl>
-          <dt>← ↑ → ↓</dt><dd>move the edge cursor</dd>
-          <dt>Space</dt><dd>line → × → empty</dd>
-          <dt>X</dt><dd>cross the edge</dd>
-          <dt>Backspace</dt><dd>clear the edge</dd>
+          <!-- The same rows in both modes, so S never changes the board's room. -->
+          <dt>← ↑ → ↓</dt><dd>move the {shading ? "cell" : "edge"} cursor</dd>
+          <dt>Space</dt><dd>{shading ? "inside → outside → none" : "line → × → empty"}</dd>
+          <dt>X</dt><dd>{shading ? "not used while shading" : "cross the edge"}</dd>
+          <dt>Backspace</dt><dd>clear the {shading ? "cell" : "edge"}</dd>
           <dt>Z / Y</dt><dd>undo / redo</dd>
           <dt>H</dt><dd>hint</dd>
           {#if settings.mistakes === "ask"}<dt>C</dt><dd>check for mistakes</dd>{/if}
           <dt>S</dt><dd>shade cells on or off</dd>
           <dt>P</dt><dd>pause</dd>
           {#if zoomable && !solved}<dt>+ / −</dt><dd>zoom in / out</dd>{/if}
-          <dt>Mouse</dt><dd>click to cycle, drag to draw a run</dd>
+          <dt>Mouse</dt><dd>click to cycle, drag to {shading ? "shade" : "draw"} a run</dd>
         </dl>
       </section>
     </div>

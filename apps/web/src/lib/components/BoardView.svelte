@@ -5,13 +5,21 @@
 </script>
 
 <script lang="ts">
-  import { type BoardAnalysis, type CellShade, EdgeState, NONE, type Puzzle } from "@loophole/core";
+  import { type BoardAnalysis, CellShade, EdgeState, NONE, type Puzzle } from "@loophole/core";
   import { untrack } from "svelte";
   import { type CellChange, type EdgeChange, nextShade, nextState } from "../game/board.ts";
-  import { edgeSegment, type Layout, type Point } from "../game/geometry.ts";
+  import { cellPoint, edgeMidpoint, edgeSegment, type Layout, type Point } from "../game/geometry.ts";
   import { PointerGesture, ShadeGesture } from "../game/gesture.ts";
   import { type HintMarks, hintRect } from "../game/hint.ts";
-  import { boardCommand, edgeLabel, moveCursor } from "../game/keyboard.ts";
+  import {
+    boardCommand,
+    cellBeside,
+    edgeBeside,
+    edgeLabel,
+    moveCell,
+    moveCursor,
+    shadeLabel,
+  } from "../game/keyboard.ts";
   import { BoardPointers } from "../game/pointers.ts";
   import {
     miniJump,
@@ -35,7 +43,7 @@
     edges: Uint8Array;
     /** The player's cell shades (`CellShade`), one per cell. */
     shades: Uint8Array;
-    /** Shade mode: taps and drags shade cells instead of marking edges. */
+    /** Shade mode: taps, drags and board keys shade cells instead of marking edges. */
     shading: boolean;
     analysis: BoardAnalysis;
     /** The whole board at the current cell size. */
@@ -79,14 +87,26 @@
   const S = $derived(layout.cell);
   const canvas = $derived(grid.width > SVG_MAX_SIZE || grid.height > SVG_MAX_SIZE);
 
-  // Keyboard cursor (NFR-5): shown while the board has focus and the keyboard was used last.
+  // Keyboard cursor (NFR-5): shown while the board has focus and the keyboard was used last. It is
+  // an edge (`cursor`), or in shade mode a cell (`cellCursor`).
   let surface: HTMLDivElement | undefined = $state();
   let cursor = $state(0);
+  let cellCursor = $state(0);
   let focused = $state(false);
   let keyboardMode = $state(false);
   const showCursor = $derived(focused && keyboardMode && !locked);
-  const cursorLabel = $derived(edgeLabel(grid, cursor, edges[cursor] as EdgeState));
+  const cursorLabel = $derived(
+    shading
+      ? shadeLabel(grid, cellCursor, puzzle.clues[cellCursor], shades[cellCursor] as CellShade)
+      : edgeLabel(grid, cursor, edges[cursor] as EdgeState),
+  );
   const cursorBox = $derived.by(() => {
+    if (shading) {
+      // Inside the cell's lines, but never too small to see on a board zoomed far out.
+      const p = cellPoint(grid, layout, cellCursor);
+      const side = Math.max(20, S - 4);
+      return { x: p.x - side / 2 - view.x, y: p.y - side / 2 - view.y, width: side, height: side, radius: 4 };
+    }
     const s = edgeSegment(grid, layout, cursor);
     const thick = Math.max(20, Math.round(S * 0.48));
     const horizontal = s.y1 === s.y2;
@@ -154,7 +174,10 @@
     const shaded = gesture instanceof ShadeGesture;
     gesture = null;
     if (shaded) {
-      if (tapped !== NONE && !locked) onshade([[tapped, nextShade(shades[tapped] as CellShade)]], false);
+      if (tapped !== NONE && !locked) {
+        cellCursor = tapped;
+        onshade([[tapped, nextShade(shades[tapped] as CellShade)]], false);
+      }
       return;
     }
     if (tapped !== NONE && !locked) {
@@ -197,10 +220,15 @@
     return { x: port.width / 2, y: port.height / 2 };
   }
 
-  /** Pans so the cursor's edge, with half a cell around it, is on screen and clear of the overlays. */
-  function reveal(edge: number) {
+  /** Pans so the cursor, with half a cell around it, is on screen and clear of the overlays. */
+  function reveal() {
     if (zoom === null) return;
-    const s = edgeSegment(grid, layout, edge);
+    if (shading) {
+      const p = cellPoint(grid, layout, cellCursor);
+      onview(revealRect(grid, view, { x: p.x - S, y: p.y - S, width: 2 * S, height: 2 * S }, port, zoom));
+      return;
+    }
+    const s = edgeSegment(grid, layout, cursor);
     const rect = {
       x: s.x1 - S / 2,
       y: s.y1 - S / 2,
@@ -209,6 +237,17 @@
     };
     onview(revealRect(grid, view, rect, port, zoom));
   }
+
+  // Turning shade mode on or off hands the cursor over between the edges and the cells, so a
+  // keyboard player keeps their place. Before the DOM updates, so no stale label is read out.
+  $effect.pre(() => {
+    const on = shading;
+    untrack(() => {
+      if (on) cellCursor = cellBeside(grid, cursor, cellCursor);
+      else cursor = edgeBeside(grid, cellCursor, cursor);
+      if (showCursor) reveal();
+    });
+  });
 
   // A new hint on a zoomed board pans its marks into view; the view is read without tracking it,
   // so this runs once per hint, not on every pan.
@@ -234,18 +273,22 @@
     if (gesture !== null) return;
     if (zoom !== null && (e.key === "+" || e.key === "=" || e.key === "-")) {
       e.preventDefault();
-      const s = edgeSegment(grid, layout, cursor);
-      const at = { x: (s.x1 + s.x2) / 2 - view.x, y: (s.y1 + s.y2) / 2 - view.y };
-      zoomBy(e.key === "-" ? 1 / ZOOM_STEP : ZOOM_STEP, at);
+      const p = shading ? cellPoint(grid, layout, cellCursor) : edgeMidpoint(grid, layout, cursor);
+      zoomBy(e.key === "-" ? 1 / ZOOM_STEP : ZOOM_STEP, { x: p.x - view.x, y: p.y - view.y });
       return;
     }
     const cmd = boardCommand(e.key);
-    if (cmd === null) return;
+    // Edges can't be marked in shade mode, so X does nothing there.
+    if (cmd === null || (shading && cmd.type === "cross")) return;
     e.preventDefault();
     keyboardMode = true;
     if (cmd.type === "move") {
-      cursor = moveCursor(grid, cursor, cmd.direction);
-      reveal(cursor);
+      if (shading) cellCursor = moveCell(grid, cellCursor, cmd.direction);
+      else cursor = moveCursor(grid, cursor, cmd.direction);
+      reveal();
+    } else if (shading) {
+      const shade = cmd.type === "cycle" ? nextShade(shades[cellCursor] as CellShade) : CellShade.None;
+      onshade([[cellCursor, shade]], false);
     } else if (cmd.type === "cycle") onedit([[cursor, nextState(edges[cursor] as EdgeState)]], false);
     else if (cmd.type === "cross") onedit([[cursor, EdgeState.Cross]], false);
     else if (cmd.type === "erase") onedit([[cursor, EdgeState.Unknown]], false);
@@ -259,14 +302,16 @@
   style:height="{port.height}px"
 >
   <!-- The board is one focusable widget: pointer input is hit-tested by geometry and keyboard input
-       moves an edge cursor, so its edges need no DOM elements of their own. The data attributes
+       moves an edge or cell cursor, so neither needs DOM elements of its own. The data attributes
        give tests the board's geometry, which a canvas cannot show. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div
     bind:this={surface}
     class="surface"
     role="application"
-    aria-label="Puzzle board, {grid.width} by {grid.height}. Arrow keys move the edge cursor; Space cycles line, cross, empty."
+    aria-label="Puzzle board, {grid.width} by {grid.height}. {shading
+      ? 'Arrow keys move the cell cursor; Space cycles inside, outside, not shaded.'
+      : 'Arrow keys move the edge cursor; Space cycles line, cross, empty.'}"
     aria-describedby="board-cursor"
     tabindex={locked ? -1 : 0}
     data-cell={layout.cell}
@@ -282,7 +327,7 @@
       focused = true;
       // Tab and other keyboard focus show the cursor at once, in view; a click does not.
       keyboardMode = surface?.matches(":focus-visible") ?? false;
-      if (keyboardMode) reveal(cursor);
+      if (keyboardMode) reveal();
     }}
     onblur={() => (focused = false)}
   >

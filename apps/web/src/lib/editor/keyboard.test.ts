@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createGrid, NO_CLUE } from "@loophole/core";
-import { cellCommand, cellLabel, moveCell } from "./keyboard.ts";
+import { cellCommand, cellLabel } from "./keyboard.ts";
 
 describe("editor keyboard", () => {
   test("arrows move, 0–3 place, Backspace, Delete and . erase, Space and Enter cycle", () => {
@@ -12,17 +12,6 @@ describe("editor keyboard", () => {
       expect(cellCommand(key)).toEqual({ type: "erase" });
     for (const key of [" ", "Enter"]) expect(cellCommand(key)).toEqual({ type: "cycle" });
     for (const key of ["4", "x", "Tab"]) expect(cellCommand(key)).toBeNull();
-  });
-
-  test("the cursor moves one cell and stops at the sides", () => {
-    const grid = createGrid(3, 2);
-    expect(moveCell(grid, 0, "right")).toBe(1);
-    expect(moveCell(grid, 0, "down")).toBe(3);
-    expect(moveCell(grid, 0, "up")).toBe(0);
-    expect(moveCell(grid, 0, "left")).toBe(0);
-    expect(moveCell(grid, 5, "right")).toBe(5);
-    expect(moveCell(grid, 5, "down")).toBe(5);
-    expect(moveCell(grid, 5, "up")).toBe(2);
   });
 
   test("the label names the cell and its clue", () => {

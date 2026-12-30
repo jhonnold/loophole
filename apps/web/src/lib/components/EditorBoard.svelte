@@ -1,7 +1,8 @@
 <script lang="ts">
   import { analyzeBoard, NONE, type Puzzle } from "@loophole/core";
-  import { type CellEdit, cellCommand, cellLabel, moveCell } from "../editor/keyboard.ts";
+  import { type CellEdit, cellCommand, cellLabel } from "../editor/keyboard.ts";
   import { cellAt, cellPoint, type Layout, type Point } from "../game/geometry.ts";
+  import { moveCell } from "../game/keyboard.ts";
   import { BoardPointers } from "../game/pointers.ts";
   import {
     miniJump,
