@@ -3,12 +3,14 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   board,
   boardView,
+  centre,
   centreEdge,
   dotAt,
   dotPoints,
   edgePoint,
   lines,
   NO_CROSSES,
+  pinch,
   playSettings,
   savedLines,
   scrollsSideways,
@@ -16,35 +18,132 @@ import {
   twoFingers,
 } from "./board.ts";
 
-/** Page coordinates of the middle of the board's viewport. */
-async function centre(page: Page) {
-  const v = await boardView(page);
-  return { x: v.box.x + v.box.width / 2, y: v.box.y + v.box.height / 2 };
-}
-
 /** True when the page is no taller than the window (the tool tray is on screen). */
 function fitsTheWindow(page: Page): Promise<boolean> {
   return page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight);
 }
 
+/** The overview map, on show only while a board is zoomed in far enough. */
+function overview(page: Page) {
+  return page.getByRole("img", { name: /Overview/ });
+}
+
+/** Taps an edge in each corner of a whole, empty `size`×`size` board and sees its line drawn. */
+async function drawInCorners(page: Page, size: number) {
+  const half = (await boardView(page)).cell / 2;
+  const corners = [
+    { row: 0, col: 0, dx: half },
+    { row: 0, col: size, dx: -half },
+    { row: size, col: 0, dx: half },
+    { row: size, col: size, dx: -half },
+  ];
+  for (const [i, { row, col, dx }] of corners.entries()) {
+    const dot = await dotAt(page, row, col);
+    await page.touchscreen.tap(dot.x + dx, dot.y);
+    await expect(lines(page)).toHaveCount(i + 1);
+  }
+}
+
+for (const { width, height, cell } of [
+  { width: 360, height: 560, cell: 30 },
+  { width: 390, height: 664, cell: 33 },
+  { width: 402, height: 680, cell: 34 },
+]) {
+  test.describe(`phone ${width}×${height}, 10×10 (FR-13, NFR-2)`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test("opens whole, with nothing over it, and draws in every corner", async ({ page }) => {
+      await playSettings(page, NO_CROSSES);
+      await page.goto("/play/medium-10");
+      await expect(board(page)).toBeVisible();
+      const v = await boardView(page);
+      expect([v.cell, v.x, v.y]).toEqual([cell, 0, 0]);
+      expect(v.box.width).toBe(10 * v.cell + 2 * v.margin);
+      expect(v.box.height).toBe(v.box.width);
+      expect(await scrollsSideways(page)).toBe(false);
+      expect(await fitsTheWindow(page)).toBe(true);
+      await expect(page.getByRole("button", { name: "Undo" })).toBeInViewport({ ratio: 1 });
+      await expect(overview(page)).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /^Zoom/ })).toHaveCount(0);
+      await drawInCorners(page, 10);
+    });
+
+    test("one error moves neither the board nor the tool tray", async ({ page }) => {
+      await playSettings(page, NO_CROSSES);
+      await page.goto("/play/medium-10");
+      const before = await boardView(page);
+      // Three lines at dot (4, 4).
+      const a = await dotAt(page, 4, 4);
+      const half = before.cell / 2;
+      await page.touchscreen.tap(a.x - half, a.y);
+      await page.touchscreen.tap(a.x + half, a.y);
+      await page.touchscreen.tap(a.x, a.y + half);
+      await expect(page.getByText("Three lines meet at a dot.")).toBeVisible();
+      expect(await boardView(page)).toEqual(before);
+      expect(await fitsTheWindow(page)).toBe(true);
+    });
+
+    test("pinching in enlarges it inside its frame, pinching out brings it back", async ({
+      page,
+    }) => {
+      await page.goto("/play/medium-10");
+      const whole = await boardView(page);
+      // A little larger, the board can't be pulled clear of the map yet, so there is none.
+      await pinch(page, 80, 88);
+      await expect.poll(async () => (await boardView(page)).cell).toBeCloseTo(1.1 * cell, 1);
+      await expect(overview(page)).toHaveCount(0);
+      await pinch(page, 80, 40);
+      await expect.poll(() => boardView(page)).toEqual(whole);
+      await pinch(page, 40, 80);
+      await expect.poll(async () => (await boardView(page)).cell).toBeCloseTo(2 * cell, 1);
+      await expect(overview(page)).toBeVisible();
+      expect((await boardView(page)).box).toEqual(whole.box);
+      const p = await centreEdge(page);
+      await page.touchscreen.tap(p.x, p.y);
+      await expect(lines(page)).toHaveCount(1);
+      await pinch(page, 80, 40);
+      // A little further than all the way out: it stops at the whole board.
+      await pinch(page, 80, 40);
+      await expect.poll(() => boardView(page)).toEqual(whole);
+      await expect(overview(page)).toHaveCount(0);
+    });
+  });
+}
+
 test.describe("phone 360×560, zoomable boards (FR-13, NFR-2)", () => {
   test.use({ viewport: { width: 360, height: 560 }, hasTouch: true, isMobile: true });
 
-  test("a 10×10 opens zoomed to 44px cells with the overview map", async ({ page }) => {
-    await page.goto("/play/medium-10");
+  test("a 20×20 opens zoomed to 44px cells with the overview map", async ({ page }) => {
+    await page.goto("/play/large-20");
     await expect(board(page)).toBeVisible();
     expect((await boardView(page)).cell).toBe(44);
     const dots = await dotPoints(page);
     expect(dots[1].x - dots[0].x).toBeCloseTo(44, 2);
     expect(await scrollsSideways(page)).toBe(false);
     expect(await fitsTheWindow(page)).toBe(true);
-    await expect(page.getByRole("img", { name: /Overview/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Zoom in" })).toBeVisible();
+    await expect(overview(page)).toBeVisible();
+    // The zoom controls are under the board, not on it.
+    const { box } = await boardView(page);
+    const zoomIn = await page.getByRole("button", { name: "Zoom in" }).boundingBox();
+    if (zoomIn === null) throw new Error("no zoom button");
+    expect(zoomIn.y).toBeGreaterThanOrEqual(box.y + box.height);
+  });
+
+  test("zoomed all the way out nothing covers the board, and every corner draws", async ({
+    page,
+  }) => {
+    await playSettings(page, NO_CROSSES);
+    await page.goto("/play/large-20");
+    const out = page.getByRole("button", { name: "Zoom out" });
+    while (await out.isEnabled()) await out.click();
+    await expect(page.getByText("100%")).toBeVisible();
+    await expect(overview(page)).toHaveCount(0);
+    await drawInCorners(page, 20);
   });
 
   test("taps and drags draw on the zoomed board", async ({ page }) => {
-    await page.goto("/play/medium-10");
-    const grid = createGrid(10, 10);
+    await page.goto("/play/large-20");
+    const grid = createGrid(20, 20);
     const p = await edgePoint(page, grid, hEdgeIndex(grid, 2, 2));
     await page.touchscreen.tap(p.x, p.y);
     await expect(lines(page)).toHaveCount(1);
@@ -59,7 +158,7 @@ test.describe("phone 360×560, zoomable boards (FR-13, NFR-2)", () => {
   test("the board pans past its corner so edges under the overview map can be tapped", async ({
     page,
   }) => {
-    await page.goto("/play/medium-10");
+    await page.goto("/play/large-20");
     const c = await centre(page);
     // Drag two fingers far right and down: the board stops with its corner clear of the map.
     await twoFingers(
@@ -133,14 +232,14 @@ test.describe("phone 360×560, zoomable boards (FR-13, NFR-2)", () => {
       await dotAt(page, 5, 3),
     ]);
     await expect.poll(() => savedLines(page, "giant-100")).toBe(2);
-    const tap = await dotAt(page, 6, 1);
+    const tap = await dotAt(page, 4, 1);
     await page.touchscreen.tap(tap.x, tap.y + (await boardView(page)).cell / 2);
     await expect.poll(() => savedLines(page, "giant-100")).toBe(3);
   });
 
   test("tapping the overview map moves the view there", async ({ page }) => {
     await page.goto("/play/huge-40");
-    const map = page.getByRole("img", { name: /Overview/ });
+    const map = overview(page);
     const box = await map.boundingBox();
     if (box === null) throw new Error("no map");
     expect((await boardView(page)).x).toBe(0);
@@ -183,13 +282,13 @@ test.describe("phone 360×560, zoomable boards (FR-13, NFR-2)", () => {
 
   test("one error keeps the board's height and the tool tray on screen", async ({ page }) => {
     await playSettings(page, NO_CROSSES);
-    await page.goto("/play/medium-10");
+    await page.goto("/play/large-20");
     const before = (await boardView(page)).box.height;
-    // Three lines at dot (4, 4).
-    const a = await dotAt(page, 4, 4);
+    // Three lines at dot (3, 3), which break no clue.
+    const a = await dotAt(page, 3, 3);
     const cell = (await boardView(page)).cell;
     for (const p of [
-      { x: a.x - cell / 2, y: a.y },
+      { x: a.x, y: a.y - cell / 2 },
       { x: a.x + cell / 2, y: a.y },
       { x: a.x, y: a.y + cell / 2 },
     ]) {
@@ -207,11 +306,21 @@ test.describe("phone, resizing (NFR-2)", () => {
   test.use({ viewport: { width: 360, height: 700 }, hasTouch: true, isMobile: true });
 
   test("a zoomable board shrinks with the window", async ({ page }) => {
-    await page.goto("/play/medium-10");
+    await page.goto("/play/large-20");
     const tall = (await boardView(page)).box.height;
     await page.setViewportSize({ width: 360, height: 560 });
     await expect.poll(async () => (await boardView(page)).box.height).toBeLessThan(tall);
     await expect.poll(() => fitsTheWindow(page)).toBe(true);
+  });
+
+  test("a board zoomed all the way out stays whole when the window shrinks", async ({ page }) => {
+    await page.goto("/play/large-20");
+    const out = page.getByRole("button", { name: "Zoom out" });
+    while (await out.isEnabled()) await out.click();
+    const { cell } = await boardView(page);
+    await page.setViewportSize({ width: 360, height: 560 });
+    await expect.poll(async () => (await boardView(page)).cell).toBeLessThan(cell);
+    await expect(page.getByText("100%")).toBeVisible();
   });
 });
 
@@ -310,7 +419,7 @@ test.describe("desktop, zoomable boards (FR-13, NFR-5)", () => {
   test("Ctrl + wheel over the overview map zooms the board, not the page", async ({ page }) => {
     await page.goto("/play/giant-100");
     const before = await boardView(page);
-    const map = await page.getByRole("img", { name: /Overview/ }).boundingBox();
+    const map = await overview(page).boundingBox();
     if (map === null) throw new Error("no map");
     await page.mouse.move(map.x + map.width / 2, map.y + map.height / 2);
     await page.keyboard.down("Control");
@@ -350,7 +459,7 @@ test.describe("desktop, zoomable boards (FR-13, NFR-5)", () => {
     }
     await expect(page.locator("rect.cursor")).toBeVisible();
     const cursor = await page.locator("rect.cursor").boundingBox();
-    const map = await page.getByRole("img", { name: /Overview/ }).boundingBox();
+    const map = await overview(page).boundingBox();
     if (cursor === null || map === null) throw new Error("missing box");
     const apart =
       cursor.x >= map.x + map.width ||

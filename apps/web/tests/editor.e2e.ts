@@ -106,3 +106,15 @@ for (const [width, height] of [
     });
   });
 }
+
+test.describe("phone in landscape", () => {
+  test.use({ viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true });
+
+  test("a large grid shows at least five cells above the zoom controls", async ({ page }) => {
+    await openEditor(page, { v: 1, width: 40, height: 40, clues: ".".repeat(1600) });
+    await expect(page.getByRole("button", { name: "Zoom in" })).toBeAttached();
+    const v = await boardView(page);
+    expect(v.cell).toBe(44);
+    expect(v.box.height).toBeGreaterThanOrEqual(5 * 44);
+  });
+});

@@ -17,8 +17,6 @@
     undo,
   } from "../game/board.ts";
   import {
-    fitLayout,
-    MAX_CELL,
     minBoardHeight,
     POINTER_MIN_CELL,
     TOUCH_MIN_CELL,
@@ -36,7 +34,7 @@
     start,
     stop,
   } from "../game/timer.ts";
-  import { clampView, type View, viewLayout, zoomLimits } from "../game/viewport.ts";
+  import { boardFrame, rememberedView, type View, ZOOM_BAR } from "../game/viewport.ts";
   import { type PuzzleEntry, puzzleSource, puzzleSubtitle, puzzleTitle } from "../puzzles/index.ts";
   import { readSettings } from "../settings.ts";
   import { openSaves, type PuzzleSaves } from "../sync/index.ts";
@@ -132,38 +130,27 @@
   const minCell = $derived(coarse ? TOUCH_MIN_CELL : POINTER_MIN_CELL);
   const roomWidth = $derived(stageWidth - FRAME);
   const roomHeight = $derived((wide ? stageHeight : stageHeight + spacerHeight) - FRAME);
-  const fitted = $derived(
-    stageWidth > 0
-      ? fitLayout(grid.width, grid.height, roomWidth, roomHeight, minCell, MAX_CELL)
-      : null,
-  );
   const stageMinHeight = $derived(
     stageWidth > 0 ? minBoardHeight(grid.width, grid.height, roomWidth, minCell) + FRAME : 0,
   );
 
-  // A board whose cells would come out smaller than the minimum zooms instead (FR-13). Whether it
-  // does depends only on the width (`fitLayout` gives up the minimum only for width). Its stage then
-  // takes the height left over on the screen, at least five cells, and the board's frame fills the
-  // stage without sizing it, so the viewport follows the screen and never feeds its own size. It
-  // opens at the minimum cell size. `zoomed` is the last view the player chose; it survives
-  // pausing, and is clamped again whenever the stage changes size.
-  const zoomable = $derived(fitted !== null && fitted.cell < minCell);
+  // A board too wide for the screen zooms (`boardFrame`, FR-13). Whether it does depends only on the
+  // width. The stage of one with zoom controls takes the height left over on the screen, at least
+  // five cells and the controls, and the board's frame fills the stage without sizing it, so the
+  // viewport follows the screen and never feeds its own size. `zoomed` is the last view the player
+  // chose; it survives pausing, and is clamped again whenever the stage changes size.
   let zoomed: View | null = $state.raw(null);
-  const frame = $derived.by(() => {
-    if (fitted === null) return null;
-    if (!zoomable) {
-      return {
-        layout: fitted,
-        view: { cell: fitted.cell, x: 0, y: 0 },
-        port: { width: fitted.width, height: fitted.height },
-        zoom: null,
-      };
-    }
-    const port = { width: roomWidth, height: stageHeight - FRAME };
-    const zoom = zoomLimits(grid, port);
-    const view = clampView(grid, zoomed ?? { cell: minCell, x: 0, y: 0 }, port, zoom);
-    return { layout: viewLayout(grid, view.cell), view, port, zoom };
-  });
+  const frame = $derived(
+    stageWidth > 0
+      ? boardFrame(grid, {
+          room: { width: roomWidth, height: roomHeight },
+          zoomHeight: stageHeight - FRAME,
+          minCell,
+          zoomed,
+        })
+      : null,
+  );
+  const controls = $derived(frame?.controls ?? false);
 
   // Saves and sends it now, as the page may be going away.
   function saveNow() {
@@ -461,18 +448,19 @@
     <span><b>{analysis.satisfiedClues}</b> of {analysis.clueCount} clues satisfied</span>
     <!-- One line only: the tag takes the zoom tip's place once a hint is used. -->
     {#if assisted}<span class="assisted">{assistedLabel}</span>
-    {:else if zoomable}<span>Pinch or use +/− to zoom</span>{/if}
+    {:else if controls}<span>Pinch or use +/− to zoom</span>
+    {:else if frame?.zoom}<span>Pinch to enlarge</span>{/if}
   </p>
 
-  <main class="play" class:zoom={zoomable}>
+  <main class="play" class:zoom={controls}>
     <div
       class="stage"
       bind:clientWidth={stageWidth}
       bind:clientHeight={stageHeight}
-      style:min-height="{zoomable ? 5 * minCell + FRAME : stageMinHeight}px"
+      style:min-height="{controls ? 5 * minCell + ZOOM_BAR + FRAME : stageMinHeight}px"
     >
       {#if frame}
-        <div class="frame" style:width="{frame.port.width + FRAME}px" style:height="{frame.port.height + FRAME}px">
+        <div class="frame" style:width="{frame.port.width + FRAME}px" style:height="{frame.height + FRAME}px">
           {#if paused}
             <div class="paused">
               <span class="paused-title">一時停止</span>
@@ -491,11 +479,12 @@
               view={frame.view}
               port={frame.port}
               zoom={frame.zoom}
+              {controls}
               {locked}
               hint={hintMarks}
               onedit={edit}
               onshade={shade}
-              onview={(v) => (zoomed = v)}
+              onview={(v) => (zoomed = rememberedView(v, frame.zoom))}
             />
           {/if}
           {#if solved}
@@ -589,7 +578,7 @@
           {#if settings.mistakes === "ask"}<dt>C</dt><dd>check for mistakes</dd>{/if}
           <dt>S</dt><dd>shade cells on or off</dd>
           <dt>P</dt><dd>pause</dd>
-          {#if zoomable && !solved}<dt>+ / −</dt><dd>zoom in / out</dd>{/if}
+          {#if frame?.zoom && !solved}<dt>+ / −</dt><dd>zoom in / out</dd>{/if}
           <dt>Mouse</dt><dd>click to cycle, drag to {shading ? "shade" : "draw"} a run</dd>
         </dl>
       </section>
@@ -721,7 +710,7 @@
     box-shadow: 4px 4px 0 var(--frame-shadow);
   }
 
-  /* A zoomable board's stage takes the free height and its frame fills it without sizing it. */
+  /* With zoom controls, the stage takes the free height and the frame fills it without sizing it. */
   .zoom .stage {
     flex: 1 1 0;
     position: relative;
