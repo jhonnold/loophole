@@ -914,5 +914,5 @@ Entry format:
 
 ## 2026-12-30 · WT31 `new-dailies` · All-time boards by level
 - **Question:** All-time boards are kept by area and level, and the page showed the level of the day's daily. With the level changing through the week, how does a player reach the other two?
-- **Decision:** All time has Easy, Medium and Hard, in the address as `level=`, and opens on today's level. The Solved screen's "All-time board" links to the all-time board of the puzzle's own size and level; it used to open today's.
+- **Decision:** All time has Easy, Medium and Hard, in the address as `level=`, and opens on today's level. The Solved screen's "All-time board" links to the all-time board of the puzzle's own size and level; it used to open today's. Sizes no longer made keep their all-time boards, reached only from their dailies.
 - **Reason:** On a Monday the medium and hard boards would otherwise be out of reach. The full Standings page is phase 3 of the launch spec.

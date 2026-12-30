@@ -6,15 +6,17 @@
   import LeaderboardCard from "$lib/components/LeaderboardCard.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import type { Leaderboard } from "$lib/daily/api.ts";
-  import { DAILY_SIZES, leaderboardPath, sizeName } from "$lib/daily/days.ts";
+  import { DAILY_SIZES, leaderboardPath, PAST_DAILY_SIZES, sizeName } from "$lib/daily/days.ts";
   import { daily } from "$lib/daily/index.ts";
   import { levelName } from "$lib/puzzles/source.ts";
 
   // The board shown comes from the address, so it can be linked:
   // ?size=10&scope=all&level=easy.
   const asked = $derived(Number(page.url.searchParams.get("size")));
-  const size = $derived(DAILY_SIZES.includes(asked) ? asked : DAILY_SIZES[0]);
   const scope = $derived(page.url.searchParams.get("scope") === "all" ? "all" : "today");
+  // Dailies of a past size link to its all-time board, which has no size button here.
+  const sizes = $derived(scope === "all" ? [...DAILY_SIZES, ...PAST_DAILY_SIZES] : DAILY_SIZES);
+  const size = $derived(sizes.includes(asked) ? asked : DAILY_SIZES[0]);
   const askedLevel = $derived.by(() => {
     const level = page.url.searchParams.get("level");
     return isLevel(level) ? level : null;

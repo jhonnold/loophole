@@ -6,6 +6,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The daily size classes, smallest first. */
 export const DAILY_SIZES = [5, 10];
+/** Size classes no longer made (WT31). Their dailies and all-time leaderboards stay. */
+export const PAST_DAILY_SIZES = [7, 20, 40];
 
 /**
  * Display names of the daily size classes (Home artboard). The artboard's "Medium" for 10×10 is

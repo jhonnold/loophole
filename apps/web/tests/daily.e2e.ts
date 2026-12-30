@@ -291,6 +291,27 @@ test.describe("leaderboard page (FR-23)", () => {
     expect(await scrollsSideways(page)).toBe(false);
   });
 
+  test("an earlier daily of a past size links to that size's all-time board", async ({ page }) => {
+    await mockDailyApi(page);
+    await page.route("**/api/daily?day=2026-10-25", (route) =>
+      route.fulfill({
+        json: {
+          day: "2026-10-25",
+          live: false,
+          nextAt: new Date(Date.now() + 3_600_000).toISOString(),
+          puzzles: [{ size: 7, level: "hard", puzzleId: DAILY_ID }],
+        },
+      }),
+    );
+    await page.goto("/daily/2026-10-25/7");
+    await page.getByRole("link", { name: "Leaderboard" }).click();
+    await expect(page).toHaveURL(/\?size=7&scope=all&level=hard$/);
+    await expect(page.getByText("49 cells · hard · all time")).toBeVisible();
+    // It has no board for today: that is the smallest current size's.
+    await page.getByRole("button", { name: "Today", exact: true }).click();
+    await expect(page.getByText("25 cells · today")).toBeVisible();
+  });
+
   test("an answer to an earlier choice does not replace the board on screen", async ({ page }) => {
     await mockDailyApi(page);
     // The all-time answer is held back, then arrives after the player has chosen Today again.
