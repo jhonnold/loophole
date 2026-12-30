@@ -6,14 +6,14 @@
   import LeaderboardCard from "$lib/components/LeaderboardCard.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import type { Leaderboard } from "$lib/daily/api.ts";
-  import { DAILY_SIZES, sizeName } from "$lib/daily/days.ts";
+  import { DAILY_SIZES, leaderboardPath, sizeName } from "$lib/daily/days.ts";
   import { daily } from "$lib/daily/index.ts";
-  import { levelName } from "$lib/puzzles/index.ts";
+  import { levelName } from "$lib/puzzles/source.ts";
 
   // The board shown comes from the address, so it can be linked:
   // ?size=10&scope=all&level=easy.
   const asked = $derived(Number(page.url.searchParams.get("size")));
-  const size = $derived(DAILY_SIZES.includes(asked) ? asked : 5);
+  const size = $derived(DAILY_SIZES.includes(asked) ? asked : DAILY_SIZES[0]);
   const scope = $derived(page.url.searchParams.get("scope") === "all" ? "all" : "today");
   const askedLevel = $derived.by(() => {
     const level = page.url.searchParams.get("level");
@@ -41,14 +41,15 @@
     const latest = () => token === loads;
     board = undefined;
     missing = false;
-    const today = await daily.day();
+    // An all-time board whose level is in the address needs nothing from today's set.
+    const today = forScope === "all" && forLevel !== null ? null : await daily.day();
     if (!latest()) return;
     const ofSize = today?.puzzles.find((p) => p.size === forSize);
     todayLevel = ofSize?.level ?? null;
     if (forScope === "all") {
       // One board per area and level (PRD FR-23).
-      const wanted = forLevel ?? ofSize?.level;
-      const result = wanted === undefined ? null : await daily.bucketBoard(forSize * forSize, wanted);
+      const wanted = forLevel ?? todayLevel;
+      const result = wanted === null ? null : await daily.bucketBoard(forSize * forSize, wanted);
       if (latest()) board = result;
       return;
     }
@@ -67,10 +68,8 @@
     if ($auth.status !== "loading") void load(size, scope, askedLevel);
   });
 
-  function choose(nextSize: number, nextScope: string, nextLevel = askedLevel) {
-    const all = nextLevel === null ? "&scope=all" : `&scope=all&level=${nextLevel}`;
-    const query = `?size=${nextSize}${nextScope === "all" ? all : ""}`;
-    void goto(`/leaderboard${query}`, { replaceState: true, keepFocus: true, noScroll: true });
+  function choose(nextSize: number, nextScope: "today" | "all", nextLevel = askedLevel) {
+    void goto(leaderboardPath(nextSize, nextScope, nextLevel), { replaceState: true, keepFocus: true, noScroll: true });
   }
 </script>
 

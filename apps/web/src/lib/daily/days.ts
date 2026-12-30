@@ -1,5 +1,7 @@
 // Names, colours and dates for daily puzzles (PRD FR-22). Days are UTC days, `YYYY-MM-DD`.
 
+import type { Level } from "@loophole/core";
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The daily size classes, smallest first. */
@@ -95,6 +97,16 @@ export function weekdayLetter(day: string): string {
 /** The play page of a daily puzzle. */
 export function dailyPath(day: string, size: number): string {
   return `/daily/${day}/${size}`;
+}
+
+/** The leaderboard of a size: today's, or of all time at `level` (null for today's level). */
+export function leaderboardPath(
+  size: number,
+  scope: "today" | "all" = "today",
+  level: Level | null = null,
+): string {
+  const all = level === null ? "&scope=all" : `&scope=all&level=${level}`;
+  return `/leaderboard?size=${size}${scope === "all" ? all : ""}`;
 }
 
 /** The second header line of a daily: "Daily · 25 Oct · 今日の問題" on its day. */

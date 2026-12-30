@@ -7,6 +7,7 @@ import {
   dailyRefreshDue,
   dailySubtitle,
   dayHeading,
+  leaderboardPath,
   msToNextDay,
   shortDay,
   sizeName,
@@ -62,5 +63,12 @@ describe("daily names and dates", () => {
     expect(dailySubtitle("2026-10-25", true)).toBe("Daily · 25 Oct · 今日の問題");
     expect(dailySubtitle("2026-10-24", false)).toBe("Daily · 24 Oct");
     expect(dailyPath("2026-10-25", 7)).toBe("/daily/2026-10-25/7");
+  });
+
+  test("leaderboards link to today's board, or to all time at a level", () => {
+    expect(leaderboardPath(5)).toBe("/leaderboard?size=5");
+    expect(leaderboardPath(10, "today", "hard")).toBe("/leaderboard?size=10");
+    expect(leaderboardPath(10, "all")).toBe("/leaderboard?size=10&scope=all");
+    expect(leaderboardPath(10, "all", "easy")).toBe("/leaderboard?size=10&scope=all&level=easy");
   });
 });

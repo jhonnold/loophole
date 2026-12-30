@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { createPuzzle, gradeLevel, parsePuzzle, serializePuzzle } from "@loophole/core";
+import {
+  createPuzzle,
+  gradeLevel,
+  LEVELS,
+  type Level,
+  parsePuzzle,
+  serializePuzzle,
+} from "@loophole/core";
 import { runTask } from "./run-task.ts";
 
 describe("runTask", () => {
@@ -36,7 +43,7 @@ describe("runTask", () => {
   });
 
   test("a daily needs its level, trying further seeds until it does (FR-22)", () => {
-    const make = (seed: string, level: "easy" | "medium" | "hard", day?: string) => {
+    const make = (seed: string, level: Level, day?: string) => {
       const out = runTask(
         { kind: "generate", input: { width: 5, height: 5, seed, level, day } },
         () => {},
@@ -45,7 +52,7 @@ describe("runTask", () => {
       return out.generated;
     };
     const grade = (g: ReturnType<typeof make>) => gradeLevel(parsePuzzle(g.puzzle));
-    for (const level of ["easy", "medium", "hard"] as const) {
+    for (const level of LEVELS) {
       let retried = 0;
       for (let i = 0; i < 50; i++) {
         const seed = `daily-${i}`;

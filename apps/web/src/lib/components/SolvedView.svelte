@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Attempt, Leaderboard } from "../daily/api.ts";
-  import { DAILY_SIZES, dailyPath, shortDay, sizeName } from "../daily/days.ts";
+  import { DAILY_SIZES, dailyPath, leaderboardPath, shortDay, sizeName } from "../daily/days.ts";
   import { daily } from "../daily/index.ts";
   import { shareText } from "../daily/view.ts";
   import { formatClock } from "../game/timer.ts";
@@ -131,7 +131,7 @@
     {:else}
       <a class="primary" href="/">Back to today</a>
     {/if}
-    <a class="outline" href="/leaderboard?size={size}&scope=all&level={attempt.level}">All-time board</a>
+    <a class="outline" href={leaderboardPath(size, "all", attempt.level)}>All-time board</a>
     <button type="button" class="text" onclick={onreplay}>Play again, unranked</button>
   </div>
 </div>
