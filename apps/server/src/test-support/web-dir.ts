@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,6 +8,8 @@ export async function withWebDir(run: (webDir: string) => Promise<void>): Promis
   try {
     writeFileSync(join(webDir, "index.html"), "<html>app</html>");
     writeFileSync(join(webDir, "robots.txt"), "User-agent: *");
+    mkdirSync(join(webDir, "_app/immutable"), { recursive: true });
+    writeFileSync(join(webDir, "_app/immutable/start.B2xq.js"), "start()");
     await run(webDir);
   } finally {
     rmSync(webDir, { recursive: true });
