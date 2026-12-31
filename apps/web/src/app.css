@@ -22,6 +22,8 @@
   --side-chain: rgb(46 76 138 / 0.3);
   --disabled: #a69e90;
   --on-ink: #fffdf8;
+  --tab: #e8dfc4;
+  --band: #23355e;
   --frame-shadow: var(--ink);
   --font-ui: "Zen Kaku Gothic New", system-ui, sans-serif;
   --font-display: "Zen Maru Gothic", "Zen Kaku Gothic New", system-ui, sans-serif;
@@ -49,6 +51,8 @@
   --side-chain: rgb(143 177 240 / 0.34);
   --disabled: #5e6880;
   --on-ink: #111827;
+  --tab: #2c3850;
+  --band: #2e4c8a;
   --frame-shadow: transparent;
 }
 
@@ -75,6 +79,8 @@
     --side-chain: rgb(143 177 240 / 0.34);
     --disabled: #5e6880;
     --on-ink: #111827;
+    --tab: #2c3850;
+    --band: #2e4c8a;
     --frame-shadow: transparent;
   }
 }
