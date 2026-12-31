@@ -1366,18 +1366,23 @@ components:
         - nextAt
         - puzzles
       description: A day's daily puzzles, one per size class (PRD FR-22).
-    DailySummary:
+    DailyWeek:
       type: object
       properties:
-        day:
+        today:
           type: string
           example: 2026-10-25
           description: A UTC day, YYYY-MM-DD.
-        streak:
-          type: integer
-          minimum: 0
-          description: Consecutive days, up to today, with a finished daily (PRD FR-24).
-        week:
+        nextAt:
+          type: string
+          format: date-time
+          example: 2026-10-25T12:00:00.000Z
+          description: When the next day's puzzles come out (00:00 UTC).
+        firstDay:
+          type: string
+          example: 2026-10-25
+          description: The first day that had daily puzzles.
+        days:
           type: array
           items:
             type: object
@@ -1386,41 +1391,77 @@ components:
                 type: string
                 example: 2026-10-25
                 description: A UTC day, YYYY-MM-DD.
-              finished:
-                type: boolean
-            required:
-              - day
-              - finished
-          description: The last seven days, oldest first.
-        attempts:
-          type: array
-          items:
-            $ref: "#/components/schemas/Attempt"
-          description: Today's attempts.
-        bests:
-          type: array
-          items:
-            type: object
-            properties:
-              area:
-                type: integer
               level:
                 $ref: "#/components/schemas/Level"
-              timeMs:
-                type: integer
-                minimum: 0
-                maximum: 8640000000
+              puzzles:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WeekPuzzle"
             required:
-              - area
+              - day
               - level
-              - timeMs
-          description: Best ranked time per leaderboard bucket.
+              - puzzles
+          description: Monday to Sunday. A day to come has a level and no puzzles.
       required:
-        - day
-        - streak
-        - week
-        - attempts
-        - bests
+        - today
+        - nextAt
+        - firstDay
+        - days
+      description: A week of daily puzzles, as the viewer stands.
+    WeekPuzzle:
+      type: object
+      properties:
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: The puzzle is size × size.
+        level:
+          $ref: "#/components/schemas/Level"
+        puzzleId:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 64
+            - type: "null"
+          description: Null while it isn't ready.
+        solvers:
+          type: integer
+          minimum: 0
+          description: How many ranked solves it has.
+        fastestMs:
+          anyOf:
+            - type: integer
+              minimum: 0
+              maximum: 8640000000
+            - type: "null"
+          description: The fastest ranked solve.
+        clues:
+          anyOf:
+            - type: string
+            - type: "null"
+          description: Clue string (docs/FORMAT.md). Null for today's puzzle until the
+            player has started their attempt, and always for a guest.
+        attempt:
+          anyOf:
+            - $ref: "#/components/schemas/Attempt"
+            - type: "null"
+          description: The logged-in player's ranked attempt.
+        progress:
+          anyOf:
+            - $ref: "#/components/schemas/PuzzleProgress"
+            - type: "null"
+          description: The logged-in player's saved board; for today's puzzle only with an
+            attempt.
+      required:
+        - size
+        - level
+        - puzzleId
+        - solvers
+        - fastestMs
+        - clues
+        - attempt
+        - progress
     Attempt:
       type: object
       properties:
@@ -1485,6 +1526,61 @@ components:
         - ranked
         - rank
       description: A player's one ranked attempt at a daily puzzle.
+    DailySummary:
+      type: object
+      properties:
+        day:
+          type: string
+          example: 2026-10-25
+          description: A UTC day, YYYY-MM-DD.
+        streak:
+          type: integer
+          minimum: 0
+          description: Consecutive days, up to today, with a finished daily (PRD FR-24).
+        week:
+          type: array
+          items:
+            type: object
+            properties:
+              day:
+                type: string
+                example: 2026-10-25
+                description: A UTC day, YYYY-MM-DD.
+              finished:
+                type: boolean
+            required:
+              - day
+              - finished
+          description: The last seven days, oldest first.
+        attempts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Attempt"
+          description: Today's attempts.
+        bests:
+          type: array
+          items:
+            type: object
+            properties:
+              area:
+                type: integer
+              level:
+                $ref: "#/components/schemas/Level"
+              timeMs:
+                type: integer
+                minimum: 0
+                maximum: 8640000000
+            required:
+              - area
+              - level
+              - timeMs
+          description: Best ranked time per leaderboard bucket.
+      required:
+        - day
+        - streak
+        - week
+        - attempts
+        - bests
     AttemptResult:
       type: object
       properties:
@@ -3049,6 +3145,41 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DailySet"
+        "400":
+          description: Invalid day.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: A day still to come.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/daily/week:
+    get:
+      summary: The week of daily puzzles, Monday to Sunday, that a day is in (today by
+        default)
+      description: Each puzzle comes with its solves and, for a logged-in player,
+        their attempt and saved board. Today's clues and board are left out
+        until the player has started their attempt.
+      parameters:
+        - schema:
+            type: string
+            example: 2026-10-25
+            description: A UTC day up to today; default today.
+          required: false
+          description: A UTC day up to today; default today.
+          name: day
+          in: query
+      responses:
+        "200":
+          description: The week.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyWeek"
         "400":
           description: Invalid day.
           content:

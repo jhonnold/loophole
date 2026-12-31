@@ -19,6 +19,7 @@ import { MemoryRateLimiter } from "../adapters/rate-limiter.ts";
 import { AccountManager } from "../managers/account-manager.ts";
 import { AttemptManager } from "../managers/attempt-manager.ts";
 import { DailyManager } from "../managers/daily-manager.ts";
+import { DailyWeekManager } from "../managers/daily-week-manager.ts";
 import { HealthManager } from "../managers/health-manager.ts";
 import { HintManager } from "../managers/hint-manager.ts";
 import { JobManager } from "../managers/job-manager.ts";
@@ -68,6 +69,12 @@ export function openApiDocument() {
     puzzles,
     clock: systemClock,
   });
+  const leaderboards = new LeaderboardManager({ attempts: attemptRepo, dailies, puzzles });
+  const progress = new ProgressManager({
+    progress: new SqliteProgressRepository(db),
+    puzzles,
+    clock: systemClock,
+  });
   const app = createApp({
     accounts: new AccountManager({
       users,
@@ -87,12 +94,9 @@ export function openApiDocument() {
     hints: new HintManager({ puzzles, attempts }),
     dailies,
     attempts,
-    leaderboards: new LeaderboardManager({ attempts: attemptRepo, dailies, puzzles }),
-    progress: new ProgressManager({
-      progress: new SqliteProgressRepository(db),
-      puzzles,
-      clock: systemClock,
-    }),
+    leaderboards,
+    week: new DailyWeekManager({ dailies, attempts, leaderboards, progress, puzzles }),
+    progress,
     jobs,
     submissions: new SubmissionManager({
       submissions: new SqliteSubmissionRepository(db),

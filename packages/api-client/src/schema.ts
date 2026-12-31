@@ -2182,6 +2182,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/daily/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The week of daily puzzles, Monday to Sunday, that a day is in (today by default)
+         * @description Each puzzle comes with its solves and, for a logged-in player, their attempt and saved board. Today's clues and board are left out until the player has started their attempt.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description A UTC day up to today; default today. */
+                    day?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The week. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DailyWeek"];
+                    };
+                };
+                /** @description Invalid day. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description A day still to come. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/{userId}/daily": {
         parameters: {
             query?: never;
@@ -3248,31 +3308,51 @@ export interface components {
                 puzzleId: string | null;
             }[];
         };
-        DailySummary: {
+        /** @description A week of daily puzzles, as the viewer stands. */
+        DailyWeek: {
             /**
              * @description A UTC day, YYYY-MM-DD.
              * @example 2026-10-25
              */
-            day: string;
-            /** @description Consecutive days, up to today, with a finished daily (PRD FR-24). */
-            streak: number;
-            /** @description The last seven days, oldest first. */
-            week: {
+            today: string;
+            /**
+             * Format: date-time
+             * @description When the next day's puzzles come out (00:00 UTC).
+             * @example 2026-10-25T12:00:00.000Z
+             */
+            nextAt: string;
+            /**
+             * @description The first day that had daily puzzles.
+             * @example 2026-10-25
+             */
+            firstDay: string;
+            /** @description Monday to Sunday. A day to come has a level and no puzzles. */
+            days: {
                 /**
                  * @description A UTC day, YYYY-MM-DD.
                  * @example 2026-10-25
                  */
                 day: string;
-                finished: boolean;
-            }[];
-            /** @description Today's attempts. */
-            attempts: components["schemas"]["Attempt"][];
-            /** @description Best ranked time per leaderboard bucket. */
-            bests: {
-                area: number;
                 level: components["schemas"]["Level"];
-                timeMs: number;
+                puzzles: components["schemas"]["WeekPuzzle"][];
             }[];
+        };
+        WeekPuzzle: {
+            /** @description The puzzle is size × size. */
+            size: number;
+            level: components["schemas"]["Level"];
+            /** @description Null while it isn't ready. */
+            puzzleId: string | null;
+            /** @description How many ranked solves it has. */
+            solvers: number;
+            /** @description The fastest ranked solve. */
+            fastestMs: number | null;
+            /** @description Clue string (docs/FORMAT.md). Null for today's puzzle until the player has started their attempt, and always for a guest. */
+            clues: string | null;
+            /** @description The logged-in player's ranked attempt. */
+            attempt: components["schemas"]["Attempt"] | null;
+            /** @description The logged-in player's saved board; for today's puzzle only with an attempt. */
+            progress: components["schemas"]["PuzzleProgress"] | null;
         };
         /** @description A player's one ranked attempt at a daily puzzle. */
         Attempt: {
@@ -3301,6 +3381,32 @@ export interface components {
             ranked: boolean;
             /** @description Place on this daily's leaderboard, for a ranked solve. */
             rank: number | null;
+        };
+        DailySummary: {
+            /**
+             * @description A UTC day, YYYY-MM-DD.
+             * @example 2026-10-25
+             */
+            day: string;
+            /** @description Consecutive days, up to today, with a finished daily (PRD FR-24). */
+            streak: number;
+            /** @description The last seven days, oldest first. */
+            week: {
+                /**
+                 * @description A UTC day, YYYY-MM-DD.
+                 * @example 2026-10-25
+                 */
+                day: string;
+                finished: boolean;
+            }[];
+            /** @description Today's attempts. */
+            attempts: components["schemas"]["Attempt"][];
+            /** @description Best ranked time per leaderboard bucket. */
+            bests: {
+                area: number;
+                level: components["schemas"]["Level"];
+                timeMs: number;
+            }[];
         };
         /** @description `attempt` is null when none was started. */
         AttemptResult: {
