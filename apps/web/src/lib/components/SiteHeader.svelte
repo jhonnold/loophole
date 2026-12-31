@@ -38,12 +38,11 @@
     max-width: 960px;
     margin: 0 auto;
     min-height: 56px;
-    padding: 6px 16px;
+    padding: 0 16px;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px 12px;
+    gap: 8px;
   }
 
   .top-inner.wide {
@@ -74,25 +73,25 @@
   }
 
   .start {
-    flex: 1 1 auto;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0 16px;
+    gap: 28px;
   }
 
   .main {
     display: flex;
-    gap: 4px;
+    gap: 18px;
   }
 
-  /* Main navigation (Editor artboard): the current page's section is underlined in shu. */
+  /* Main navigation (WT34 artboards): the current page's section is underlined in shu, on the
+     header's bottom edge. */
   .main a {
-    height: 44px;
-    padding: 0 6px;
+    box-sizing: border-box;
+    height: 53px;
+    padding: 3px 5px 0;
     display: inline-flex;
     align-items: center;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
     color: var(--ink-soft);
     border-bottom: 3px solid transparent;
@@ -107,15 +106,15 @@
     display: flex;
   }
 
-  /* Phones (HomeV2 artboard): the logo alone, a screen reader still hears its name, and tighter
-     links, so the four items and the logo keep to one row at 360px. */
+  /* Phones: the logo alone, a screen reader still hears its name, and tighter links, so the four
+     items, the logo and "Log in" keep to one row at 360px. */
   @media (max-width: 599px) {
     .top-inner {
-      padding: 6px 12px;
+      padding: 0 12px;
     }
 
     .start {
-      gap: 0 10px;
+      gap: 8px;
     }
 
     .wordmark {
@@ -133,7 +132,8 @@
     }
 
     .main a {
-      padding: 0 4px;
+      padding: 3px 4px 0;
+      font-size: 15px;
     }
 
     /* "Log in" a little narrower, so it fits beside the four items at 360px. */

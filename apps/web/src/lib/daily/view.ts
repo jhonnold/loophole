@@ -1,6 +1,6 @@
 import type { AuthState } from "../auth/auth.ts";
 import { formatClock } from "../game/timer.ts";
-import type { Attempt, LeaderboardEntry } from "./api.ts";
+import type { Attempt, Leaderboard, LeaderboardEntry } from "./api.ts";
 
 /**
  * What a daily puzzle's page shows:
@@ -55,6 +55,25 @@ export function boardRows(entries: readonly LeaderboardEntry[]): BoardRow[] {
 /** The name a leaderboard row shows: "You" for the viewer. */
 export function rowName(entry: LeaderboardEntry): string {
   return entry.me ? "You" : entry.name;
+}
+
+/** "1st", "22nd", "213th". */
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  return `${n}${(teen ? undefined : ["th", "st", "nd", "rd"][n % 10]) ?? "th"}`;
+}
+
+/**
+ * Where the player stands on a board (Standings artboards): their rank and "of 480", or no rank and
+ * how many others solved it.
+ */
+export function standing(
+  board: Leaderboard,
+  loggedIn: boolean,
+): { readonly rank: number | null; readonly text: string } {
+  if (board.me !== null) return { rank: board.me.rank, text: `of ${board.total}` };
+  if (board.total === 0) return { rank: null, text: "No ranked solves yet" };
+  return { rank: null, text: `${board.total} solved${loggedIn ? ", not you yet" : ""}` };
 }
 
 /** A daily cover's status line (Home artboard). */

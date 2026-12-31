@@ -109,7 +109,7 @@
   {#if missing}
     <p class="soft">Today's {sizeName(size)} puzzle isn't ready yet.</p>
   {:else}
-    <LeaderboardCard --rank-width="52px" {board} {caption} />
+    <LeaderboardCard {board} {caption} />
   {/if}
   {#if scope === "all"}
     <p class="soft">Each player's best time on any daily puzzle of this size and level.</p>

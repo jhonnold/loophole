@@ -7,14 +7,14 @@ export interface NavItem {
 }
 
 /**
- * The header's main navigation. Daily puzzles, play, the techniques and the in-progress list sit
- * under Today; the puzzle library is Puzzles.
+ * The header's main navigation. Daily puzzles, play, the leaderboards and the in-progress list sit
+ * under Today; the puzzle library is Puzzles, and the techniques are Learn.
  */
 export const NAV: readonly NavItem[] = [
-  { href: "/", label: "Today", also: ["/daily", "/play", "/techniques", "/in-progress"] },
+  { href: "/", label: "Today", also: ["/daily", "/play", "/leaderboard", "/in-progress"] },
   { href: "/puzzles", label: "Puzzles", also: [] },
+  { href: "/techniques", label: "Learn", also: [] },
   { href: "/create", label: "Create", also: [] },
-  { href: "/leaderboard", label: "Ranks", also: [] },
 ];
 
 function under(pathname: string, path: string): boolean {
