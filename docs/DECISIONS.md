@@ -1036,3 +1036,13 @@ Entry format:
 - **Question:** The review before the launch found requests that cost far more than they send: paths full of dots, bodies that never finish, and errors that each log a stack trace. Which are stopped, and which are accepted?
 - **Decision:** The rule for missing files reads a path once instead of with a regular expression. A path over 1,024 characters, or with a NUL, is a 404 before any file is looked up. Every API route refuses a body sent in chunks (411), as the photo route did. A player's photo counts as in progress from when it starts to arrive. Each container keeps at most 50 MB of logs. Accepted for now: guests on many addresses can together add many puzzles to the library, whose counts take 2.4 ms at 10,000 puzzles and 56 ms at 200,000; and a photo reading that fits no grid can hold the API for about 0.2 s at a time.
 - **Reason:** The API has one thread and 512 MB. A stalled body held about 350 KB when it came in chunks and about 80 KB with its length known. The two accepted cases need many addresses or an approved account, and hourly limits apply to both.
+
+## 2026-12-31 · WT36 `launch` · One site, which follows main
+- **Question:** The spec kept the internal site as a test site and promoted versions by hand. Is that still wanted?
+- **Decision:** No (Jay). There is only the public site, on a new container with an empty database and new secrets. It deploys main by itself once the checks are green. The internal site is shut down and its accounts, progress and puzzles were not kept. Backups are the homelab's nightly ones only. Admins come in through a name that works at home or over VPN, behind a two-factor login; on the public name `/admin` and `/api/admin` answer 404.
+- **Reason:** Two sites are twice the work for one maintainer, and a version nobody uses on a test site proves little. A bad version is rolled back by deploying the one before.
+
+## 2026-12-31 · WT36 `launch` · Findings of the review that stay open
+- **Question:** The review before the launch left some minor findings. Which are accepted?
+- **Decision:** The ones under "What a guest's requests may cost" above, and these. The image has high advisories in Debian packages: of those packages the app loads only glibc, and nothing it does was found to reach the bugs. Someone with a large range of IPv6 addresses could fill the waiting list, but the public name has only an IPv4 address. A player who types about 8 wrong passwords in half a minute is banned by the proxy's CrowdSec for 4 hours. Players at the owner's home share one address, and so its limits.
+- **Reason:** None gives access to anything, and each fix costs more than the problem does today. Look at the second one again if the name gets an IPv6 address.
