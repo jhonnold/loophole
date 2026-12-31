@@ -28,7 +28,7 @@
     "audit:deps": "bun audit --audit-level=high --ignore=GHSA-3r8g-jcqq-3p5j"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.3",
+    "@biomejs/biome": "2.6.12",
     "@types/bun": "1.4.5",
     "fast-check": "4.10.2",
     "typescript": "6.0.3"

@@ -7,7 +7,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@hono/zod-openapi": "1.6.3",
+    "@hono/zod-openapi": "1.7.2",
     "@loophole/core": "workspace:*",
     "@openrouter/sdk": "1.5.291",
     "hono": "4.13.28",
