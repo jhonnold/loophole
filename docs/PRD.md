@@ -124,7 +124,7 @@ Priority: **P0** = required for launch, **P1** = soon after.
 - **Server:** Node or Bun, REST API, Postgres, and a worker pool (worker threads) for generation and verification with hard timeouts.
 - **Client:** SvelteKit, SVG for small grids and canvas for large ones.
 - **Anti-cheat:** ranked solutions never sent to the client; server validates.
-- **Hosting:** not a focus for v1. A reserved instance that already hosts another of the owner's services is a candidate. Decision deferred.
+- **Hosting:** at the owner's home, in a container of its own on the network for public services, behind a reverse proxy with CrowdSec, at `loophole.honnold.me` (WT36). It is down when the home's power or internet is.
 - **Scale risk:** exhaustive uniqueness proofs do not scale to 100×100 in general. The generator therefore targets puzzles that the rule-based solver (with bounded lookahead) can solve without guessing, because that proves uniqueness. User submissions use the same solver within a time budget and are rejected as `unknown` if not provable.
 - **Repo layout (proposed):** `packages/core`, `apps/server`, `apps/web`, `docs/`.
 
@@ -164,7 +164,7 @@ Working name: **Loophole** (pun on the loop you draw and the "way out" of a logi
 ## 14. Open questions
 
 1. Difficulty: which techniques define levels? Answered (WT20 and WT21, `docs/DECISIONS.md`): three levels, easy, medium and hard, set by the rules the solver may use and how many clues stay (FR-3, FR-7); the server stores and serves each puzzle's level, and players pick one for practice puzzles (FR-29). The dailies' level follows the weekday (WT31, FR-22).
-2. Hosting target and database choice (Postgres assumed).
+2. Hosting target and database choice (Postgres assumed). Answered: SQLite, and hosting at home (WT36, §9).
 3. CAPTCHA provider. Dropped (WT33): an admin approves accounts instead.
 4. SMTP provider for verification and reset emails. Dropped (WT33): Loophole sends no mail.
 5. Exact thresholds for loop coverage (FR-8) and the verification time budget (NFR-1).

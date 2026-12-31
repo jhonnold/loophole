@@ -20,7 +20,7 @@ The visual style (colours, type, ink lines, seals) stays as it is in the [design
 | Hosting | At home, behind the existing public proxy, at `loophole.honnold.me` |
 | Data | The public site starts with an empty database |
 | Photo import | On at launch |
-| Launch point | After phase 6. The rest of the redesign follows. |
+| Launch point | After phase 6. The rest of the redesign follows. **Launched 2026-12-31** ([36-launch.md](36-launch.md)). |
 
 ## Phases
 
@@ -161,24 +161,23 @@ Existing protections stay: hashed passwords, secure cookies, cross-site request 
 
 - **Public site:** a new container in the homelab's DMZ, the network for internet-facing services, with an empty database and secrets of its own. Nothing is copied from the internal site.
 - **Address:** `loophole.honnold.me`, through the existing public proxy, which handles certificates and blocks known attackers.
-- **Admin:** the admin pages and their API are refused from the internet. Admins use the home network or VPN.
-- **Internal site:** the current deployment stays as the test site and keeps following main. The public site gets only versions that are promoted by hand.
+- **Admin:** the admin pages and their API are refused from the internet. Admins use the home network or VPN, and a second login with two factors in front of Loophole's own.
+- **Internal site:** gone. There is one site, the public one, and it follows main by itself. (First planned: the internal site stays as a test site, and versions are promoted by hand.)
 - **Monitoring:** metrics, logs and alerts as on the internal site, reachable only from inside, plus a check of the public address.
-- **Backups:** a nightly database copy and the puzzle files, stored off the host and off site.
+- **Backups:** the homelab's nightly backup of the whole container, which also goes off site. (First planned: a database copy of its own.)
 
 The homelab side is a separate change in the homelab repository. The cost of hosting at home is that the site is down whenever the home connection or power is. An outside server was considered, but the one available is too small to share.
 
-**Done when** the public address works from outside, admin doesn't, and a promoted version can be rolled back.
+**Done when** the public address works from outside, admin doesn't, and a version can be rolled back.
 
 ## 6. Launch
 
-1. Restore a backup into a scratch copy and play from it.
-2. Load test: a burst of guests on the daily, with hints and generation running.
-3. Security review of the app and the public setup. Fix what it finds.
-4. Invite a few people and fix what they hit.
-5. Open sign-ups.
+1. Security review of the app and the public setup. Fix what it finds.
+2. Open sign-ups at once, with approval by an admin.
 
-**Done when** a week with the first group passes without an outage or a serious open issue.
+Dropped when the phase was planned: restoring a backup, a load test, and inviting a first group.
+
+**Done when** a week with the first players passes without an outage or a serious open issue.
 
 ## 7. After launch
 
