@@ -1,13 +1,15 @@
 import type { Schemas } from "@loophole/api-client";
+import { encodeEdges, LEVELS } from "@loophole/core";
 import type { Page } from "@playwright/test";
+import { FIXTURES } from "../src/lib/puzzles/fixtures.ts";
 
 // A stand-in for the puzzle library (`GET /api/puzzles`), so `bun run test:e2e` can show the
-// Puzzles page with no server. It filters and pages like the API: newest first, the size by the
-// larger side, status only for a logged-in player (401 for a guest).
+// Puzzles page with no server. It filters, counts and pages like the API: newest first, the size by
+// the larger side, status and `kind=mine` only for a logged-in player (401 for a guest).
 
 type Entry = Schemas["PuzzleSummary"];
 
-const NAMES = ["tsuru", "inkwell", "kuroneko", null, "loop_de_loop"];
+const NAMES = ["tsuru", "inkwell", "kuroneko", null, "ann"];
 const SIZES: [number, number][] = [
   [12, 12],
   [10, 10],
@@ -18,9 +20,8 @@ const SIZES: [number, number][] = [
   [6, 6],
   [40, 40],
 ];
-const LEVELS = ["easy", "medium", "hard"] as const;
 
-/** The built-in puzzles as the API lists them, then 40 more, newest first. */
+/** 40 made-up puzzles without clues, newest first, one of them a daily, then the built-in ones. */
 export const LIBRARY: Entry[] = [
   ...Array.from({ length: 40 }, (_, i): Entry => {
     const [width, height] = SIZES[i % SIZES.length];
@@ -35,29 +36,19 @@ export const LIBRARY: Entry[] = [
       level: submitted ? "hard" : LEVELS[Math.floor(i / 3) % 3],
       createdAt: new Date(Date.UTC(2026, 10, 30, 12) - i * 3_600_000).toISOString(),
       creatorName: submitted ? NAMES[i % NAMES.length] : null,
-      daily: null,
+      daily: i === 5 ? { day: "2026-11-29", size: 10 } : null,
       progress: null,
     };
   }),
-  ...(
-    [
-      ["tiny-5", 5, "hard"],
-      ["small-7", 7, "hard"],
-      ["medium-10", 10, "hard"],
-      ["large-20", 20, "easy"],
-      ["big-30", 30, "easy"],
-      ["huge-40", 40, "easy"],
-      ["giant-100", 100, "easy"],
-    ] as const
-  ).map(
-    ([id, size, level], i): Entry => ({
+  ...FIXTURES.map(
+    ({ id, wire }, i): Entry => ({
       id,
-      width: size,
-      height: size,
-      clues: ".".repeat(size * size),
+      width: wire.width,
+      height: wire.height,
+      clues: wire.clues,
       origin: "generated",
       source: "builtin",
-      level,
+      level: wire.width < 20 ? "hard" : "easy",
       createdAt: new Date(Date.UTC(2026, 9, 25) - i).toISOString(),
       creatorName: null,
       daily: null,
@@ -74,9 +65,9 @@ const BUCKETS: Record<string, [number, number]> = {
 };
 
 export interface LibraryMockOptions {
-  /** A logged-in player's progress by puzzle id; status filters and `progress` use it. */
-  readonly progress?: Record<string, { solved: boolean; elapsedMs: number }>;
-  /** Whether the player is logged in (status needs it). */
+  /** The logged-in player's progress by puzzle id, on an empty board unless `edges` says more. */
+  readonly progress?: Record<string, Partial<NonNullable<Entry["progress"]>>>;
+  /** Whether the player is logged in, as "ann". */
   readonly user?: boolean;
 }
 
@@ -91,7 +82,8 @@ export async function mockLibraryApi(page: Page, options: LibraryMockOptions = {
       queries.push(url.search);
       const q = url.searchParams;
       const status = q.get("status");
-      if (status !== null && !options.user) {
+      const kind = q.get("kind");
+      if ((status !== null || kind === "mine") && !options.user) {
         return route.fulfill({
           status: 401,
           contentType: "application/problem+json",
@@ -102,26 +94,39 @@ export async function mockLibraryApi(page: Page, options: LibraryMockOptions = {
       const matching = LIBRARY.map((e) => ({
         ...e,
         progress:
-          options.user && progress[e.id] ? { edges: "", late: false, ...progress[e.id] } : null,
+          options.user && progress[e.id]
+            ? {
+                edges: encodeEdges(new Uint8Array(2 * e.width * e.height + e.width + e.height)),
+                elapsedMs: 0,
+                solved: false,
+                late: false,
+                ...progress[e.id],
+              }
+            : null,
       })).filter((e) => {
         const side = Math.max(e.width, e.height);
         if (bucket && (side < bucket[0] || side > bucket[1])) return false;
-        if (q.has("level") && e.level !== q.get("level")) return false;
-        if (q.has("source") && e.source !== q.get("source")) return false;
+        if (kind === "daily" && e.daily === null) return false;
+        if (kind === "players" && e.source !== "submitted") return false;
+        if (kind === "mine" && e.creatorName !== "ann") return false;
         if (status === "solved") return e.progress?.solved === true;
         if (status === "in-progress") return e.progress !== null && !e.progress.solved;
         if (status === "not-started") return e.progress === null;
         return true;
       });
+      const levels = Object.fromEntries(
+        LEVELS.map((l) => [l, matching.filter((e) => e.level === l).length]),
+      );
+      const items = matching.filter((e) => !q.has("level") || e.level === q.get("level"));
       const offset = Number(q.get("offset") ?? 0);
       const limit = Number(q.get("limit") ?? 20);
       return route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          items: matching.slice(offset, offset + limit),
-          total: matching.length,
-          levels: { easy: 0, medium: 0, hard: 0 },
+          items: items.slice(offset, offset + limit),
+          total: items.length,
+          levels,
         }),
       });
     },

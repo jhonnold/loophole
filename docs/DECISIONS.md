@@ -971,3 +971,8 @@ Entry format:
 - **Question:** Dailies join the puzzle library once their day is over. Where do they come in, given that they are generated up to two days ahead?
 - **Decision:** `puzzles.listed_at`, a computed column, is the end of a daily's day or the time any other puzzle was made. The library lists what has a `listed_at` in the past, ordered by it, so yesterday's dailies are at the top at 00:00 UTC. The index on it replaces the old one. A daily solved without a finished ranked attempt is marked `late` for the player, which the page shows as a grey seal.
 - **Reason:** Ordered by creation time, a daily would turn up behind two days of newer puzzles. Computed in the database, the time can't disagree with `release_at`, no job has to publish anything at midnight, and a page is still read off an index with no sort.
+
+## 2026-12-31 · WT34 `layout-one` · How the Puzzles book is filled
+- **Question:** The artboard has the blank square and five or eleven puzzles on the first page, and the same book is one page wide on a phone and two on a desktop. What does `page` in the address mean, and what do the old addresses open?
+- **Decision:** A page is always six squares, counted with the blank one, and a wide book shows the pair that holds `page`. A page past the end opens the last one. A kind or status tag hides the blank square, since a new puzzle would match neither. `/in-progress` redirects to the tag. `?source=submitted` opens Player-made; Built-in and Generated are no longer filters. Between 900 and 1200 px a page is two squares across instead of three.
+- **Reason:** A link then opens at the same puzzles on every screen. Three across below 1200 px leaves the blank square's buttons narrower than a fingertip.

@@ -30,11 +30,6 @@ const SCREENS: Screen[] = [
     mock: (p) => mockDailyApi(p, { user: true, progressList: inProgressList() }),
   },
   {
-    name: "in progress",
-    path: "/in-progress",
-    mock: (p) => mockDailyApi(p, { user: true, progressList: inProgressList() }),
-  },
-  {
     name: "puzzles, guest",
     path: "/puzzles",
     mock: async (p) => {
@@ -50,10 +45,19 @@ const SCREENS: Screen[] = [
       await mockLibraryApi(p, {
         user: true,
         progress: {
-          "lib-2": { solved: false, elapsedMs: 1000 },
-          "lib-1": { solved: true, elapsedMs: 1000 },
+          "lib-2": { elapsedMs: 1000 },
+          "lib-1": { solved: true },
+          "lib-3": { solved: true, late: true },
         },
       });
+    },
+  },
+  {
+    name: "puzzles, no match",
+    path: "/puzzles?kind=daily&size=5-7",
+    mock: async (p) => {
+      await mockDailyApi(p, { user: true });
+      await mockLibraryApi(p, { user: true });
     },
   },
   { name: "play", path: "/play/small-7" },

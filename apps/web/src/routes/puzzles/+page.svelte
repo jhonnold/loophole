@@ -1,72 +1,103 @@
 <script lang="ts">
-  import { createGrid } from "@loophole/core";
+  import { createGrid, encodeEdges, isLevel, LEVELS } from "@loophole/core";
+  import { MediaQuery } from "svelte/reactivity";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { auth } from "$lib/auth/index.ts";
+  import BlankSquare from "$lib/components/BlankSquare.svelte";
+  import Book from "$lib/components/Book.svelte";
+  import PuzzleSquare from "$lib/components/PuzzleSquare.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
-  import { coverTint } from "$lib/daily/days.ts";
+  import { type LibraryPage, levelName, library, NEW_PUZZLE_SIZES } from "$lib/puzzles/index.ts";
   import {
-    FILTERS,
-    type Filters,
-    filtersFrom,
-    filtersQuery,
-    type LibraryPage,
-    levelName,
-    library,
-  } from "$lib/puzzles/index.ts";
-  import { libraryStatus, puzzleHref, sourceLine } from "$lib/puzzles/label.ts";
+    blankSizes,
+    type Choice,
+    choiceFrom,
+    choicePath,
+    guestChoice,
+    PAGE_SQUARES,
+    pageCount,
+    type Spread,
+    spreadAt,
+    tagsFor,
+    toggleTag,
+  } from "$lib/puzzles/tags.ts";
   import { localProgress } from "$lib/sync/index.ts";
 
-  // The puzzle library (Puzzles and PuzzlesDesktop artboards): four filters kept in the URL, the
-  // newest puzzles first, a page at a time.
+  // The Puzzles book (PhonePuzzles and WidePuzzles artboards, PRD FR-32): tags on top, a tab per
+  // level, the newest puzzles first. What is picked and the open page are kept in the address.
+  const wide = new MediaQuery("min-width: 900px");
 
-  const filters = $derived(filtersFrom(page.url.searchParams));
+  const known = $derived($auth.status !== "loading");
   const signedIn = $derived($auth.status === "user");
-  // A guest has no status filter: the API needs a login for it, and saves on this device can't
-  // page the server's list (DECISIONS). Their cards still show it, from the saves here.
-  const shown = $derived(FILTERS.filter((f) => f.name !== "status" || signedIn));
+  const asked = $derived(choiceFrom(page.url.searchParams));
+  const choice = $derived(signedIn ? asked : guestChoice(asked));
+  const tags = $derived(tagsFor(signedIn, wide.current));
+  const tagged = $derived(tags.some((t) => choice[t.group] === t.value));
+  const sizes = $derived(blankSizes(choice, NEW_PUZZLE_SIZES));
 
-  // Undefined while loading; null when the server can't be reached.
-  let result: LibraryPage | null | undefined = $state(undefined);
-  let loadingMore = $state(false);
-  // A guest's progress on each listed puzzle, from this device.
-  let saved: Record<string, { solved: boolean; elapsedMs: number } | null> = $state({});
-  let request = 0;
+  interface Shown extends LibraryPage {
+    readonly spread: Spread;
+    readonly blank: boolean;
+  }
+  // The pages lying open: undefined at first, null when the server can't be reached. They stay up
+  // while the next ones load.
+  let shown = $state.raw<Shown | null | undefined>(undefined);
+  let loading = $state(true);
+  let loads = 0;
 
-  async function readSaves(items: LibraryPage["items"]) {
-    if (signedIn) return;
-    for (const p of items) saved[p.id] = await localProgress(p.id, createGrid(p.width, p.height));
+  const open = (to: Choice, options = {}) =>
+    void goto(choicePath(to), { keepFocus: true, noScroll: true, ...options });
+
+  /** A guest's progress on each puzzle is on this device. */
+  async function withSaves(items: LibraryPage["items"]): Promise<LibraryPage["items"]> {
+    return Promise.all(
+      items.map(async (p) => {
+        const saved = await localProgress(p.id, createGrid(p.width, p.height));
+        if (saved === null) return p;
+        const { edges, elapsedMs, solved } = saved;
+        return { ...p, progress: { edges: encodeEdges(edges), elapsedMs, solved, late: false } };
+      }),
+    );
+  }
+
+  async function load(from: Choice, spread: Spread, blank: boolean, guest: boolean) {
+    const token = ++loads;
+    loading = true;
+    const found = await library.page(from, spread.offset, spread.limit);
+    const items = found === null ? [] : guest ? await withSaves(found.items) : found.items;
+    if (token !== loads) return;
+    // A page past the end opens the last one instead.
+    const last = pageCount(found?.total ?? 0, blank) - 1;
+    if (found !== null && spread.first > last) {
+      open({ ...from, page: last }, { replaceState: true });
+      return;
+    }
+    loading = false;
+    shown = found === null ? null : { ...found, items, spread, blank };
   }
 
   $effect(() => {
-    if ($auth.status === "loading") return;
-    const query = filters;
-    const user = signedIn;
-    const n = ++request;
-    result = undefined;
-    void library.page(query, user, 0).then((p) => {
-      if (n !== request) return;
-      result = p;
-      if (p !== null) void readSaves(p.items);
-    });
+    if (!known) return;
+    const blank = sizes.length > 0;
+    void load(choice, spreadAt(choice.page, wide.current, blank), blank, !signedIn);
   });
 
-  async function more() {
-    if (!result || loadingMore) return;
-    loadingMore = true;
-    const n = request;
-    const p = await library.page(filters, signedIn, result.items.length);
-    loadingMore = false;
-    if (n !== request || !result || p === null) return;
-    const seen = new Set(result.items.map((e) => e.id));
-    const fresh = p.items.filter((e) => !seen.has(e.id));
-    result = { items: [...result.items, ...fresh], total: p.total };
-    void readSaves(fresh);
-  }
+  const pages = $derived(shown ? pageCount(shown.total, shown.blank) : 1);
+  const countOf = (n: number) => `${n} ${n === 1 ? "puzzle" : "puzzles"}`;
+  const tabs = $derived.by(() => {
+    const levels = shown?.levels;
+    const all = levels && levels.easy + levels.medium + levels.hard;
+    return [
+      { key: "", ready: true, name: "All", count: all },
+      ...LEVELS.map((l) => ({ key: l, ready: true, name: levelName(l), count: levels?.[l] })),
+    ];
+  });
 
-  function choose(name: keyof Filters, value: string) {
-    const next: Record<string, string | undefined> = { ...filters, [name]: value || undefined };
-    void goto(`/puzzles${filtersQuery(next as Filters)}`, { keepFocus: true, noScroll: true });
+  /** The puzzles on the open pages' `i`-th, which has one place fewer beside the blank square. */
+  function squares({ items, spread, blank }: Shown, i: number) {
+    const taken = blank && spread.first === 0 ? 1 : 0;
+    return items.slice(Math.max(0, i * PAGE_SQUARES - taken), (i + 1) * PAGE_SQUARES - taken);
   }
 </script>
 
@@ -74,338 +105,255 @@
   <title>Puzzles · Loophole</title>
 </svelte:head>
 
+{#snippet turn(to: number, words: string, forward: boolean)}
+  {#if to >= 0 && to < pages}
+    <a class="turn" href={choicePath({ ...choice, page: to })} data-sveltekit-keepfocus>
+      {#if forward}{words}{/if}
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={forward ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7"} /></svg>
+      {#if !forward}{words}{/if}
+    </a>
+  {:else}
+    <span></span>
+  {/if}
+{/snippet}
+
+{#snippet sheet(i: number)}
+  <div class="sheet">
+    {#if shown === null}
+      {#if i === 0}<p>Couldn't reach the server. Check your connection and try again.</p>{/if}
+    {:else if shown}
+      {@const { first, count } = shown.spread}
+      {#if i === 0 && shown.total === 0 && tagged}
+        <p>No puzzle has all of these tags. Take one off to see more.</p>
+      {/if}
+      <ul aria-label="Page {first + i + 1}">
+        {#if i === 0 && first === 0 && sizes.length > 0}
+          <li><BlankSquare level={choice.level ?? "medium"} {sizes} /></li>
+        {/if}
+        {#each squares(shown, i) as p (p.id)}
+          <li><PuzzleSquare puzzle={p} progress={p.progress} me={$auth.status === "user" ? $auth.user.username : null} /></li>
+        {/each}
+      </ul>
+      <div class="foot">
+        {#if count === 1}
+          {@render turn(first - 1, "Back", false)}
+          <span class="number">{first + 1} of {pages}</span>
+          {@render turn(first + 1, "Next", true)}
+        {:else if i === 0}
+          {@render turn(first - 2, "Turn back", false)}
+          <span class="number">Page {first + 1}</span>
+        {:else}
+          <span class="number">{first + 1 < pages ? `Page ${first + 2}` : ""}</span>
+          {@render turn(first + 2, "Turn the page", true)}
+        {/if}
+      </div>
+    {/if}
+  </div>
+{/snippet}
+{#snippet left()}{@render sheet(0)}{/snippet}
+{#snippet right()}{@render sheet(1)}{/snippet}
+
 <SiteHeader broad />
 
 <main class="page">
-  <div class="intro">
-    <h1>Puzzles <span class="jp">問題集</span></h1>
-    <p>Built-in, player-made and generated puzzles, each proven to have one answer. For a fresh one at your size and level, use <a href="/#new-h">New puzzle</a>.</p>
+  <div class="head">
+    <h1>Puzzles</h1>
+    <span class="count" role="status">{shown ? countOf(shown.total) : ""}</span>
+    {#if tagged}
+      <button type="button" class="clear" onclick={() => open({ level: choice.level, page: 0 })}>Clear tags</button>
+    {/if}
   </div>
 
-  <div class="layout">
-    <form class="filters" aria-label="Filter puzzles" onsubmit={(e) => e.preventDefault()}>
-      {#each shown as f (f.name)}
-        <label>
-          {f.label}
-          <select value={filters[f.name] ?? ""} onchange={(e) => choose(f.name, e.currentTarget.value)}>
-            <option value="">Any</option>
-            {#each f.options as [value, words] (value)}
-              <option {value}>{words}</option>
-            {/each}
-          </select>
-        </label>
-      {/each}
-    </form>
+  <fieldset class="tags" aria-label="Tags">
+    {#each tags as t, i (t.value)}
+      <button type="button" class:gap={i > 0 && tags[i - 1].group !== t.group} aria-pressed={choice[t.group] === t.value} onclick={() => open(toggleTag(choice, t))}>{t.label}</button>
+    {/each}
+  </fieldset>
 
-    <section class="results" aria-label="Results" aria-busy={result === undefined}>
-      {#if result === null}
-        <p class="card">Couldn't reach the server. Check your connection and try again.</p>
-      {:else if result !== undefined}
-        <div class="summary" role="status">
-          {#if result.total === 0}
-            <span>No puzzles match these filters.</span>
-          {:else}
-            <span><b>{result.total}</b> {result.total === 1 ? "puzzle" : "puzzles"} · newest first</span>
-            <span>Showing 1–{result.items.length}</span>
-          {/if}
-        </div>
-        <ul class="cards" aria-label="Puzzles">
-          {#each result.items as p (p.id)}
-            {@const status = libraryStatus(signedIn ? p.progress : (saved[p.id] ?? null), p.width, p.height)}
-            {@const dims = `${p.width}×${p.height}`}
-            <li>
-              <a href={puzzleHref(p.id, p.daily)}>
-                <span class="thumb" class:short={dims.length <= 3} style:background={coverTint(Math.max(p.width, p.height))} aria-hidden="true">{dims}</span>
-                <span class="text">
-                  <span class="title"><b>{dims}</b><span class="level">{levelName(p.level)}</span></span>
-                  <span class="source">{sourceLine(p)}</span>
-                  <span class="status">
-                    {#if status.kind === "solved"}
-                      <span class="stamp" aria-hidden="true">完</span>
-                    {:else if status.kind === "playing"}
-                      <span class="dot" aria-hidden="true"></span>
-                    {:else}
-                      <span class="dot hollow" aria-hidden="true"></span>
-                    {/if}
-                    {status.text}
-                  </span>
-                </span>
-              </a>
-            </li>
-          {/each}
-        </ul>
-        {#if result.items.length < result.total}
-          <button type="button" class="more" aria-disabled={loadingMore} onclick={more}>Load more</button>
-        {/if}
-      {/if}
-    </section>
+  <div aria-busy={loading}>
+    <Book
+      label="Puzzles"
+      pages={wide.current ? [left, right] : [left]}
+      {tabs}
+      tabsLabel="Level"
+      open={choice.level ?? ""}
+      onopen={(key) => open({ ...choice, level: isLevel(key) ? key : undefined, page: 0 })}
+      side={wide.current ? "right" : "top"}
+      wide={wide.current}
+    >
+      {#snippet tab(t)}
+        <b>{t.name}</b>
+        {#if wide.current && t.count !== undefined}<span class="in-tab">{countOf(t.count)}</span>{/if}
+      {/snippet}
+    </Book>
   </div>
 </main>
 
 <style>
   .page {
-    max-width: 960px;
+    max-width: 1200px;
     margin: 0 auto;
-    padding: 16px 16px calc(28px + env(safe-area-inset-bottom));
+    padding: 10px 16px calc(20px + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
   }
 
-  .intro {
+  .head {
+    min-height: 44px;
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    gap: 14px;
   }
 
   h1 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-weight: 900;
-    font-size: 30px;
-    line-height: 1.15;
-  }
-
-  .jp {
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--ink-soft);
-  }
-
-  .intro p {
-    margin: 0;
-    font-size: 14px;
-    line-height: 1.5;
-    color: var(--ink-soft);
-  }
-
-  .intro a {
-    font-weight: 700;
-    color: var(--ai);
-  }
-
-  .layout {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .filters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ink-soft);
-  }
-
-  select {
-    width: 100%;
-    height: 44px;
-    padding: 0 10px;
-    border: 2px solid var(--ink);
-    border-radius: 8px;
-    background: var(--sheet);
-    color: var(--ink);
-    font-size: 15px;
-    font-weight: 700;
-  }
-
-  .results {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .summary {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: 14px;
-    color: var(--ink-soft);
-  }
-
-  .summary b {
-    color: var(--ink);
-  }
-
-  .cards {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-
-  .cards a {
-    min-height: 72px;
-    padding: 8px 12px 8px 8px;
-    border: 2px solid var(--ink);
-    border-radius: 8px;
-    background: var(--sheet);
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  /* The size on its daily cover tint, which is the same in both themes, so its text is always ink. */
-  .thumb {
-    flex: 0 0 auto;
-    width: 56px;
-    height: 56px;
-    border-radius: 5px;
-    color: #1e1c19;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--font-display);
-    font-weight: 900;
-    font-size: 14px;
-  }
-
-  .thumb.short {
-    font-size: 16px;
-  }
-
-  .text {
     flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-
-  .title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .title b {
-    font-size: 16px;
-  }
-
-  /* The level as a word in an outlined pill, never a colour alone (NFR-5). */
-  .level {
-    padding: 1px 7px;
-    border: 1.5px solid var(--ink);
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1.3;
-  }
-
-  .source {
-    font-size: 13px;
-    color: var(--ink-soft);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .status {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    font-weight: 700;
-  }
-
-  .dot {
-    flex: 0 0 auto;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--ai);
-  }
-
-  .dot.hollow {
-    background: none;
-    border: 1.5px solid var(--ink);
-  }
-
-  .stamp {
-    flex: 0 0 auto;
-    width: 18px;
-    height: 18px;
-    border: 2px solid var(--shu);
-    border-radius: 4px;
-    color: var(--shu);
-    font-family: var(--font-display);
-    font-size: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .card {
     margin: 0;
-    padding: 10px 14px;
-    background: var(--sheet);
-    border: 2px solid var(--ink);
-    border-radius: 6px;
-    font-size: 14px;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: 28px;
+    line-height: 1.1;
   }
 
-  .more {
-    align-self: center;
-    height: 48px;
-    padding: 0 28px;
-    border: 2px solid var(--ink);
-    border-radius: 999px;
-    background: var(--sheet);
-    color: var(--ink);
+  .count {
+    font-size: 15px;
+    color: var(--ink-soft);
+  }
+
+  .clear {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ai);
     font-size: 15px;
     font-weight: 700;
+    text-decoration: underline;
     cursor: pointer;
   }
 
-  /* PuzzlesDesktop artboard: the filters in a card beside the results, two cards to a row. */
+  /* On a phone the row runs off the edge and scrolls. */
+  .tags {
+    min-width: 0;
+    margin: 0 -16px;
+    padding: 0 16px 2px;
+    border: 0;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+  }
+
+  .tags button {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 15px;
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    background: var(--sheet);
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .tags button[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--on-ink);
+  }
+
+  b {
+    font-size: 15px;
+  }
+
+  .in-tab {
+    font-size: 13px;
+  }
+
+  .sheet {
+    flex: 1 1 auto;
+    min-height: 690px;
+    padding: 16px 14px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .sheet p {
+    margin: 0;
+    line-height: 1.45;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+  }
+
+  .foot {
+    min-height: 44px;
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .number {
+    font-size: 14px;
+    color: var(--ink-soft);
+  }
+
+  .turn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
   @media (min-width: 900px) {
     .page {
-      max-width: 1200px;
-      padding: 24px 24px 40px;
-      gap: 20px;
+      padding: 20px 24px 40px;
+      gap: 16px;
     }
 
     h1 {
-      font-size: 34px;
+      font-size: 36px;
     }
 
-    .layout {
-      flex-direction: row;
+    .tags {
+      margin: 0;
+      padding: 0;
       flex-wrap: wrap;
-      align-items: flex-start;
-      gap: 24px 32px;
     }
 
-    .filters {
-      flex: 1 1 240px;
-      max-width: 280px;
-      padding: 16px;
-      background: var(--sheet);
-      border: 2px solid var(--ink);
-      border-radius: 8px;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 18px;
+    .gap {
+      margin-left: 10px;
     }
 
-    .results {
-      flex: 999 1 560px;
+    b {
+      font-size: 16px;
     }
 
-    .cards {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
+    .sheet {
+      min-height: 490px;
+      padding: 26px 28px 10px;
+    }
+
+    ul {
+      gap: 18px 20px;
+    }
+  }
+
+  /* Three squares across once the blank one has room for its buttons. */
+  @media (min-width: 1200px) {
+    ul {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 </style>
