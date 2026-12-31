@@ -8,15 +8,7 @@ import { createReports } from "./reports.ts";
 import type { PuzzleSource } from "./source.ts";
 
 export { type GenerateResult, jobStatusText, NEW_PUZZLE_SIZES } from "./generate.ts";
-export {
-  FILTERS,
-  type Filters,
-  filtersFrom,
-  filtersQuery,
-  type LibraryEntry,
-  type LibraryPage,
-  PAGE_SIZE,
-} from "./library.ts";
+export type { LibraryEntry, LibraryPage } from "./library.ts";
 export type { ReportedPuzzle } from "./reports.ts";
 export {
   levelName,
@@ -33,7 +25,7 @@ export const puzzleSource: PuzzleSource = withServer(fixtureSource, apiSource(cr
 /** Reporting puzzles and the admins' list of reports. */
 export const reports = createReports(createApiClient());
 
-/** New practice puzzles from the server (Home's Practice section). */
+/** New practice puzzles from the server (Home, and the blank square on Puzzles). */
 export const generator = createPuzzleGenerator(createApiClient());
 
 /** The puzzle library from the API (the Puzzles page). */

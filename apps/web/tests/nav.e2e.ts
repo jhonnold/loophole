@@ -10,7 +10,7 @@ const SHU = "rgb(194, 59, 34)";
 for (const [path, label, current] of [
   ["/", "Today", "page"],
   ["/puzzles", "Puzzles", "page"],
-  ["/in-progress", "Today", "true"],
+  ["/in-progress", "Puzzles", "page"],
   ["/create", "Create", "page"],
   ["/standings", "Today", "true"],
   ["/techniques", "Learn", "page"],

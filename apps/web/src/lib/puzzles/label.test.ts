@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Schemas } from "@loophole/api-client";
-import { libraryStatus, progressLabel, puzzleHref, sourceLine, squareLine } from "./label.ts";
+import { progressLabel, puzzleHref, squareLine } from "./label.ts";
 
 const saved = (changes: Partial<Schemas["ProgressSummary"]> = {}): Schemas["ProgressSummary"] => ({
   puzzleId: "p1",
@@ -60,17 +60,6 @@ test("puzzleHref opens a daily on its own page and anything else on the play pag
   expect(puzzleHref("p1", { day: "2026-11-28", size: 7 })).toBe("/daily/2026-11-28/7");
 });
 
-test("sourceLine names where a library puzzle comes from (Puzzles artboard)", () => {
-  expect(sourceLine(entry())).toBe("Player-made · by tsuru · 30 Nov");
-  expect(sourceLine(entry({ creatorName: null }))).toBe("Player-made · Anonymous · 30 Nov");
-  expect(sourceLine(entry({ source: "builtin", origin: "generated" }))).toBe("Built-in");
-  expect(sourceLine(entry({ source: "generated", origin: "generated" }))).toBe(
-    "Generated · 30 Nov",
-  );
-  const daily = { day: "2026-11-29", size: 5 };
-  expect(sourceLine(entry({ source: "generated", daily }))).toBe("Daily · 29 Nov");
-});
-
 test("squareLine says who made a puzzle, and the time while it is in progress", () => {
   const playing = { solved: false, elapsedMs: 750_000 };
   const made = entry({ creatorName: "tsuru" });
@@ -82,17 +71,4 @@ test("squareLine says who made a puzzle, and the time while it is in progress", 
   expect(squareLine(plain, playing, null)).toBe("12:30");
   const daily = { ...plain, daily: { day: "2026-12-29", size: 5 } };
   expect(squareLine(daily, { solved: true, elapsedMs: 29_000 }, null)).toBe("Daily, 29 Dec");
-});
-
-test("libraryStatus: solved, in progress, or new, with big boards flagged", () => {
-  expect(libraryStatus({ solved: true, elapsedMs: 58_000 }, 7, 7)).toEqual({
-    kind: "solved",
-    text: "Solved · 00:58",
-  });
-  expect(libraryStatus({ solved: false, elapsedMs: 220_000 }, 10, 10)).toEqual({
-    kind: "playing",
-    text: "In progress · 03:40",
-  });
-  expect(libraryStatus(null, 25, 25)).toEqual({ kind: "new", text: "New" });
-  expect(libraryStatus(null, 20, 30)).toEqual({ kind: "new", text: "New · best on a big screen" });
 });

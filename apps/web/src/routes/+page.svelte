@@ -24,7 +24,7 @@
   import { type CoverStatus, coverStatus, dailyNote, nextDaily } from "$lib/daily/view.ts";
   import { dropProgress, inProgress, localProgress, type ProgressPage } from "$lib/sync/index.ts";
 
-  /** How many unsolved puzzles Continue shows; the rest are on the In progress page. */
+  /** How many unsolved puzzles Continue shows; the rest are on Puzzles. */
   const CONTINUE_ROWS = 3;
 
   // Home v2 (HomeV2, HomeV2Guest and HomeV2Desktop artboards): one column on phones, two from
@@ -175,7 +175,7 @@
     <section class="section" aria-labelledby="continue-h">
       <div class="section-head">
         <h2 id="continue-h">Continue</h2>
-        <a class="all" href="/in-progress">All in progress ({continuing.total})</a>
+        <a class="all" href="/puzzles?status=in-progress">All in progress ({continuing.total})</a>
       </div>
       <ProgressList items={continuing.items} from="Continue" onremove={remove} />
     </section>

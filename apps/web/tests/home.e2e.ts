@@ -2,8 +2,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { scrollsSideways } from "./board.ts";
 import { attempt, inProgressList, mockDailyApi } from "./daily-mocks.ts";
 
-// Home v2 (HomeV2, HomeV2Guest and HomeV2Desktop artboards; PRD FR-21, FR-22) and the In progress
-// page, against the daily and progress stand-ins (daily-mocks.ts).
+// Home v2 (HomeV2, HomeV2Guest and HomeV2Desktop artboards; PRD FR-21, FR-22),
+// against the daily and progress stand-ins (daily-mocks.ts).
 
 const deleted = (page: Page, puzzleId: string) =>
   page.waitForRequest(
@@ -28,7 +28,7 @@ test.describe("on a phone", () => {
     ).toHaveAttribute("href", "/daily/2026-11-28/7");
     await expect(section.getByRole("link", { name: "All in progress (7)" })).toHaveAttribute(
       "href",
-      "/in-progress",
+      "/puzzles?status=in-progress",
     );
     // The streak is a line under the heading here, with its seven days.
     await expect(page.getByLabel("Streak")).toContainText("12 day streak");
@@ -48,27 +48,6 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("link", { name: "Resume Small · 5×5" })).toBeVisible();
   });
 
-  test("All in progress lists every unsolved puzzle, each with ×", async ({ page }) => {
-    await mockDailyApi(page, { user: true, progressList: inProgressList() });
-    await page.goto("/");
-    await page.getByRole("link", { name: "All in progress (7)" }).click();
-    await expect(page).toHaveURL(/\/in-progress$/);
-    await expect(page.getByRole("heading", { name: "In progress" })).toBeVisible();
-    const rows = page.getByRole("listitem");
-    await expect(rows).toHaveCount(7);
-    await expect(rows.nth(4)).toContainText("Daily · 26 Nov · Large 20×20");
-    const gone = deleted(page, "d26");
-    await page
-      .getByRole("button", { name: "Remove Daily · 26 Nov · Large 20×20 from In progress" })
-      .click();
-    await gone;
-    await expect(rows).toHaveCount(6);
-    await page.reload();
-    await expect(rows).toHaveCount(6);
-    await page.getByRole("link", { name: "Today", exact: true }).first().click();
-    await expect(page).toHaveURL(/\/$/);
-  });
-
   test("a guest gets the account and New to Slitherlink cards, and no Continue", async ({
     page,
   }) => {
@@ -82,8 +61,6 @@ test.describe("on a phone", () => {
     );
     await expect(page.getByRole("heading", { name: "Continue" })).toHaveCount(0);
     await expect(page.getByLabel("Streak")).toHaveCount(0);
-    await page.goto("/in-progress");
-    await expect(page.getByText("Log in to see the puzzles you have in progress")).toBeVisible();
   });
 });
 
