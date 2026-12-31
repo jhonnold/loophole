@@ -17,8 +17,6 @@ export const AUTH_ENV = {
   // An address gets 3 sign-ups a day, and every test comes from this machine: each sign-up sends an
   // X-Forwarded-For of its own.
   TRUST_PROXY: "true",
-  SMTP_HOST: "127.0.0.1",
-  SMTP_PORT: "1025",
   // Garage's development bucket and key (scripts/garage-init.sh, .env.example).
   S3_ENDPOINT: "http://localhost:3900",
   S3_REGION: "garage",

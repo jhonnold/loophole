@@ -30,14 +30,6 @@ describe("loadConfig", () => {
       drainMs: 60_000,
       publicUrl: "http://localhost:5173",
       trustProxy: false,
-      smtp: {
-        host: "localhost",
-        port: 1025,
-        secure: false,
-        user: undefined,
-        password: undefined,
-        from: "Loophole <no-reply@loophole.localhost>",
-      },
       sessionTtlMs: 30 * 24 * 60 * 60 * 1000,
       dailies: { seedSecret: "loophole-dev-daily-seed-secret", daysAhead: 3, stockMs: 60_000 },
       version: "dev",
@@ -87,39 +79,19 @@ describe("loadConfig", () => {
     });
   });
 
-  test("reads the site, mail and daily settings", () => {
+  test("reads the site and daily settings", () => {
     const config = loadConfig({
       ...S3,
       PUBLIC_URL: "https://loophole.example/",
       TRUST_PROXY: "true",
-      SMTP_HOST: "smtp.example",
-      SMTP_PORT: "465",
-      SMTP_SECURE: "true",
-      SMTP_USER: "user",
-      SMTP_PASSWORD: "pass",
-      MAIL_FROM: "Loophole <hi@loophole.example>",
       DAILY_SEED_SECRET: "a-long-random-production-secret",
       DAILY_DAYS_AHEAD: "5",
     });
     expect(config).toMatchObject({
       publicUrl: "https://loophole.example",
       trustProxy: true,
-      smtp: {
-        host: "smtp.example",
-        port: 465,
-        secure: true,
-        user: "user",
-        password: "pass",
-        from: "Loophole <hi@loophole.example>",
-      },
       dailies: { seedSecret: "a-long-random-production-secret", daysAhead: 5 },
     });
-  });
-
-  test("SMTP_REQUIRE_TLS is optional and reads as a boolean", () => {
-    expect(loadConfig(S3).smtp.requireTls).toBeUndefined();
-    expect(loadConfig({ ...S3, SMTP_REQUIRE_TLS: "false" }).smtp.requireTls).toBe(false);
-    expect(loadConfig({ ...S3, SMTP_REQUIRE_TLS: "true" }).smtp.requireTls).toBe(true);
   });
 
   test("refuses the development daily seed secret for a site that isn't on localhost", () => {
@@ -142,13 +114,7 @@ describe("loadConfig", () => {
     } catch (err) {
       message = (err as Error).message;
     }
-    for (const name of [
-      "DAILY_SEED_SECRET",
-      "S3_ACCESS_KEY_ID",
-      "PUBLIC_URL must be https",
-      "SMTP_HOST",
-      "MAIL_FROM",
-    ]) {
+    for (const name of ["DAILY_SEED_SECRET", "S3_ACCESS_KEY_ID", "PUBLIC_URL must be https"]) {
       expect(message).toContain(name);
     }
   });
@@ -158,8 +124,6 @@ describe("loadConfig", () => {
       ...S3,
       PUBLIC_URL: "https://loophole.example",
       DAILY_SEED_SECRET: "a-long-random-production-secret",
-      SMTP_HOST: "smtp.example",
-      MAIL_FROM: "Loophole <hi@loophole.example>",
     });
     expect(config.publicUrl).toBe("https://loophole.example");
   });

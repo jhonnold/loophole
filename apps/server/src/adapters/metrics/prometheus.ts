@@ -25,12 +25,11 @@ export function createRegistry(version: string): Registry {
   return registry;
 }
 
-/** The API's counters. Mail failures and rate-limiter evictions come from adapter callbacks. */
+/** The API's counters. Rate-limiter evictions come from an adapter callback. */
 export class PrometheusApiMetrics implements ApiMetrics, PhotoImportMetrics {
   readonly #requests: Counter<"method" | "route" | "status">;
   readonly #duration: Histogram<"method" | "route">;
   readonly #authFailures: Counter<"reason">;
-  readonly #mailFailures: Counter;
   readonly #evictions: Counter;
   readonly #photoReads: Counter<"outcome">;
 
@@ -55,11 +54,6 @@ export class PrometheusApiMetrics implements ApiMetrics, PhotoImportMetrics {
       labelNames: ["reason"],
       registers,
     });
-    this.#mailFailures = new Counter({
-      name: "loophole_mail_failures_total",
-      help: "Mails (verification, password reset) that could not be sent.",
-      registers,
-    });
     this.#evictions = new Counter({
       name: "loophole_rate_limit_evictions_total",
       help: "Rate-limit counters dropped because too many clients were being counted (a flood).",
@@ -80,10 +74,6 @@ export class PrometheusApiMetrics implements ApiMetrics, PhotoImportMetrics {
 
   authFailure(reason: AuthFailure): void {
     this.#authFailures.inc({ reason });
-  }
-
-  mailFailure(): void {
-    this.#mailFailures.inc();
   }
 
   rateLimitEviction(): void {

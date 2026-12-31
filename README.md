@@ -48,7 +48,7 @@ They include accessibility checks (axe-core's WCAG 2.2 A and AA rules, contrast 
 
 ### Local services
 
-Start Garage (S3-compatible blob storage) and Mailpit (catches outgoing mail), then bootstrap Garage's bucket and key:
+Start Garage (S3-compatible blob storage), then bootstrap its bucket and key:
 
 ```sh
 docker compose up -d
@@ -61,8 +61,6 @@ The init script is safe to run again. To pick up the dev settings, copy `.env.ex
 |---|---|---|
 | Garage S3 API | http://localhost:3900 | Region `garage`, bucket `loophole-dev`; credentials in `.env.example` |
 | Garage admin API | http://localhost:3903 | `/health`; `/metrics` needs `Authorization: Bearer loophole-dev-metrics-token` |
-| Mailpit SMTP | localhost:1025 | No auth |
-| Mailpit web UI | http://localhost:8025 | Shows captured mail (Loophole sends none now) |
 
 All of these credentials are for local development only. `docker compose down` stops the services. `docker compose down -v` also deletes their data, so run the init script again afterwards.
 
@@ -140,7 +138,7 @@ Ranked attempts need a logged-in player: `POST /api/users/<user id>/attempts/<pu
 
 Loophole runs as one Docker image with two commands, the API (which also serves the built web app) and the worker, next to Garage, all on one host with `compose.prod.yml`. Hosting is up to you (PRD §14); the host needs Docker with Compose and a TLS reverse proxy such as Caddy or nginx. Every push to main also publishes the image as `ghcr.io/jhonnold/loophole:<short sha>` (and `:main`), for a deployment that pulls a pinned image instead of building one: set `image:` to that tag and drop `build:`.
 
-1. Copy `.env.production.example` to `.env.production` and `.env.garage.example` to `.env.garage`, and fill in every value: in the first, the https `PUBLIC_URL`, a random `DAILY_SEED_SECRET`, your SMTP server and a Garage key of your own for the app; in the second, Garage's own secrets (each file says how to make its values). Only the API and the worker read `.env.production`, and only Garage reads `.env.garage`. The API and the worker refuse to start with development values (the development daily secret, Garage's development key, an http `PUBLIC_URL`, no `SMTP_HOST`, the development `MAIL_FROM`). For a mail relay inside the Docker network that doesn't offer STARTTLS (such as a `mailpit` service), set `SMTP_REQUIRE_TLS=false`.
+1. Copy `.env.production.example` to `.env.production` and `.env.garage.example` to `.env.garage`, and fill in every value: in the first, the https `PUBLIC_URL`, a random `DAILY_SEED_SECRET` and a Garage key of your own for the app; in the second, Garage's own secrets (each file says how to make its values). Only the API and the worker read `.env.production`, and only Garage reads `.env.garage`. The API and the worker refuse to start with development values (the development daily secret, Garage's development key, an http `PUBLIC_URL`).
 2. Build the image and start Garage, then create its layout, the app's key and bucket:
 
    ```sh
@@ -172,7 +170,6 @@ The API and the worker each serve Prometheus metrics on a port of their own, off
 | `loophole_http_requests_total{method,route,status}` | API | Answered requests by route template (`/api/puzzles/:id`), so 429s show rate limiting |
 | `loophole_http_request_duration_seconds{method,route}` | API | Time to answer |
 | `loophole_auth_failures_total{reason}` | API | Refused logins, sign-ups by bots, reset links and cross-site requests |
-| `loophole_mail_failures_total` | API | Mails that could not be sent |
 | `loophole_rate_limit_evictions_total` | API | Rate-limit counters dropped during a flood of new clients |
 | `loophole_photo_reads_total{outcome}` | API | Requests to read a puzzle photo: `read`, `not-found`, `sideways`, `wrong-size`, `failed`, `unavailable`, `cancelled` by the player, and `limited` or `busy` for those refused before anything was paid for |
 | `loophole_jobs_finished_total{kind,status}`, `loophole_job_duration_seconds{kind,status}` | worker | Jobs whose end this worker stored (done, failed, timeout) and how long they ran; a job taken back by recovery is counted when it is run again |
@@ -183,7 +180,7 @@ The API and the worker each serve Prometheus metrics on a port of their own, off
 | `loophole_submissions{verdict}` | worker | Decided player submissions by verdict (PRD §10: the share rejected as `unknown`) |
 | `loophole_build_info{version,runtime}` | both | Which build is running |
 
-Both also export the standard process metrics (CPU, memory, event loop). `ops/prometheus.yml` is a sample scrape config for a Prometheus on the same host and `ops/alerts.yml` has example alerts (a target down, today's daily missing or the stock low, daily generations failing, mail failing, job timeouts, jobs lost on their last attempt, a queue backlog, server errors, rate-limit floods, many auth failures). Dashboards are left to you. Admins also see a summary at `/admin`: the database and Garage checks with their errors, the job queue, the daily stock, recent failed jobs and the versions.
+Both also export the standard process metrics (CPU, memory, event loop). `ops/prometheus.yml` is a sample scrape config for a Prometheus on the same host and `ops/alerts.yml` has example alerts (a target down, today's daily missing or the stock low, daily generations failing, job timeouts, jobs lost on their last attempt, a queue backlog, server errors, rate-limit floods, many auth failures). Dashboards are left to you. Admins also see a summary at `/admin`: the database and Garage checks with their errors, the job queue, the daily stock, recent failed jobs and the versions.
 
 ## Backups
 
