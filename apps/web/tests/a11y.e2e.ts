@@ -30,6 +30,21 @@ const SCREENS: Screen[] = [
     mock: (p) => mockDailyApi(p, { user: true, progressList: inProgressList() }),
   },
   {
+    name: "home, an earlier day",
+    path: "/?day=2026-12-29",
+    mock: (p) =>
+      mockDailyApi(p, {
+        user: true,
+        day: { current: "2026-12-30" },
+        week: {
+          "2026-12-28/5": { attempt: FINISHED },
+          "2026-12-29/10": {
+            progress: { solved: true, elapsedMs: 310_000, edges: "0".repeat(220), late: true },
+          },
+        },
+      }),
+  },
+  {
     name: "puzzles, guest",
     path: "/puzzles",
     mock: async (p) => {

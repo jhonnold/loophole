@@ -75,11 +75,9 @@ export interface MockOptions {
   readonly progress?: string;
   /** What finishing the attempt answers. */
   readonly finished?: Schemas["Attempt"];
-  /** The player has today's 5×5 unfinished, so it is listed under "Continue". */
-  readonly inProgress?: boolean;
   /**
-   * The account's unsolved puzzles, newest first, in place of today's 5×5 (`inProgress`). The list
-   * is live: DELETE on a puzzle's progress takes it out.
+   * The account's unsolved puzzles, newest first. The list is live: DELETE on a puzzle's progress
+   * takes it out.
    */
   readonly progressList?: Schemas["ProgressSummary"][];
   /** The day the daily API serves; a test changes `current` to make the next day's set come out. */
@@ -128,11 +126,6 @@ export function inProgressList(): Schemas["ProgressSummary"][] {
   ];
 }
 
-/** The UTC day after `day` (`YYYY-MM-DD`). */
-export function dayAfter(day: string): string {
-  return new Date(Date.parse(`${day}T00:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10);
-}
-
 /** The daily level of each weekday, Monday first (PRD FR-22). */
 const LEVELS = ["easy", "easy", "medium", "medium", "medium", "hard", "hard"] as const;
 
@@ -179,7 +172,7 @@ export async function mockDailyApi(page: Page, options: MockOptions = {}) {
     json(route, {
       day: served.current,
       live: !ended,
-      nextAt: `${dayAfter(served.current)}T00:00:00.000Z`,
+      nextAt: `${addDays(served.current, 1)}T00:00:00.000Z`,
       puzzles: [
         { size: 5, level: "hard", puzzleId: DAILY_ID },
         { size: 10, level: "hard", puzzleId: null },
@@ -248,25 +241,7 @@ export async function mockDailyApi(page: Page, options: MockOptions = {}) {
     current = options.finished ?? attempt({ status: "finished", ranked: true, rank: 1 });
     return json(route, { attempt: current });
   });
-  const unsolved: Schemas["ProgressSummary"][] =
-    options.progressList ??
-    (options.inProgress
-      ? [
-          {
-            puzzleId: DAILY_ID,
-            width: 5,
-            height: 5,
-            clues: tiny5?.wire.clues ?? "",
-            edges: "0".repeat(60),
-            source: "generated",
-            level: "hard",
-            daily: { day: TODAY, size: 5 },
-            elapsedMs: 30_000,
-            assisted: false,
-            updatedAt: new Date().toISOString(),
-          },
-        ]
-      : []);
+  const unsolved = options.progressList ?? [];
   await page.route("**/api/users/u1/progress*", (route) => {
     const query = new URL(route.request().url()).searchParams;
     const offset = Number(query.get("offset") ?? 0);

@@ -180,57 +180,6 @@ export function pageStatus({ puzzle, live, guest, saved, sinceMs = 0 }: PageInpu
   };
 }
 
-/** A daily cover's status line (Home artboard). */
-export interface CoverStatus {
-  readonly kind: "solved" | "playing" | "new" | "missing";
-  readonly text: string;
-}
-
-export interface CoverInput {
-  /** False while the server hasn't generated the puzzle. */
-  readonly ready: boolean;
-  /** The player's ranked attempt, if any. */
-  readonly attempt?: Attempt;
-  /** Progress saved on this device or account, for play outside a ranked attempt. */
-  readonly progress?: { readonly solved: boolean; readonly elapsedMs: number } | null;
-}
-
-export function coverStatus({ ready, attempt, progress }: CoverInput): CoverStatus {
-  if (!ready) return { kind: "missing", text: "Not ready yet" };
-  if (attempt?.status === "finished") {
-    return { kind: "solved", text: `Solved · ${formatClock(attempt.elapsedMs)}` };
-  }
-  if (attempt?.status === "playing") return { kind: "playing", text: "In progress · ranked" };
-  if (progress?.solved)
-    return { kind: "solved", text: `Solved · ${formatClock(progress.elapsedMs)}` };
-  if (progress)
-    return { kind: "playing", text: `In progress · ${formatClock(progress.elapsedMs)}` };
-  return { kind: "new", text: "New · not started" };
-}
-
-/**
- * Home's button under the covers (HomeV2 artboards): "Resume" the first daily in progress, else
- * "Start" the first one ready and not solved yet, smallest first; null when there is none.
- */
-export function nextDaily(
-  covers: readonly { readonly size: number; readonly puzzleId: string | null }[],
-  statuses: Readonly<Record<number, CoverStatus | undefined>>,
-): { readonly size: number; readonly verb: "Resume" | "Start" } | null {
-  const ready = covers.filter((c) => c.puzzleId !== null);
-  const playing = ready.find((c) => statuses[c.size]?.kind === "playing");
-  if (playing !== undefined) return { size: playing.size, verb: "Resume" };
-  const fresh = ready.find((c) => statuses[c.size]?.kind !== "solved");
-  return fresh === undefined ? null : { size: fresh.size, verb: "Start" };
-}
-
-/** The note beside Home's Daily heading: "All hard · same for everyone" when the levels agree. */
-export function dailyNote(levels: readonly string[]): string {
-  const [first] = levels;
-  return first !== undefined && levels.every((l) => l === first)
-    ? `All ${first} · same for everyone`
-    : "Same for everyone";
-}
-
 /** The share text for a finished daily (Solved artboard's share button). */
 export function shareText(name: string, size: number, dayLabel: string, attempt: Attempt): string {
   const place = attempt.rank === null ? "" : ` · #${attempt.rank}`;

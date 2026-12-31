@@ -46,11 +46,11 @@ async function p95Load(browser: Browser, path: string, ready: (page: Page) => Pr
 test.describe("@perf time to first interaction (PRD §10)", () => {
   test("the home page takes a tap within 2 s", async ({ browser }) => {
     const { times, p95 } = await p95Load(browser, "/", async (page) => {
-      await expect(page.getByRole("heading", { name: "New puzzle 練習" })).toBeVisible({
+      await expect(page.getByRole("heading", { name: "Dailies" })).toBeVisible({
         timeout: 15_000,
       });
-      // Settled, not just drawn: the session and today's set have answered and the Latin fonts are
-      // in place, so nothing above the covers moves under a tap (DECISIONS, "Time to first interaction").
+      // Settled, not just drawn: the session and the week have answered and the Latin fonts are
+      // in place, so nothing above the book moves under a tap (DECISIONS, "Time to first interaction").
       await expect(page.getByRole("link", { name: "Log in" })).toBeVisible({ timeout: 15_000 });
       await expect(page.locator("[aria-busy=true]")).toHaveCount(0, { timeout: 15_000 });
       await page.evaluate(() => document.fonts.ready);

@@ -133,7 +133,7 @@ test.describe("blocked browser storage (FR-21)", () => {
     await page.goto("/play/small-7");
     await expect(board(page)).toHaveAttribute("tabindex", "0");
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Today's puzzles" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dailies" })).toBeVisible();
     await page.goto("/settings");
     await expect(page.getByRole("button", { name: "夜 Night" })).toBeVisible();
     await expect(page.getByRole("switch", { name: "Cross full dots" })).toHaveAttribute(

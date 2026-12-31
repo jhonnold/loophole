@@ -1,27 +1,11 @@
 import type { Schemas } from "@loophole/api-client";
-import { dailyPath, shortDay, sizeName } from "../daily/days.ts";
+import { dailyPath, shortDay } from "../daily/days.ts";
 import { formatClock } from "../game/timer.ts";
-import { levelName } from "./source.ts";
 
-// Words for puzzles in lists (Home's Continue, and Puzzles).
+// Words and links for puzzles in lists (Today's desk, and Puzzles).
 
 type ProgressSummary = Schemas["ProgressSummary"];
 type LibraryEntry = Schemas["PuzzleSummary"];
-
-/**
- * A saved puzzle's name in Continue: "Daily · 28 Nov · Small 7×7" for a daily,
- * "Player-made · Medium 12×12" for a player's puzzle, otherwise "Practice · Hard 10×10".
- */
-export function progressLabel(p: ProgressSummary): string {
-  const dims = `${p.width}×${p.height}`;
-  if (p.daily !== null) {
-    const name = sizeName(p.daily.size);
-    const size = name === `${p.daily.size}×${p.daily.size}` ? dims : `${name} ${dims}`;
-    return `Daily · ${shortDay(p.daily.day)} · ${size}`;
-  }
-  const kind = p.source === "submitted" ? "Player-made" : "Practice";
-  return `${kind} · ${levelName(p.level)} ${dims}`;
-}
 
 /** Where a puzzle is played: a daily on its own page, anything else on the play page. */
 export function puzzleHref(id: string, daily: ProgressSummary["daily"]): string {

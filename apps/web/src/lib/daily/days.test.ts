@@ -7,7 +7,6 @@ import {
   dailyPath,
   dailyRefreshDue,
   dailySubtitle,
-  dayHeading,
   msToNextDay,
   shortDay,
   sizeName,
@@ -15,7 +14,6 @@ import {
   utcDay,
   weekday,
   weekdayDate,
-  weekdayLetter,
 } from "./days.ts";
 
 describe("daily names and dates", () => {
@@ -66,10 +64,7 @@ describe("daily names and dates", () => {
     expect(weekday("2026-12-31", true)).toBe("Thu");
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
-    expect(dayHeading("2026-10-25")).toBe("日曜日 · Sunday 25 October");
     expect(shortDay("2026-10-25")).toBe("25 Oct");
-    expect(weekdayLetter("2026-10-19")).toBe("M");
-    expect(weekdayLetter("2026-10-25")).toBe("S");
     expect(dailySubtitle("2026-10-25", true)).toBe("Daily · 25 Oct · 今日の問題");
     expect(dailySubtitle("2026-10-24", false)).toBe("Daily · 24 Oct");
     expect(dailyPath("2026-10-25", 7)).toBe("/daily/2026-10-25/7");

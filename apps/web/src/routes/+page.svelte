@@ -1,110 +1,172 @@
 <script lang="ts">
-  import { createGrid, RULE_IDS } from "@loophole/core";
-  import { onMount } from "svelte";
+  import { serializePuzzle } from "@loophole/core";
+  import { onMount, untrack } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { auth } from "$lib/auth/index.ts";
-  import BookCover from "$lib/components/BookCover.svelte";
+  import Book from "$lib/components/Book.svelte";
+  import DailyPage from "$lib/components/DailyPage.svelte";
+  import DayMark from "$lib/components/DayMark.svelte";
+  import Desk from "$lib/components/Desk.svelte";
+  import FirstTime from "$lib/components/FirstTime.svelte";
   import GuestImport from "$lib/components/GuestImport.svelte";
-  import NewPuzzle from "$lib/components/NewPuzzle.svelte";
-  import ProgressList from "$lib/components/ProgressList.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
-  import StreakCard from "$lib/components/StreakCard.svelte";
-  import type { DailySet, DailySummary } from "$lib/daily/api.ts";
-  import {
-    countdown,
-    DAILY_SIZES,
-    dailyPath,
-    dailyRefreshDue,
-    dayHeading,
-    msToNextDay,
-    sizeName,
-    utcDay,
-  } from "$lib/daily/days.ts";
+  import StreakLine from "$lib/components/StreakLine.svelte";
+  import type { DailySummary, DailyWeek } from "$lib/daily/api.ts";
+  import { type BoardSources, withBoards } from "$lib/daily/boards.ts";
+  import { dailyRefreshDue, weekday, weekdayDate } from "$lib/daily/days.ts";
   import { daily } from "$lib/daily/index.ts";
-  import { type CoverStatus, coverStatus, dailyNote, nextDaily } from "$lib/daily/view.ts";
+  import { pageStatus, type SavedBoard } from "$lib/daily/view.ts";
+  import { bookPath, dayToOpen, hasPage, neighbours, tabLabel, todaysPuzzles } from "$lib/daily/week.ts";
+  import { levelName, puzzleSource } from "$lib/puzzles/index.ts";
   import { dropProgress, inProgress, localProgress, type ProgressPage } from "$lib/sync/index.ts";
 
-  /** How many unsolved puzzles Continue shows; the rest are on Puzzles. */
-  const CONTINUE_ROWS = 3;
+  /** How many unsolved puzzles lie on the desk; the rest are on Puzzles. */
+  const DESK_PUZZLES = 7;
 
-  // Home v2 (HomeV2, HomeV2Guest and HomeV2Desktop artboards): one column on phones, two from
-  // 900px, with the streak, Continue and Techniques (or a guest's cards) on the right.
+  // The book of dailies (PhoneToday, PhoneGuest and WideToday artboards, PRD FR-22): a page per
+  // day, or a spread from 900px, with the week's days as tabs. The open day is in the address.
   const wide = new MediaQuery("min-width: 900px");
-
-  // A logged-in player's unsolved puzzles from the server, so they can carry on from any device.
-  let continuing: ProgressPage | null = $state(null);
-  // Today's daily puzzles: undefined while loading, null when the server can't be reached.
-  let today = $state<DailySet | null | undefined>(undefined);
-  let summary: DailySummary | null = $state(null);
-  let dailyStatuses: Record<number, CoverStatus> = $state({});
-  let now = $state(Date.now());
-  // When the daily set was last asked for (ms), so the rollover retries are spaced out.
-  let fetchedAt = 0;
-
-  const day = $derived(today?.day ?? utcDay(now));
-  const dailyCovers: { size: number; puzzleId: string | null }[] = $derived(
-    today?.puzzles ?? DAILY_SIZES.map((size) => ({ size, puzzleId: null })),
-  );
-  const msLeft = $derived(today ? Math.max(0, Date.parse(today.nextAt) - now) : msToNextDay(now));
-  const next = $derived(today ? nextDaily(today.puzzles, dailyStatuses) : null);
   const guest = $derived($auth.status === "guest");
+  const asked = $derived(page.url.searchParams.get("day"));
 
-  // The day's set doesn't depend on who is logged in, so it's asked for as soon as the page mounts.
-  async function refreshDaily() {
-    fetchedAt = Date.now();
-    today = await daily.day();
-    await refreshCovers();
+  // The week that is open: undefined at first, null when the server can't be reached. It stays up
+  // while another week loads.
+  let week = $state.raw<DailyWeek | null | undefined>(undefined);
+  let open = $state("");
+  let loading = $state(true);
+  let loads = 0;
+  // The player's boards by puzzle id: this device's copy, else the account's.
+  let saves = $state.raw<Record<string, SavedBoard>>({});
+  let summary = $state.raw<DailySummary | null>(null);
+  let desk = $state.raw<ProgressPage | null>(null);
+  let now = $state(Date.now());
+  // When the week was last asked for, and when it last came (ms).
+  let askedAt = 0;
+  let loadedAt = $state(0);
+
+  const sources: BoardSources = {
+    local: localProgress,
+    clues: async (id) => {
+      const entry = await puzzleSource.get(id);
+      return entry && serializePuzzle(entry.puzzle).clues;
+    },
+    guest: () => guest,
+  };
+
+  const turnTo = (path: string) =>
+    void goto(path, { replaceState: true, keepFocus: true, noScroll: true });
+
+  /** Opens `?day=`, asking for its week when it isn't the one that is open. */
+  function show(day: string | null) {
+    const to = week ? dayToOpen(week, day) : { kind: "load" as const };
+    if (to.kind === "load") return void load(day);
+    // A week still on its way was for a day that is no longer asked for.
+    loads++;
+    loading = false;
+    if (to.kind === "open") open = to.day;
+    else if (week) turnTo("/");
   }
 
-  // The streak and the covers' states depend on who is logged in.
-  async function refreshCovers() {
-    const user = $auth.status === "user" ? $auth.user : null;
-    summary = user === null ? null : await daily.summary(user.id);
-    for (const p of today?.puzzles ?? []) {
-      const attempt = summary?.attempts.find((a) => a.puzzleId === p.puzzleId);
-      const progress =
-        p.puzzleId === null ? null : await localProgress(p.puzzleId, createGrid(p.size, p.size));
-      dailyStatuses[p.size] = coverStatus({ ready: p.puzzleId !== null, attempt, progress });
+  async function load(day: string | null) {
+    const token = ++loads;
+    loading = true;
+    askedAt = Date.now();
+    const found = await daily.week(day ?? undefined);
+    const boards = found.ok ? await withBoards(found.value, sources) : null;
+    if (token !== loads) return;
+    loading = false;
+    if (found.ok && boards !== null) {
+      loadedAt = Date.now();
+      ({ week, saves } = boards);
+      show(day);
+    } else if (day !== null && !found.ok && [400, 404].includes(found.status)) {
+      turnTo("/");
+    } else {
+      week = null;
     }
   }
 
-  async function refreshContinue() {
-    continuing = await inProgress(0, CONTINUE_ROWS);
+  async function refreshDesk() {
+    desk = await inProgress(0, DESK_PUZZLES);
   }
 
-  async function remove(puzzleId: string) {
-    if (continuing !== null) {
-      continuing = {
-        items: continuing.items.filter((p) => p.puzzleId !== puzzleId),
-        total: Math.max(0, continuing.total - 1),
-      };
+  async function putAway(puzzleId: string) {
+    if (desk !== null) {
+      desk = { items: desk.items.filter((p) => p.puzzleId !== puzzleId), total: desk.total - 1 };
     }
+    // It may be an earlier daily in the open week.
+    const { [puzzleId]: _, ...rest } = saves;
+    saves = rest;
     await dropProgress(puzzleId);
-    await refreshCovers();
   }
+
+  $effect(() => {
+    const day = asked;
+    untrack(() => show(day));
+  });
 
   onMount(() => {
-    void refreshDaily();
     // New puzzles come out at 00:00 UTC (`nextAt`). The device's clock can run ahead of or behind
     // the server's, so once that time has passed, ask again every 30 s until the server answers
-    // with the new day. It also asks every 30 s while the server is unreachable or a size class
-    // isn't ready yet, so a cover doesn't stay "Not ready yet" after the worker catches up.
+    // with the new day. It also asks every 30 s while the server is unreachable or one of today's
+    // puzzles isn't ready yet.
     const tick = setInterval(() => {
       now = Date.now();
-      if (dailyRefreshDue(today, now) && now - fetchedAt >= 30_000) void refreshDaily();
+      const set = week && { nextAt: week.nextAt, puzzles: todaysPuzzles(week) };
+      if (dailyRefreshDue(set, now) && now - askedAt >= 30_000) void load(asked);
     }, 1000);
     return () => clearInterval(tick);
   });
 
-  // Covers, the streak and Continue depend on who is logged in, so load them once that is known.
+  // The streak and the desk depend on who is logged in, so load them once that is known. The week
+  // does too, but is asked for at once: the server knows who asks.
   let loadedFor: string | null = null;
   $effect(() => {
     if ($auth.status === "loading") return;
-    const who = $auth.status === "user" ? $auth.user.id : "guest";
+    const user = $auth.status === "user" ? $auth.user.id : null;
+    const who = user ?? "guest";
     if (who === loadedFor) return;
+    if (loadedFor !== null) untrack(() => void load(asked));
     loadedFor = who;
-    void refreshCovers();
-    void refreshContinue();
+    summary = null;
+    if (user !== null) void daily.summary(user).then((s) => (summary = s));
+    void refreshDesk();
+  });
+
+  /** A day's puzzles as the book shows them. */
+  function rows(of: DailyWeek, day: DailyWeek["days"][number], sinceMs = 0) {
+    return day.puzzles.map((puzzle) => {
+      const saved = (puzzle.puzzleId === null ? null : saves[puzzle.puzzleId]) ?? null;
+      const live = day.day === of.today;
+      return { puzzle, saved, status: pageStatus({ puzzle, live, guest, saved, sinceMs }) };
+    });
+  }
+
+  const tabs = $derived(
+    (week?.days ?? []).map((d) => {
+      // A guest's tabs have no marks: there is nothing to miss.
+      const marks = week && !guest ? rows(week, d).map((r) => r.status.kind) : [];
+      const ready = week ? hasPage(week, d.day) : false;
+      return { key: d.day, ready, label: tabLabel(d, marks), level: d.level, marks };
+    }),
+  );
+
+  const shown = $derived.by(() => {
+    const day = week?.days.find((d) => d.day === open);
+    if (!week || !day) return null;
+    const puzzles = rows(week, day, Math.max(0, now - loadedAt));
+    // Before 2026-12-30 a day had more than two: the first half goes on the left page.
+    const half = Math.ceil(puzzles.length / 2);
+    return {
+      day: open,
+      level: levelName(day.level),
+      today: week.today,
+      sheets: wide.current ? [puzzles.slice(0, half), puzzles.slice(half)] : [puzzles],
+      msLeft: Math.max(0, Date.parse(week.nextAt) - now),
+      ...neighbours(week, open),
+    };
   });
 </script>
 
@@ -112,365 +174,183 @@
   <title>Loophole</title>
 </svelte:head>
 
-{#snippet chevron()}
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-{/snippet}
-
-{#snippet streak()}
-  {#if $auth.status === "user" && summary !== null}
-    <StreakCard streak={summary.streak} week={summary.week} inline={!wide.current} />
-  {/if}
-{/snippet}
-
-{#snippet heading()}
-  <div class="heading">
-    <span class="date-line"><span class="date">{dayHeading(day)}</span> · <span class="next" role="timer">new puzzles in {countdown(msLeft)}</span></span>
-    <h1>Today's puzzles</h1>
-    {#if !wide.current}{@render streak()}{/if}
+{#snippet sheet(i: number)}
+  <div class="sheet">
+    {#if week === null}
+      {#if i === 0}<p>Daily puzzles need the server, which can't be reached right now.</p>{/if}
+    {:else if shown}
+      {@const { sheets, ...day } = shown}
+      <DailyPage {...day} puzzles={sheets[i] ?? []} part={!wide.current ? "whole" : i === 0 ? "left" : "right"} />
+    {/if}
   </div>
 {/snippet}
-
-{#snippet guestCards()}
-  <p class="card">With an account, your daily solves are ranked and you keep a streak. <a href="/signup">Sign up</a></p>
-  <a class="link-card blue" href="/techniques">
-    <span class="technique-icon" aria-hidden="true"><span></span></span>
-    <span class="link-text"><b>New to Slitherlink?</b><span>The rules, then every technique the hints use, one picture at a time.</span></span>
-    <span class="chevron">{@render chevron()}</span>
-  </a>
-{/snippet}
-
-{#snippet dailySection()}
-  <section class="section" aria-labelledby="daily-h">
-    <div class="section-head">
-      <h2 id="daily-h">Daily <span class="jp">今日の問題</span></h2>
-      {#if today}<span class="soft">{dailyNote(today.puzzles.map((p) => p.level))}</span>{/if}
-    </div>
-    {#if today === null}
-      <p class="card">Daily puzzles need the server, which can't be reached right now.</p>
-    {:else}
-      <!-- Until the set arrives, the covers keep their place, hidden, so nothing below moves. -->
-      <ul class="covers" class:pending={today === undefined} aria-busy={today === undefined} aria-label="Today's daily puzzles">
-        {#each dailyCovers as p (p.size)}
-          <li>
-            <BookCover
-              href={p.puzzleId === null ? null : dailyPath(day, p.size)}
-              width={p.size}
-              height={p.size}
-              name={sizeName(p.size)}
-              status={dailyStatuses[p.size] ?? coverStatus({ ready: p.puzzleId !== null })}
-            />
-          </li>
-        {/each}
-      </ul>
-      {#if next !== null}
-        <a class="cta" href={dailyPath(day, next.size)}>{next.verb} {sizeName(next.size)} · {next.size}×{next.size}{@render chevron()}</a>
-      {/if}
-      <a class="all" href="/standings">Standings</a>
-    {/if}
-  </section>
-{/snippet}
-
-{#snippet continueSection()}
-  {#if $auth.status === "user" && continuing !== null && continuing.items.length > 0}
-    <section class="section" aria-labelledby="continue-h">
-      <div class="section-head">
-        <h2 id="continue-h">Continue</h2>
-        <a class="all" href="/puzzles?status=in-progress">All in progress ({continuing.total})</a>
-      </div>
-      <ProgressList items={continuing.items} from="Continue" onremove={remove} />
-    </section>
-  {/if}
-{/snippet}
-
-{#snippet browse()}
-  <a class="link-card" href="/puzzles">
-    <span class="tints" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
-    <span class="link-text"><b>Browse puzzles</b><span>Built-in, player-made and generated, by size and level.</span></span>
-    <span class="chevron">{@render chevron()}</span>
-  </a>
-{/snippet}
-
-{#snippet techniques()}
-  <a class="link-card blue" href="/techniques">
-    <span class="technique-icon" aria-hidden="true"><span></span></span>
-    <span class="link-text"><b>Techniques</b><span>{RULE_IDS.length} rules the hints use, from the easiest to the hardest.</span></span>
-    <span class="chevron">{@render chevron()}</span>
-  </a>
-{/snippet}
+{#snippet left()}{@render sheet(0)}{/snippet}
+{#snippet right()}{@render sheet(1)}{/snippet}
 
 <SiteHeader broad />
 
-<main class="page" class:wide={wide.current}>
-  <GuestImport dismissible onimported={refreshContinue} />
+<main class="page">
+  <GuestImport
+    dismissible
+    onimported={() => {
+      void refreshDesk();
+      void load(asked);
+    }}
+  />
 
-  {#if wide.current}
-    <div class="column">
-      {@render heading()}
-      {@render dailySection()}
-      <NewPuzzle />
-      {@render browse()}
-    </div>
-    <div class="side">
+  <div class="head">
+    <h1>{wide.current ? "Book of dailies" : "Dailies"}</h1>
+    <a class="link" href="/standings">Standings</a>
+    <div class="streak">
       {#if guest}
-        {@render guestCards()}
-      {:else}
-        {@render streak()}
-        {@render continueSection()}
-        {@render techniques()}
+        <p>Draw one loop. Each number says how many of its sides the loop uses.</p>
+      {:else if summary !== null}
+        <StreakLine streak={summary.streak} week={summary.week} wide={wide.current} />
       {/if}
     </div>
-  {:else}
-    {@render heading()}
-    {#if guest}{@render guestCards()}{/if}
-    {@render dailySection()}
-    {@render continueSection()}
-    <NewPuzzle />
-    {@render browse()}
-    {#if !guest}{@render techniques()}{/if}
+  </div>
+
+  <div aria-busy={loading}>
+    <Book
+      label="Book of dailies"
+      pages={wide.current ? [left, right] : [left]}
+      {tabs}
+      tabsLabel="Days this week"
+      {open}
+      onopen={(day) => week && turnTo(bookPath(day, week.today))}
+      side="right"
+      wide={wide.current}
+    >
+      {#snippet tab(t)}
+        <b>{wide.current ? weekdayDate(t.key, true) : weekday(t.key, true)}</b>
+        {#if wide.current}<span class="tab-level">{levelName(t.level)}</span>{/if}
+        {#if t.marks.length > 0}
+          <!-- The narrow tabs have room for two marks a row. -->
+          <span class="marks">{#each t.marks as kind, i (i)}<DayMark {kind} size={wide.current ? 22 : 16} />{/each}</span>
+        {/if}
+      {/snippet}
+    </Book>
+  </div>
+
+  {#if guest}
+    <FirstTime />
+  {:else if desk !== null && desk.items.length > 0}
+    <Desk page={desk} onputaway={putAway} />
   {/if}
 </main>
 
 <style>
   .page {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 16px 16px calc(28px + env(safe-area-inset-bottom));
-    display: flex;
-    flex-direction: column;
-    gap: 22px;
-  }
-
-  /* HomeV2Desktop artboard: the day's puzzles on the left, the player's own things on the right. */
-  .page.wide {
     max-width: 1200px;
-    padding: 24px 24px 40px;
-    flex-direction: row;
+    margin: 0 auto;
+    padding: 12px 16px calc(18px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .page > :global(.offer) {
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .head {
+    display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 28px 40px;
-  }
-
-  .wide > :global(.offer) {
-    flex: 1 1 100%;
-  }
-
-  .column {
-    flex: 999 1 560px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-  }
-
-  .side {
-    flex: 1 1 320px;
-    max-width: 380px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-  }
-
-  .heading {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .date-line {
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--ink-soft);
-  }
-
-  .next {
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 24px;
   }
 
   h1 {
     margin: 0;
     font-family: var(--font-display);
     font-weight: 900;
-    font-size: 30px;
-    line-height: 1.15;
+    font-size: 28px;
+    line-height: 1.1;
   }
 
-  .wide h1 {
-    font-size: 34px;
+  /* Its room is kept while the streak loads. */
+  .streak {
+    flex: 1 0 100%;
+    min-height: 21px;
   }
 
-  h2 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-weight: 900;
-    font-size: 20px;
-  }
-
-  .jp {
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--ink-soft);
-  }
-
-  .section {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .section-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .soft {
-    font-size: 13px;
-    color: var(--ink-soft);
-  }
-
-  .all {
-    font-size: 14px;
+  .link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 15px;
     font-weight: 700;
     color: var(--ai);
+    text-decoration: underline;
   }
 
-  .card {
-    margin: 0;
-    padding: 10px 14px;
-    background: var(--sheet);
-    border: 2px solid var(--ink);
-    border-radius: 6px;
-    font-size: 14px;
-    line-height: 1.5;
-  }
-
-  .card a {
-    font-weight: 700;
-    color: var(--ai);
-  }
-
-  .covers {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .covers.pending {
-    visibility: hidden;
-  }
-
-  .cta {
-    height: 52px;
-    border-radius: 999px;
-    background: var(--ink);
-    color: var(--on-ink);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    font-size: 16px;
-    font-weight: 700;
-  }
-
-  .cta:hover {
-    color: var(--on-ink);
-  }
-
-  .link-card {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 12px 14px;
-    border-radius: 10px;
-    background: var(--sheet);
-    border: 2px solid var(--ink);
-  }
-
-  .link-card.blue {
-    border-color: var(--ai);
-  }
-
-  .link-text {
+  .sheet {
     flex: 1 1 auto;
+    min-height: 428px;
+    padding: 14px 12px 4px;
     display: flex;
     flex-direction: column;
+    gap: 14px;
+  }
+
+  b {
+    font-size: 13px;
+  }
+
+  .tab-level {
+    font-size: 13px;
+  }
+
+  .marks {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 2px;
   }
 
-  .link-text b {
-    font-family: var(--font-display);
-    font-weight: 900;
-    font-size: 17px;
-  }
+  @media (min-width: 900px) {
+    .page {
+      padding: 22px 24px 28px;
+      gap: 26px;
+    }
 
-  .link-text span {
-    font-size: 14px;
-    line-height: 1.4;
-    color: var(--ink-soft);
-  }
+    .head {
+      margin-bottom: -10px;
+    }
 
-  .chevron {
-    flex: 0 0 auto;
-    display: flex;
-  }
+    h1 {
+      flex: 1 1 auto;
+      font-size: 36px;
+    }
 
-  .blue .chevron {
-    color: var(--ai);
-  }
+    .streak {
+      flex: 0 1 auto;
+      order: 1;
+    }
 
-  /* The four cover tints, the same in both themes. */
-  .tints {
-    flex: 0 0 auto;
-    display: grid;
-    grid-template-columns: repeat(2, 18px);
-    gap: 4px;
-  }
+    .head .link {
+      order: 2;
+    }
 
-  .tints span {
-    height: 18px;
-    border-radius: 3px;
-  }
+    .sheet {
+      min-height: 602px;
+      padding: 22px 32px 14px;
+      gap: 18px;
+    }
 
-  .tints span:nth-child(1) {
-    background: #f2c4ce;
-  }
+    b {
+      font-size: 16px;
+    }
 
-  .tints span:nth-child(2) {
-    background: #e8dfc4;
-  }
-
-  .tints span:nth-child(3) {
-    background: #c8dae6;
-  }
-
-  .tints span:nth-child(4) {
-    background: #d5e3c2;
-  }
-
-  /* A cell with three sides drawn, the shu one closing the loop. */
-  .technique-icon {
-    position: relative;
-    flex: 0 0 auto;
-    width: 44px;
-    height: 44px;
-    border-radius: 6px;
-    background: var(--ground);
-  }
-
-  .technique-icon span {
-    position: absolute;
-    left: 10px;
-    top: 10px;
-    width: 24px;
-    height: 24px;
-    border: 3px solid var(--ink);
-    border-left-color: var(--shu);
-    border-radius: 2px;
+    .marks {
+      justify-content: flex-start;
+    }
   }
 </style>
