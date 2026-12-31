@@ -76,6 +76,8 @@ Colours that must be told apart also differ in lightness or shape, not just hue.
 | Errors, seals, the logo's closing stroke | Shu 朱 `#C23B22` | `#F2785E` |
 | Hints, keyboard focus | Ai 藍 `#2E4C8A` | `#8FB1F0` |
 | Solved inside wash | `#F8E1E6` | — |
+| A book's closed tabs | `#E8DFC4` | `#2C3850` |
+| The band across an unopened daily, its text `#FFFDF8` in both themes | `#23355E` | `#2E4C8A` |
 | Hint and shade: inside the loop | Kohaku (ochre) `rgb(201 138 30 / 0.3)` | `rgb(232 176 82 / 0.26)` |
 | Hint and shade: outside the loop (hatched, `rgb(30 28 25 / 0.35)` / `rgb(236 228 211 / 0.35)`) | Nezumi (slate) `rgb(92 104 122 / 0.2)` | `rgb(167 175 191 / 0.16)` |
 | Hint: sides known only relative to each other (the second hatched the other way) | Ai `rgb(46 76 138 / 0.16)` | `rgb(143 177 240 / 0.2)` |
