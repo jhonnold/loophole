@@ -3,6 +3,8 @@ import type { Level } from "@loophole/core";
 import { failureMessage } from "../auth/auth.ts";
 
 export type DailySet = Schemas["DailySet"];
+export type DailyWeek = Schemas["DailyWeek"];
+export type WeekPuzzle = Schemas["WeekPuzzle"];
 export type DailySummary = Schemas["DailySummary"];
 export type Attempt = Schemas["Attempt"];
 export type Leaderboard = Schemas["Leaderboard"];
@@ -58,6 +60,17 @@ export function createDailyApi(client: ApiClient) {
       run(
         () => client.GET("/api/daily", { params: { query: { day } } }),
         (data: DailySet) => data,
+      ),
+
+    /**
+     * The week with `day` in it (today by default) as whoever is logged in sees it, or why not, as
+     * for `dayResult`.
+     */
+    week: (day?: string) =>
+      run(
+        () =>
+          client.GET("/api/daily/week", { params: { query: day === undefined ? {} : { day } } }),
+        (data: DailyWeek) => data,
       ),
 
     summary: (userId: string) =>
