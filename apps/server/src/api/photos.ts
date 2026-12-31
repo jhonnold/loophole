@@ -1,5 +1,5 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
-import type { Context, MiddlewareHandler } from "hono";
+import type { Context } from "hono";
 import { PHOTO_MAX_CELLS, type PhotoImportManager } from "../managers/photo-import-manager.ts";
 import type { SessionManager } from "../managers/session-manager.ts";
 import { problem, problemResponse } from "./problem.ts";
@@ -116,24 +116,13 @@ export function registerPhotoRoutes(app: OpenAPIHono, deps: PhotoRouteDeps): voi
     const notJpeg = () =>
       problem(c, 415, "Not a JPEG", { detail: "Send the photo as a JPEG image." });
     if (!isJpegType(c.req.header("Content-Type"))) return notJpeg();
-    const jpeg = new Uint8Array(await c.req.arrayBuffer());
+    const jpeg = new Uint8Array(await photoImport.receive(user.id, () => c.req.arrayBuffer()));
     if (!isJpeg(jpeg)) return notJpeg();
     // Aborted when the player cancels or leaves, which stops the paid call too.
     const puzzle = await photoImport.read(user.id, jpeg, width, height, c.req.raw.signal);
     return c.json({ clues: puzzle.clues, unreadable: [...puzzle.unreadable] }, 200);
   });
 }
-
-/**
- * Refuses a photo without a `Content-Length`. The body limit would have to take in all of one to
- * measure it, before anything else is checked. Browsers always send it.
- */
-export const requireLength: MiddlewareHandler = async (c, next) => {
-  const { headers, body } = c.req.raw;
-  const measured = headers.has("Content-Length") && !headers.has("Transfer-Encoding");
-  if (body !== null && !measured) return problem(c, 411, "Length required");
-  return next();
-};
 
 function isJpegType(contentType: string | undefined): boolean {
   return contentType?.split(";")[0].trim().toLowerCase() === "image/jpeg";

@@ -192,6 +192,30 @@ describe("POST /api/puzzle-photos", () => {
     expect(reader.reads).toHaveLength(50);
   });
 
+  test("a player sends one photo at a time, and may send another once that ends", async () => {
+    const { app, reader, logIn, send, check } = setup();
+    const ann = await logIn("ann");
+    let arrive: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const sending = app.request("/api/puzzle-photos?width=2&height=2", {
+      method: "POST",
+      headers: { "Content-Type": "image/jpeg", "Content-Length": "9", Cookie: ann },
+      body: new ReadableStream({
+        start: (controller) => {
+          arrive = controller;
+        },
+      }),
+    });
+    await Bun.sleep(5);
+    for (const res of [await send(ann), await check(ann)]) {
+      expect(await detail(res, 429)).toContain("still being read");
+    }
+    expect((await send(await logIn("ben"))).status).toBe(200);
+    arrive?.error(new Error("The player left"));
+    await sending;
+    expect((await send(ann)).status).toBe(200);
+    expect(reader.reads).toHaveLength(10);
+  });
+
   test("asking first is for logged-in players, and counts nothing", async () => {
     const { logIn, send, check } = setup();
     await detail(await check(null), 401);

@@ -9,13 +9,19 @@
 name: loophole-prod
 
 # Every container: a read-only file system but for its volumes (and /tmp, in memory, for the app),
-# no Linux capabilities and no way to gain any, and a cap on processes. The memory limits are well
-# above what the internal site used in a month: 136 MB for the API, 598 MB for the worker.
+# no Linux capabilities and no way to gain any, and caps on processes and logs. The memory limits
+# are well above what the internal site used in a month: 136 MB for the API, 598 MB for the worker.
 x-hardened: &hardened
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
   pids_limit: 256
+  # Docker keeps a container's log for as long as the container lives, unless told otherwise.
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
 
 x-app: &app
   <<: *hardened

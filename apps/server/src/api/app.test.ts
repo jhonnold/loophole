@@ -688,10 +688,29 @@ describe("other paths", () => {
         "/%2eenv",
         "/%00",
         "/play/a%00b",
+        `/${"a".repeat(5000)}`,
         "/_app/immutable/gone.js",
       ];
       for (const path of missing) await expectProblem(await app.request(path), 404);
     });
+  });
+
+  test("long paths of dots don't hold up the API", async () => {
+    await withWebDir(async (webDir) => {
+      const { app } = setup({ webDir });
+      const start = performance.now();
+      for (let i = 0; i < 20; i++) await app.request(`/a${".".repeat(15_500)}//b`);
+      expect(performance.now() - start).toBeLessThan(200);
+    });
+  });
+
+  test("an API body sent in chunks is refused before it is read", async () => {
+    const res = await setup().app.request("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Transfer-Encoding": "chunked" },
+      body: new ReadableStream(), // whose bytes never come
+    });
+    await expectProblem(res, 411);
   });
 
   test("browsers keep the files named by their content, and ask again for the page", async () => {
