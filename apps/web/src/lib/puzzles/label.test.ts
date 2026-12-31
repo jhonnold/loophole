@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Schemas } from "@loophole/api-client";
-import { libraryStatus, progressHref, progressLabel, sourceLine } from "./label.ts";
+import { libraryStatus, progressLabel, puzzleHref, sourceLine } from "./label.ts";
 
 const saved = (changes: Partial<Schemas["ProgressSummary"]> = {}): Schemas["ProgressSummary"] => ({
   puzzleId: "p1",
@@ -19,11 +19,13 @@ const entry = (changes: Partial<Schemas["PuzzleSummary"]> = {}): Schemas["Puzzle
   id: "p1",
   width: 12,
   height: 12,
+  clues: ".".repeat(144),
   origin: "submitted",
   source: "submitted",
   level: "hard",
   createdAt: "2026-11-30T18:00:00.000Z",
   creatorName: "tsuru",
+  daily: null,
   progress: null,
   ...changes,
 });
@@ -53,11 +55,9 @@ describe("progressLabel", () => {
   });
 });
 
-test("progressHref opens a daily on its own page and anything else on the play page", () => {
-  expect(progressHref(saved({ puzzleId: "a b" }))).toBe("/play/a%20b");
-  expect(progressHref(saved({ daily: { day: "2026-11-28", size: 7 } }))).toBe(
-    "/daily/2026-11-28/7",
-  );
+test("puzzleHref opens a daily on its own page and anything else on the play page", () => {
+  expect(puzzleHref("a b", null)).toBe("/play/a%20b");
+  expect(puzzleHref("p1", { day: "2026-11-28", size: 7 })).toBe("/daily/2026-11-28/7");
 });
 
 test("sourceLine names where a library puzzle comes from (Puzzles artboard)", () => {
@@ -67,6 +67,8 @@ test("sourceLine names where a library puzzle comes from (Puzzles artboard)", ()
   expect(sourceLine(entry({ source: "generated", origin: "generated" }))).toBe(
     "Generated · 30 Nov",
   );
+  const daily = { day: "2026-11-29", size: 5 };
+  expect(sourceLine(entry({ source: "generated", daily }))).toBe("Daily · 29 Nov");
 });
 
 test("libraryStatus: solved, in progress, or new, with big boards flagged", () => {

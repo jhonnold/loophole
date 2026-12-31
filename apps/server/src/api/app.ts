@@ -121,12 +121,12 @@ const listPuzzlesRoute = createRoute({
   path: "/api/puzzles",
   summary: "The puzzle library: published puzzles, newest first, filtered and a page at a time",
   description:
-    "Built-in, generated and player-made puzzles; daily puzzles are listed on their own. For a logged-in player each puzzle carries their saved progress, and `status` filters by it.",
+    "Built-in, generated and player-made puzzles, and daily puzzles once their day is over. For a logged-in player each puzzle carries their saved progress, and `status` filters by it.",
   request: { query: PuzzleListQuerySchema },
   responses: {
     200: { description: "Puzzles.", content: { "application/json": { schema: PuzzleListSchema } } },
     400: problemResponse("Invalid query."),
-    401: problemResponse("`status` was given without a login."),
+    401: problemResponse("`status` or `kind=mine` was given without a login."),
   },
 });
 
@@ -236,8 +236,11 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     if (user === null && query.status !== undefined) {
       return problem(c, 401, "Not logged in", { detail: "Log in to filter by status." });
     }
+    if (user === null && query.kind === "mine") {
+      return problem(c, 401, "Not logged in", { detail: "Log in to see your own puzzles." });
+    }
     const page = puzzles.listLibrary({ ...query, viewerId: user?.id ?? null });
-    return c.json({ items: page.items.map(toPuzzleSummary), total: page.total }, 200);
+    return c.json({ ...page, items: page.items.map(toPuzzleSummary) }, 200);
   });
 
   app.openapi(getPuzzleRoute, async (c) => {
@@ -367,16 +370,18 @@ function toPuzzleDto(r: PuzzleRecord) {
   };
 }
 
-function toPuzzleSummary({ record: r, creatorName, progress }: LibraryEntry) {
+function toPuzzleSummary({ record: r, creatorName, daily, progress }: LibraryEntry) {
   return {
     id: r.id,
     width: r.puzzle.grid.width,
     height: r.puzzle.grid.height,
+    clues: serializePuzzle(r.puzzle).clues,
     origin: r.origin,
     source: puzzleSource(r),
     level: r.level,
     createdAt: iso(r.createdAt),
     creatorName,
+    daily,
     progress,
   };
 }

@@ -14,7 +14,7 @@
     levelName,
     library,
   } from "$lib/puzzles/index.ts";
-  import { libraryStatus, sourceLine } from "$lib/puzzles/label.ts";
+  import { libraryStatus, puzzleHref, sourceLine } from "$lib/puzzles/label.ts";
   import { localProgress } from "$lib/sync/index.ts";
 
   // The puzzle library (Puzzles and PuzzlesDesktop artboards): four filters kept in the URL, the
@@ -114,7 +114,7 @@
             {@const status = libraryStatus(signedIn ? p.progress : (saved[p.id] ?? null), p.width, p.height)}
             {@const dims = `${p.width}×${p.height}`}
             <li>
-              <a href="/play/{encodeURIComponent(p.id)}">
+              <a href={puzzleHref(p.id, p.daily)}>
                 <span class="thumb" class:short={dims.length <= 3} style:background={coverTint(Math.max(p.width, p.height))} aria-hidden="true">{dims}</span>
                 <span class="text">
                   <span class="title"><b>{dims}</b><span class="level">{levelName(p.level)}</span></span>

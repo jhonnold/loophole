@@ -1,5 +1,5 @@
 import { z } from "@hono/zod-openapi";
-import { EdgesSchema, LevelSchema, PuzzleSourceSchema } from "./schemas.ts";
+import { DailyKeySchema, EdgesSchema, LevelSchema, PuzzleSourceSchema } from "./schemas.ts";
 
 // Request and response bodies of the saved progress routes (progress.ts).
 
@@ -97,13 +97,9 @@ export const ProgressSummarySchema = z
     height: z.int(),
     source: PuzzleSourceSchema,
     level: LevelSchema,
-    daily: z
-      .object({
-        day: z.string().openapi({ example: "2026-11-28", description: "The UTC day." }),
-        size: z.int().openapi({ description: "The size class: the puzzle is size × size." }),
-      })
-      .nullable()
-      .openapi({ description: "Set when the puzzle is a daily puzzle." }),
+    daily: DailyKeySchema.nullable().openapi({
+      description: "Set when the puzzle is a daily puzzle.",
+    }),
     elapsedMs: ElapsedMs,
     assisted: z.boolean(),
     updatedAt: Timestamp,

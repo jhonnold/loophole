@@ -46,11 +46,13 @@ export interface paths {
         };
         /**
          * The puzzle library: published puzzles, newest first, filtered and a page at a time
-         * @description Built-in, generated and player-made puzzles; daily puzzles are listed on their own. For a logged-in player each puzzle carries their saved progress, and `status` filters by it.
+         * @description Built-in, generated and player-made puzzles, and daily puzzles once their day is over. For a logged-in player each puzzle carries their saved progress, and `status` filters by it.
          */
         get: {
             parameters: {
                 query?: {
+                    /** @description Daily puzzles, puzzles made by players, or the logged-in player's own (guests get 401). */
+                    kind?: "daily" | "players" | "mine";
                     /** @description Boards whose larger side is in this range. The smallest range also takes boards under 5. */
                     size?: "5-7" | "8-15" | "16-30" | "31-100";
                     level?: "easy" | "medium" | "hard";
@@ -85,7 +87,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description `status` was given without a login. */
+                /** @description `status` or `kind=mine` was given without a login. */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -2761,11 +2763,19 @@ export interface components {
             items: components["schemas"]["PuzzleSummary"][];
             /** @description How many puzzles match the filters in all. */
             total: number;
+            /** @description How many match at each level, leaving out the `level` filter. */
+            levels: {
+                easy: number;
+                medium: number;
+                hard: number;
+            };
         };
         PuzzleSummary: {
             id: string;
             width: number;
             height: number;
+            /** @description Clue string (docs/FORMAT.md). */
+            clues: string;
             origin: components["schemas"]["PuzzleOrigin"];
             source: components["schemas"]["PuzzleSource"];
             level: components["schemas"]["Level"];
@@ -2776,6 +2786,16 @@ export interface components {
             createdAt: string;
             /** @description The username of the player who made it; null when there is no creator, such as one who deleted their account. */
             creatorName: string | null;
+            /** @description Set when it is a daily puzzle. */
+            daily: {
+                /**
+                 * @description The UTC day.
+                 * @example 2026-11-28
+                 */
+                day: string;
+                /** @description The size class: the puzzle is size × size. */
+                size: number;
+            } | null;
             /** @description The logged-in player's saved board; null for a guest or when nothing is saved. */
             progress: components["schemas"]["PuzzleProgress"] | null;
         };
@@ -2799,6 +2819,10 @@ export interface components {
             solved: boolean;
             /** @description Play time on the saved attempt. */
             elapsedMs: number;
+            /** @description Edge states (docs/FORMAT.md). */
+            edges: string;
+            /** @description A daily puzzle solved with no finished ranked attempt. */
+            late: boolean;
         };
         /** @description An error, as RFC 9457 problem details. */
         Problem: {

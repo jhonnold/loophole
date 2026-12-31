@@ -205,7 +205,7 @@ describe("reports and unpublishing", () => {
     await expectProblem(await send("GET", "/api/puzzles/p1", undefined, { cookie: ann }), 404);
     await expectProblem(await send("POST", "/api/puzzles/p1/hint", { edges: "000000000000" }), 404);
     expect((await send("GET", "/api/puzzles/p1", undefined, { cookie: admin })).status).toBe(200);
-    expect(await (await send("GET", "/api/puzzles")).json()).toEqual({ items: [], total: 0 });
+    expect(await (await send("GET", "/api/puzzles")).json()).toMatchObject({ items: [], total: 0 });
     await expectProblem(
       await send("POST", "/api/puzzles/p1/report", { reason: "x" }, { cookie: ann }),
       404,

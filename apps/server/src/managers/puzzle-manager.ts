@@ -193,11 +193,12 @@ export class PuzzleManager {
   }
 
   /**
-   * The puzzle library: published puzzles that aren't daily puzzles, newest first, filtered and a
-   * page at a time, with each creator's username and, for a logged-in viewer, their progress.
+   * The puzzle library: published puzzles, newest first, filtered and a page at a time, with each
+   * creator's username and, for a logged-in viewer, their progress. A daily joins it when its day
+   * is over, so today's clues stay out.
    */
-  listLibrary(query: LibraryQuery): LibraryPage {
-    return this.#deps.puzzles.listLibrary(query);
+  listLibrary(query: Omit<LibraryQuery, "now">): LibraryPage {
+    return this.#deps.puzzles.listLibrary({ ...query, now: this.#deps.clock.now() });
   }
 
   /**

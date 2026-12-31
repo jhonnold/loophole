@@ -33,8 +33,13 @@ export type SizeBucket = keyof typeof SIZE_BUCKETS;
 /** Where a player stands on a puzzle: no saved board, an unsolved one, or solved. */
 export type PlayStatus = "not-started" | "in-progress" | "solved";
 
+/** Dailies whose day is over, puzzles made by players, or those the viewer made. */
+export type PuzzleKind = "daily" | "players" | "mine";
+
 /** What the puzzle library lists (all filters optional). */
 export interface LibraryQuery {
+  /** `mine` needs `viewerId`. */
+  readonly kind?: PuzzleKind;
   readonly size?: SizeBucket;
   readonly level?: Level;
   readonly source?: PuzzleSource;
@@ -42,6 +47,8 @@ export interface LibraryQuery {
   readonly status?: PlayStatus;
   /** The logged-in player, whose progress each entry carries; null for a guest. */
   readonly viewerId: string | null;
+  /** The time (ms): a daily is listed once its day is over. */
+  readonly now: number;
   readonly offset: number;
   readonly limit: number;
 }
@@ -50,12 +57,18 @@ export interface LibraryQuery {
 export interface PlayProgress {
   readonly solved: boolean;
   readonly elapsedMs: number;
+  /** The saved board, in the wire format's edge-state encoding. */
+  readonly edges: string;
+  /** A daily solved without finishing a ranked attempt: after its day, or unranked. */
+  readonly late: boolean;
 }
 
 export interface LibraryEntry {
   readonly record: PuzzleRecord;
   /** The creator's username; null without a creator, such as one who deleted their account. */
   readonly creatorName: string | null;
+  /** The day and size class of a daily puzzle; null for any other. */
+  readonly daily: { readonly day: string; readonly size: number } | null;
   /** The viewer's saved progress; null for a guest or when they have none. */
   readonly progress: PlayProgress | null;
 }
@@ -64,6 +77,8 @@ export interface LibraryEntry {
 export interface LibraryPage {
   readonly items: readonly LibraryEntry[];
   readonly total: number;
+  /** How many match at each level, whatever level the query asks for. */
+  readonly levels: Readonly<Record<Level, number>>;
 }
 
 /** A stored puzzle. The solution and the solver trace live in the blob store, not here. */

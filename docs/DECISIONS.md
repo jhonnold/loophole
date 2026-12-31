@@ -966,3 +966,8 @@ Entry format:
 - **Question:** The artboards draw a player on both boards. What do a guest, a size no longer made and the old `/leaderboard` links get?
 - **Decision:** Both sizes are always loaded, and `size` in the address only picks the tab open on a phone. A guest reads "311 solved", without "not you yet". A past size (7, 20 or 40) under All time shows that one board alone, as its dailies link to it. `/leaderboard` redirects to `/standings` with its query.
 - **Reason:** Guests are never ranked, so "yet" would promise something. The past sizes' times stay reachable without a tab for sizes nobody can play today.
+
+## 2026-12-31 · WT34 `layout-one` · When a puzzle joins the library
+- **Question:** Dailies join the puzzle library once their day is over. Where do they come in, given that they are generated up to two days ahead?
+- **Decision:** `puzzles.listed_at`, a computed column, is the end of a daily's day or the time any other puzzle was made. The library lists what has a `listed_at` in the past, ordered by it, so yesterday's dailies are at the top at 00:00 UTC. The index on it replaces the old one. A daily solved without a finished ranked attempt is marked `late` for the player, which the page shows as a grey seal.
+- **Reason:** Ordered by creation time, a daily would turn up behind two days of newer puzzles. Computed in the database, the time can't disagree with `release_at`, no job has to publish anything at midnight, and a page is still read off an index with no sort.
