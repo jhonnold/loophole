@@ -1026,3 +1026,8 @@ Entry format:
 - **Question:** What may reach main, and how do the actions that build it stay fixed?
 - **Decision:** Main takes pull requests only, with `check`, `e2e` and `audit` green. No approval is needed, a branch doesn't have to be up to date with main, and nobody bypasses the rules. Force pushes and deletion are refused. GitHub also refuses to run an action that isn't pinned to a commit.
 - **Reason:** A merge deploys by itself, so nothing unchecked should get there. There is one maintainer, so nobody else could approve. Asking for up-to-date branches would run every check again for each merge. In an emergency, the owner can switch the ruleset off.
+
+## 2026-12-31 · WT36 `launch` · Bun 1.4.5, and what the production image is built from
+- **Question:** The review before the launch found two high advisories for Bun 1.3.13, GHSA-26q8-h657-pf84 (root certificates) and GHSA-663w-cv8g-jj2p (brotli). Which version replaces it, and what else may reach the image?
+- **Decision:** Bun 1.4.5, the oldest version without a known advisory. The Dockerfile pins it by digest as well as by tag. The Image workflow uses no build cache. Dependabot no longer ignores `oven/bun`: its pull request says that there is a new version, and the change itself is made by hand, in packageManager, the Dockerfile and the types together.
+- **Reason:** The audit reads bun.lock, so it doesn't see Bun itself. A tag can be moved. Every workflow on main can write to the shared build cache, so something bad in a dependency of the tests could have reached the image through it.

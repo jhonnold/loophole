@@ -10,7 +10,7 @@ Early development. The repo has the build tooling, the local dev services, the d
 
 You need:
 
-- [Bun](https://bun.sh) 1.3.13
+- [Bun](https://bun.sh) 1.4.5
 - Docker with Compose (for the local services)
 
 Install dependencies and run the full check (lint, typecheck, tests):

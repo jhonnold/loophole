@@ -686,6 +686,8 @@ describe("other paths", () => {
         "/api.json",
         "/play/abc.js",
         "/%2eenv",
+        "/%00",
+        "/play/a%00b",
         "/_app/immutable/gone.js",
       ];
       for (const path of missing) await expectProblem(await app.request(path), 404);
