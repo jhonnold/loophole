@@ -1,6 +1,7 @@
 import type { Schemas } from "@loophole/api-client";
 import { decodeEdges, EdgeState, findHint, parsePuzzle, type Step } from "@loophole/core";
 import type { Page, Route } from "@playwright/test";
+import { addDays } from "../src/lib/daily/days.ts";
 import { FIXTURES } from "../src/lib/puzzles/fixtures.ts";
 import { FIXTURE_SOLUTIONS } from "../src/lib/test-support/solutions.ts";
 
@@ -83,6 +84,10 @@ export interface MockOptions {
   readonly progressList?: Schemas["ProgressSummary"][];
   /** The day the daily API serves; a test changes `current` to make the next day's set come out. */
   readonly day?: { current: string };
+  /** Changes to the week's puzzles, by "day/size". An earlier day's are untouched otherwise. */
+  readonly week?: Readonly<Record<string, Partial<Schemas["WeekPuzzle"]>>>;
+  /** The first day that had dailies. */
+  readonly firstDay?: string;
   /** Starting the attempt is refused with a 409 because the day has ended (and the set says so). */
   readonly endsOnStart?: boolean;
 }
@@ -128,6 +133,39 @@ export function dayAfter(day: string): string {
   return new Date(Date.parse(`${day}T00:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10);
 }
 
+/** The daily level of each weekday, Monday first (PRD FR-22). */
+const LEVELS = ["easy", "easy", "medium", "medium", "medium", "hard", "hard"] as const;
+
+/** The week with `day` in it, as the server sends it on `today`. */
+function weekWith(
+  day: string,
+  today: string,
+  attempt: Schemas["Attempt"] | null,
+  { week = {}, firstDay = "2026-10-01" }: MockOptions,
+): Schemas["DailyWeek"] {
+  const back = (new Date(`${day}T00:00:00.000Z`).getUTCDay() + 6) % 7;
+  const puzzle = (d: string, size: number): Schemas["WeekPuzzle"] => ({
+    size,
+    level: "hard",
+    puzzleId: d < today ? `${d}-${size}` : size === 5 ? DAILY_ID : null,
+    solvers: 480,
+    fastestMs: 19_000,
+    clues: d < today ? (size === 5 ? (tiny5?.wire.clues ?? "") : ".".repeat(size * size)) : null,
+    attempt: d === today && size === 5 ? attempt : null,
+    progress: null,
+    ...week[`${d}/${size}`],
+  });
+  return {
+    today,
+    nextAt: `${addDays(today, 1)}T00:00:00.000Z`,
+    firstDay,
+    days: LEVELS.map((level, i) => {
+      const d = addDays(day, i - back);
+      return { day: d, level, puzzles: d > today ? [] : [puzzle(d, 5), puzzle(d, 10)] };
+    }),
+  };
+}
+
 /** Answers the daily API (and the session and progress routes it needs) from fixed data. */
 export async function mockDailyApi(page: Page, options: MockOptions = {}) {
   let current = options.attempt ?? null;
@@ -148,6 +186,12 @@ export async function mockDailyApi(page: Page, options: MockOptions = {}) {
       ],
     }),
   );
+  await page.route("**/api/daily/week*", (route) => {
+    const day = new URL(route.request().url()).searchParams.get("day") ?? served.current;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return json(route, { title: "Bad", status: 400 }, 400);
+    if (day > served.current) return json(route, { title: "Not yet", status: 404 }, 404);
+    return json(route, weekWith(day, served.current, current, options));
+  });
   await page.route(`**/api/puzzles/${DAILY_ID}`, (route) =>
     json(route, {
       id: DAILY_ID,
