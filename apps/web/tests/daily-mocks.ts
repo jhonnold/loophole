@@ -94,7 +94,6 @@ export interface MockOptions {
 export function unsolved(
   puzzleId: string,
   size: number,
-  level: Schemas["Level"],
   elapsedMs: number,
   daily: { day: string; size: number } | null = null,
 ): Schemas["ProgressSummary"] {
@@ -104,8 +103,6 @@ export function unsolved(
     height: size,
     clues: ".".repeat(size * size),
     edges: "0".repeat(2 * size * (size + 1)),
-    source: "generated",
-    level,
     daily,
     elapsedMs,
     assisted: false,
@@ -116,13 +113,13 @@ export function unsolved(
 /** The InProgress artboard's seven puzzles, newest first (a fresh copy: the mock changes it). */
 export function inProgressList(): Schemas["ProgressSummary"][] {
   return [
-    unsolved("p10", 10, "hard", 750_000),
-    unsolved("d28", 7, "hard", 291_000, { day: "2026-11-28", size: 7 }),
-    unsolved("p5", 5, "easy", 65_000),
-    unsolved("p15", 15, "medium", 1_334_000),
-    unsolved("d26", 20, "hard", 1_900_000, { day: "2026-11-26", size: 20 }),
-    unsolved("p7", 7, "hard", 48_000),
-    unsolved("p10e", 10, "easy", 182_000),
+    unsolved("p10", 10, 750_000),
+    unsolved("d28", 7, 291_000, { day: "2026-11-28", size: 7 }),
+    unsolved("p5", 5, 65_000),
+    unsolved("p15", 15, 1_334_000),
+    unsolved("d26", 20, 1_900_000, { day: "2026-11-26", size: 20 }),
+    unsolved("p7", 7, 48_000),
+    unsolved("p10e", 10, 182_000),
   ];
 }
 
@@ -203,7 +200,6 @@ export async function mockDailyApi(page: Page, options: MockOptions = {}) {
         day: new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10),
         finished: back > 0,
       })),
-      attempts: current === null ? [] : [current],
       bests: [{ area: 25, level: "hard", timeMs: 171_000 }],
     }),
   );

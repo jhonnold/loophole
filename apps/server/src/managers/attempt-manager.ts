@@ -55,8 +55,6 @@ export interface DailySummary {
   readonly streak: number;
   /** The last seven days, oldest first, and whether each has a finished attempt. */
   readonly week: readonly { readonly day: string; readonly finished: boolean }[];
-  /** Today's attempts. */
-  readonly attempts: readonly AttemptView[];
   /** Best ranked time per leaderboard bucket. */
   readonly bests: readonly {
     readonly area: number;
@@ -169,7 +167,7 @@ export class AttemptManager {
     return dailies.isLive(daily);
   }
 
-  /** The user's streak, last week, today's attempts and best times (PRD FR-24). */
+  /** The user's streak, last week and best times (PRD FR-24). */
   summary(userId: string): DailySummary {
     const { attempts, dailies } = this.#deps;
     const today = dailies.today();
@@ -182,7 +180,6 @@ export class AttemptManager {
       day: today,
       streak: streakLength(days, today),
       week,
-      attempts: attempts.listForDay(userId, today).map((a) => this.#view(a)),
       bests: attempts.bests(userId),
     };
   }
@@ -202,11 +199,7 @@ export class AttemptManager {
 
   #view(attempt: AttemptRecord): AttemptView {
     const elapsedMs = attempt.timeMs ?? Math.max(0, this.#deps.clock.now() - attempt.startedAt);
-    let rank: number | null = null;
-    if (attempt.ranked) {
-      const board = this.#deps.attempts.puzzleBoard(attempt.puzzleId, attempt.userId, 0);
-      rank = board.entries.find((e) => e.userId === attempt.userId)?.rank ?? null;
-    }
+    const rank = attempt.ranked ? this.#deps.attempts.rank(attempt.userId, attempt.puzzleId) : null;
     return { attempt, elapsedMs, rank };
   }
 }

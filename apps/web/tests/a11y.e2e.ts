@@ -39,7 +39,7 @@ const SCREENS: Screen[] = [
         week: {
           "2026-12-28/5": { attempt: FINISHED },
           "2026-12-29/10": {
-            progress: { solved: true, elapsedMs: 310_000, edges: "0".repeat(220), late: true },
+            progress: { solved: true, elapsedMs: 310_000, edges: "0".repeat(220) },
           },
         },
       }),

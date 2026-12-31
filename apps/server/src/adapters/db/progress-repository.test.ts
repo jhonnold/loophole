@@ -81,7 +81,7 @@ describe("SqliteProgressRepository", () => {
     expect(ids(1, 1)).toEqual({ ids: ["p1"], total: 2 });
   });
 
-  test("listUnsolved says each puzzle's size, clues, source, level and daily day, and skips those not in the library", () => {
+  test("listUnsolved says each puzzle's size, clues and daily day, and skips those not in the library", () => {
     const { db, repo } = setup();
     const puzzles = new SqlitePuzzleRepository(db);
     const base = {
@@ -119,12 +119,10 @@ describe("SqliteProgressRepository", () => {
       {
         puzzleId: "daily-old",
         ...board,
-        source: "generated",
-        level: "easy",
         daily: { day: "2026-11-28", size: 7 },
       },
-      { puzzleId: "made", ...board, source: "submitted", level: "hard", daily: null },
-      { puzzleId: "small-7", ...board, source: "builtin", level: "easy", daily: null },
+      { puzzleId: "made", ...board, daily: null },
+      { puzzleId: "small-7", ...board, daily: null },
     ]);
     // Once the newer daily's day is over too, it is listed.
     expect(repo.listUnsolved("u1", { offset: 0, limit: 1 }, 5000 + DAY)).toMatchObject({

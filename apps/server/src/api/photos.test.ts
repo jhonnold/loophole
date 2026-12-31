@@ -17,7 +17,6 @@ import {
   testUser,
 } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
-import { sqliteProgress } from "../test-support/progress.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
 import { createApp } from "./app.ts";
 import { SESSION_COOKIE } from "./session-cookie.ts";
@@ -51,7 +50,6 @@ function setup(options: { on?: boolean } = {}) {
     jobs,
     ...deps,
     ...dailyDeps(db, clock, puzzles),
-    progress: sqliteProgress(db, puzzles, clock),
     health: healthManager(db, clock),
     ...submissionDeps(db, clock, puzzles, jobs),
     photoImport: (options.on ?? true) ? manager : undefined,

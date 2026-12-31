@@ -15,7 +15,7 @@ const puzzle = (changes: Partial<WeekPuzzle>): WeekPuzzle => ({
   progress: null,
   ...changes,
 });
-const synced = { solved: false, elapsedMs: 1_000, edges: EMPTY, late: false };
+const synced = { solved: false, elapsedMs: 1_000, edges: EMPTY };
 const WEEK: DailyWeek = {
   today: "2026-12-30",
   nextAt: "2026-12-31T00:00:00.000Z",

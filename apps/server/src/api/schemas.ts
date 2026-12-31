@@ -76,16 +76,19 @@ export const PuzzleSchema = z
   })
   .openapi("Puzzle", { description: "A published puzzle: clues only, never the solution." });
 
-export const PuzzleProgressSchema = z
+export const SavedBoardSchema = z
   .object({
     solved: z.boolean(),
     elapsedMs: z.int().min(0).openapi({ description: "Play time on the saved attempt." }),
     edges: z.string().openapi({ description: "Edge states (docs/FORMAT.md)." }),
-    late: z.boolean().openapi({
-      description: "A daily puzzle solved with no finished ranked attempt.",
-    }),
   })
-  .openapi("PuzzleProgress", { description: "The logged-in player's saved board, in short." });
+  .openapi("SavedBoard", { description: "The logged-in player's saved board, in short." });
+
+export const PuzzleProgressSchema = SavedBoardSchema.extend({
+  late: z.boolean().openapi({
+    description: "A daily puzzle solved with no finished ranked attempt.",
+  }),
+}).openapi("PuzzleProgress");
 
 export const PuzzleSummarySchema = z
   .object({

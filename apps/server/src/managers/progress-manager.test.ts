@@ -251,9 +251,9 @@ describe("ProgressManager", () => {
     progress.put({ ...manager.save("u1", "p1", input(EMPTY, 1)).record, puzzleId: "hidden" });
     const list = manager.listInProgress("u1", { offset: 0, limit: 10 });
     expect(list.total).toBe(2);
-    expect(list.items.map((s) => [s.record.puzzleId, s.width, s.height, s.source])).toEqual([
-      ["p1", 2, 2, "generated"],
-      ["p2", 2, 2, "generated"],
+    expect(list.items.map((s) => [s.record.puzzleId, s.width, s.height])).toEqual([
+      ["p1", 2, 2],
+      ["p2", 2, 2],
     ]);
     const second = manager.listInProgress("u1", { offset: 1, limit: 1 });
     expect([second.total, second.items.map((s) => s.record.puzzleId)]).toEqual([2, ["p2"]]);

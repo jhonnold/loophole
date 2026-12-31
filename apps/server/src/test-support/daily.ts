@@ -46,8 +46,8 @@ export async function storeDaily(
 }
 
 /**
- * The daily side of the API for route tests: SQLite repositories on `db`, and the
- * hint manager that records assists. Spread the result into `createApp`'s deps.
+ * The daily side of the API for route tests: SQLite repositories on `db`, saved
+ * progress, and the hint manager that records assists. Spread the result into `createApp`'s deps.
  */
 export function dailyDeps(db: Database, clock: Clock, puzzles: PuzzleManager) {
   const dailyRepo = new SqliteDailyRepository(db);
@@ -62,6 +62,7 @@ export function dailyDeps(db: Database, clock: Clock, puzzles: PuzzleManager) {
     attempts,
     hints: new HintManager({ puzzles, attempts }),
     leaderboards,
+    progress,
     week: new DailyWeekManager({ dailies, attempts, leaderboards, progress, puzzles }),
   };
 }

@@ -11,7 +11,6 @@ import { dailyDeps } from "../test-support/daily.ts";
 import { FakeClock, sequentialIds } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
 import { expectProblem, sender, sessionCookie } from "../test-support/http.ts";
-import { sqliteProgress } from "../test-support/progress.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
 import { createApp } from "./app.ts";
 
@@ -45,7 +44,6 @@ async function setup() {
   const app = createApp({
     puzzles,
     ...dailyDeps(db, clock, puzzles),
-    progress: sqliteProgress(db, puzzles, clock),
     health: healthManager(db, clock),
     jobs,
     ...submissionDeps(db, clock, puzzles, jobs),
@@ -114,8 +112,6 @@ describe("saved progress routes", () => {
           height: 2,
           clues: "2222",
           edges: ONE_LINE,
-          source: "generated",
-          level: "hard",
           daily: null,
           elapsedMs: 4200,
           assisted: true,

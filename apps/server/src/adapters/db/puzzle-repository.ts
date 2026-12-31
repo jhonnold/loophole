@@ -18,6 +18,7 @@ import {
   SIZE_BUCKETS,
 } from "../../domain.ts";
 import type { PuzzleRepository } from "../../ports.ts";
+import { DAILY_COLUMNS, type DailyColumns, dailyKey, LISTED } from "./library-sql.ts";
 
 // A type alias, not an interface, so it satisfies bun:sqlite's binding type.
 type PuzzleRow = {
@@ -41,15 +42,14 @@ type PuzzleRow = {
 const COLUMNS =
   "id, width, height, clues, seed, generator_version, level, origin, builtin, status, solution_key, trace_key, created_at, creator_id, release_at";
 
-type LibraryRow = PuzzleRow & {
-  creator_name: string | null;
-  progress_solved: number | null;
-  progress_elapsed_ms: number | null;
-  progress_edges: string | null;
-  daily_day: string | null;
-  daily_size: number | null;
-  attempt_finished_at: number | null;
-};
+type LibraryRow = PuzzleRow &
+  DailyColumns & {
+    creator_name: string | null;
+    progress_solved: number | null;
+    progress_elapsed_ms: number | null;
+    progress_edges: string | null;
+    attempt_finished_at: number | null;
+  };
 
 /** The library's parameters; every one is bound on every call, null when its filter is off. */
 type LibraryParams = {
@@ -66,8 +66,8 @@ type LibraryParams = {
 const LIBRARY_FROM = `FROM puzzles p
   LEFT JOIN progress pr ON pr.puzzle_id = p.id AND pr.user_id = $viewer`;
 
-/** Published puzzles that pass the filters; a daily, once its day is over (`014_listed_at.sql`). */
-const LIBRARY_WHERE = `WHERE p.status = 'published' AND p.listed_at <= $now
+/** Library puzzles that pass the filters. */
+const LIBRARY_WHERE = `WHERE ${LISTED}
     AND ($kind IS NULL
       OR ($kind = 'daily' AND p.release_at IS NOT NULL)
       OR ($kind = 'players' AND p.origin = 'submitted')
@@ -107,7 +107,7 @@ export class SqlitePuzzleRepository implements PuzzleRepository {
     );
     this.#listLibrary = db.query<LibraryRow, LibraryParams & { offset: number; limit: number }>(
       `SELECT ${P_COLUMNS}, u.username AS creator_name, pr.solved AS progress_solved, pr.elapsed_ms AS progress_elapsed_ms,
-        pr.edges AS progress_edges, d.day AS daily_day, d.size AS daily_size, a.finished_at AS attempt_finished_at
+        pr.edges AS progress_edges, ${DAILY_COLUMNS}, a.finished_at AS attempt_finished_at
       ${LIBRARY_FROM}
       LEFT JOIN users u ON u.id = p.creator_id
       LEFT JOIN dailies d ON d.puzzle_id = p.id
@@ -180,10 +180,7 @@ export class SqlitePuzzleRepository implements PuzzleRepository {
 }
 
 function toEntry(row: LibraryRow): LibraryEntry {
-  const daily =
-    row.daily_day === null || row.daily_size === null
-      ? null
-      : { day: row.daily_day, size: row.daily_size };
+  const daily = dailyKey(row);
   const solved = row.progress_solved === 1;
   return {
     record: fromRow(row),

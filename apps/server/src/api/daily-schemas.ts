@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { LEVELS } from "@loophole/core";
 import { isDay } from "../managers/days.ts";
-import { EdgesSchema, LevelSchema, PuzzleProgressSchema } from "./schemas.ts";
+import { EdgesSchema, LevelSchema, SavedBoardSchema } from "./schemas.ts";
 
 // Request and response bodies of the daily puzzle, ranked attempt and leaderboard routes (daily.ts).
 
@@ -89,7 +89,7 @@ const WeekPuzzleSchema = z
     attempt: z.union([AttemptSchema, z.null()]).openapi({
       description: "The logged-in player's ranked attempt.",
     }),
-    progress: z.union([PuzzleProgressSchema, z.null()]).openapi({
+    progress: z.union([SavedBoardSchema, z.null()]).openapi({
       description: "The logged-in player's saved board; for today's puzzle only with an attempt.",
     }),
   })
@@ -131,7 +131,6 @@ export const DailySummarySchema = z
     week: z
       .array(z.object({ day: Day, finished: z.boolean() }))
       .openapi({ description: "The last seven days, oldest first." }),
-    attempts: z.array(AttemptSchema).openapi({ description: "Today's attempts." }),
     bests: z
       .array(z.object({ area: z.int(), level: LevelSchema, timeMs: Ms }))
       .openapi({ description: "Best ranked time per leaderboard bucket." }),

@@ -11,7 +11,6 @@ import { dailyDeps } from "./daily.ts";
 import { FakeClock, sequentialIds } from "./fakes.ts";
 import { healthManager } from "./health.ts";
 import { sender, sessionCookie } from "./http.ts";
-import { sqliteProgress } from "./progress.ts";
 import { submissionDeps } from "./submissions.ts";
 
 /** The API with helpers for the account route tests; it starts at 2026-10-25 12:00 UTC. */
@@ -34,7 +33,6 @@ export function setupAccounts(options: { trustProxy?: boolean } = {}) {
   const app = createApp({
     puzzles,
     ...dailyDeps(db, clock, puzzles),
-    progress: sqliteProgress(db, puzzles, clock),
     health: healthManager(db, clock),
     jobs,
     ...submissionDeps(db, clock, puzzles, jobs),

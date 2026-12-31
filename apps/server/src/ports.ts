@@ -12,6 +12,7 @@ import type {
   LibraryQuery,
   ProgressRecord,
   PuzzleRecord,
+  PuzzleStats,
   PuzzleStatus,
   ReportRecord,
   ResetTokenRecord,
@@ -290,12 +291,14 @@ export interface AttemptRepository {
     puzzleId: string,
     result: { finishedAt: number; timeMs: number; ranked: boolean },
   ): boolean;
-  /** The user's attempts on daily puzzles of `day`. */
-  listForDay(userId: string, day: string): AttemptRecord[];
   /** Every day on which the user finished an attempt, ranked or not; any order. */
   finishedDays(userId: string): string[];
   /** The user's best ranked time in each bucket. */
   bests(userId: string): { area: number; level: Level; timeMs: number }[];
+  /** How many ranked solves a puzzle has, and the fastest one's time. */
+  puzzleStats(puzzleId: string): PuzzleStats;
+  /** The place on the puzzle's board of `userId`, who has a ranked solve of it. */
+  rank(userId: string, puzzleId: string): number;
   /** Ranked solves of one puzzle, fastest first: the top `limit` and `viewerId`'s neighbourhood. */
   puzzleBoard(puzzleId: string, viewerId: string | null, limit: number): LeaderboardSlice;
   /**

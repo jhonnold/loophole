@@ -2249,7 +2249,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The logged-in player's streak, last week, today's attempts and best times */
+        /** The logged-in player's streak, last week and best times */
         get: {
             parameters: {
                 query?: never;
@@ -2873,14 +2873,17 @@ export interface components {
          */
         Level: "easy" | "medium" | "hard";
         /** @description The logged-in player's saved board, in short. */
-        PuzzleProgress: {
+        PuzzleProgress: components["schemas"]["SavedBoard"] & {
+            /** @description A daily puzzle solved with no finished ranked attempt. */
+            late: boolean;
+        };
+        /** @description The logged-in player's saved board, in short. */
+        SavedBoard: {
             solved: boolean;
             /** @description Play time on the saved attempt. */
             elapsedMs: number;
             /** @description Edge states (docs/FORMAT.md). */
             edges: string;
-            /** @description A daily puzzle solved with no finished ranked attempt. */
-            late: boolean;
         };
         /** @description An error, as RFC 9457 problem details. */
         Problem: {
@@ -3150,8 +3153,6 @@ export interface components {
             clues: string;
             /** @description Edge states (docs/FORMAT.md). */
             edges: string;
-            source: components["schemas"]["PuzzleSource"];
-            level: components["schemas"]["Level"];
             /** @description Set when the puzzle is a daily puzzle. */
             daily: {
                 /**
@@ -3352,7 +3353,7 @@ export interface components {
             /** @description The logged-in player's ranked attempt. */
             attempt: components["schemas"]["Attempt"] | null;
             /** @description The logged-in player's saved board; for today's puzzle only with an attempt. */
-            progress: components["schemas"]["PuzzleProgress"] | null;
+            progress: components["schemas"]["SavedBoard"] | null;
         };
         /** @description A player's one ranked attempt at a daily puzzle. */
         Attempt: {
@@ -3399,8 +3400,6 @@ export interface components {
                 day: string;
                 finished: boolean;
             }[];
-            /** @description Today's attempts. */
-            attempts: components["schemas"]["Attempt"][];
             /** @description Best ranked time per leaderboard bucket. */
             bests: {
                 area: number;

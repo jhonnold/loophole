@@ -18,19 +18,19 @@ const WEEK: Record<string, Partial<Schemas["WeekPuzzle"]>> = {
   "2026-12-28/5": {
     solvers: 502,
     attempt: attempt({ status: "finished", elapsedMs: 33_000, ranked: true, rank: 96 }),
-    progress: { solved: true, elapsedMs: 33_000, edges: SOLVED, late: false },
+    progress: { solved: true, elapsedMs: 33_000, edges: SOLVED },
   },
   "2026-12-28/10": {
-    progress: { solved: true, elapsedMs: 310_000, edges: EMPTY_10, late: true },
+    progress: { solved: true, elapsedMs: 310_000, edges: EMPTY_10 },
   },
   "2026-12-29/5": {
-    progress: { solved: false, elapsedMs: 200_000, edges: "0".repeat(60), late: false },
+    progress: { solved: false, elapsedMs: 200_000, edges: "0".repeat(60) },
   },
   [`${WEDNESDAY}/10`]: {
     puzzleId: "today-10",
     clues: ".".repeat(100),
     attempt: attempt({ puzzleId: "today-10", elapsedMs: 252_000 }),
-    progress: { solved: false, elapsedMs: 252_000, edges: EMPTY_10, late: false },
+    progress: { solved: false, elapsedMs: 252_000, edges: EMPTY_10 },
   },
 };
 

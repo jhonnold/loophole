@@ -1,5 +1,5 @@
 import type { Level } from "@loophole/core";
-import type { LeaderboardEntry, LeaderboardSlice } from "../domain.ts";
+import type { LeaderboardEntry, LeaderboardSlice, PuzzleStats } from "../domain.ts";
 import type { AttemptRepository } from "../ports.ts";
 import type { DailyManager } from "./daily-manager.ts";
 import { DailyNotFoundError } from "./errors.ts";
@@ -44,6 +44,11 @@ export class LeaderboardManager {
     const { width, height } = record.puzzle.grid;
     const slice = attempts.puzzleBoard(puzzleId, viewerId, limit);
     return board(width * height, record.level, slice, viewerId);
+  }
+
+  /** One daily's board in two numbers, without reading its rows. */
+  stats(puzzleId: string): PuzzleStats {
+    return this.#deps.attempts.puzzleStats(puzzleId);
   }
 
   /** The all-time board of one bucket: each player's best ranked time. */

@@ -11,7 +11,6 @@ import { dailyDeps, SMALL_DAILY, storeDaily } from "../test-support/daily.ts";
 import { FakeClock, sequentialIds } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
 import { expectProblem, sender, sessionCookie } from "../test-support/http.ts";
-import { sqliteProgress } from "../test-support/progress.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
 import { createApp } from "./app.ts";
 import type {
@@ -57,7 +56,6 @@ async function setup() {
   const app = createApp({
     puzzles,
     jobs,
-    progress: sqliteProgress(db, puzzles, clock),
     health: healthManager(db, clock),
     ...submissionDeps(db, clock, puzzles, jobs),
     ...daily,
@@ -251,7 +249,6 @@ describe("ranked attempts (FR-17, FR-25)", () => {
     expect(summary).toMatchObject({
       day: "2026-10-25",
       streak: 1,
-      attempts: [{ puzzleId: "d25", rank: 1 }],
       bests: [{ area: 4, level: "hard", timeMs: 64_000 }],
     });
     expect(summary.week).toHaveLength(7);
