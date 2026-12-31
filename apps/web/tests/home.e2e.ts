@@ -92,7 +92,7 @@ test.describe("on a phone", () => {
     await expect(tab(page, /^Monday 21 December/)).toBeVisible();
     await page.getByRole("link", { name: "Mon 28" }).click();
     await page.getByRole("link", { name: "Tue 29" }).click();
-    await page.getByRole("link", { name: "Today" }).click();
+    await book(page).getByRole("link", { name: "Today" }).click();
     await expect(page).toHaveURL("/");
     await expect(page.getByRole("heading", { name: "Wed 30 December" })).toBeVisible();
   });
