@@ -17,16 +17,19 @@ const RUNNING: Job = { ...QUEUED, status: "running", progress: 0.4 };
 const DONE: Job = { ...QUEUED, status: "done", progress: 1, result: { puzzleId: "j1" } };
 
 /** A client whose fetch answers each request with the next of `answers` and records them. */
-function clientFor(answers: [number, unknown][]) {
+function clientFor(answers: [number, unknown, Record<string, string>?][]) {
   const requests: { method: string; path: string; body: unknown }[] = [];
   const fetch = (async (input: Request) => {
     const url = new URL(input.url);
     const body = input.method === "POST" ? await input.json() : undefined;
     requests.push({ method: input.method, path: url.pathname, body });
-    const [status, answer] = answers.shift() ?? [500, { title: "No answer" }];
+    const [status, answer, headers] = answers.shift() ?? [500, { title: "No answer" }];
     return new Response(JSON.stringify(answer), {
       status,
-      headers: { "Content-Type": status < 400 ? "application/json" : "application/problem+json" },
+      headers: {
+        "Content-Type": status < 400 ? "application/json" : "application/problem+json",
+        ...headers,
+      },
     });
   }) as typeof globalThis.fetch;
   return { client: createApiClient({ baseUrl: "http://api.test", fetch }), requests };
@@ -71,6 +74,25 @@ describe("puzzle generator", () => {
     expect(await generator.generate(5, 5, "hard", noWait)).toEqual({
       ok: false,
       message: "Queue full",
+    });
+  });
+
+  test("over the limit per hour, the message says how long to wait", async () => {
+    const { client } = clientFor([
+      [429, { title: "Too many requests", status: 429 }, { "Retry-After": "2940" }],
+    ]);
+    expect(await createPuzzleGenerator(client).generate(5, 5, "hard", noWait)).toEqual({
+      ok: false,
+      message: expect.stringContaining("Try again in 49 minutes."),
+    });
+  });
+
+  test("keeps following the job while the address is over its limit", async () => {
+    const limited: [number, unknown] = [429, { title: "Too many requests", status: 429 }];
+    const { client } = clientFor([[202, QUEUED], ...Array(5).fill(limited), [200, DONE]]);
+    expect(await createPuzzleGenerator(client).generate(5, 5, "hard", noWait)).toEqual({
+      ok: true,
+      puzzleId: "j1",
     });
   });
 

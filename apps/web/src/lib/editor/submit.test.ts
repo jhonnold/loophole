@@ -77,6 +77,15 @@ describe("submissions client", () => {
     expect(requests.map((r) => r.path)).toEqual(["/api/submissions/s1", "/api/submissions/s1"]);
   });
 
+  test("waitFor keeps waiting while the address is over its limit", async () => {
+    const { client } = clientFor([
+      [429, { title: "Too many requests", status: 429 }],
+      [200, PUBLISHED],
+    ]);
+    const result = await createSubmissions(client).waitFor("s1", { sleep: async () => {} });
+    expect(result).toEqual({ ok: true, submission: PUBLISHED });
+  });
+
   test("waitFor gives up after its timeout", async () => {
     const { client } = clientFor([
       [200, PENDING],

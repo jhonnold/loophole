@@ -241,4 +241,4 @@ Phase 2's screens (sign up, waiting, requests, reset link) were built in the cur
 1. Are lost passwords through an admin acceptable for launch? Answered: yes, built in phase 2.
 2. Is reaching admin only from home or over VPN acceptable? This spec assumes yes. The alternative is a public admin page with two-factor login, built before launch.
 3. How long is the sign-up note kept after approval? Dropped: sign-up has no note.
-4. What is the largest puzzle a player may ask to have made? Proposed: 15×15, the largest size the app offers now.
+4. What is the largest puzzle a player may ask to have made? Answered: 720 cells, such as 20×36, built in phase 4. The app still offers up to 15×15.

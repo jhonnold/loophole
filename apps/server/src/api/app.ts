@@ -45,11 +45,11 @@ import type { HintManager } from "../managers/hint-manager.ts";
 import type { JobManager } from "../managers/job-manager.ts";
 import type { ProgressManager } from "../managers/progress-manager.ts";
 import type { PuzzleManager } from "../managers/puzzle-manager.ts";
-import type { ApiMetrics } from "../ports.ts";
+import type { ApiMetrics, RateLimiter, RateRule } from "../ports.ts";
 import { type AccountRouteDeps, registerAccountRoutes } from "./accounts.ts";
 import { registerAdminAccountRoutes } from "./admin-accounts.ts";
 import { adminsOnly } from "./admins-only.ts";
-import { clientAddress, rateLimitKey } from "./client-address.ts";
+import { addressLimits, clientKey } from "./client-address.ts";
 import { sameOriginOnly } from "./csrf.ts";
 import { type DailyRouteDeps, registerDailyRoutes } from "./daily.ts";
 import { type HealthRouteDeps, registerHealthRoutes } from "./health.ts";
@@ -89,6 +89,11 @@ export interface AppDeps
   readonly jobs: JobManager;
   readonly hints: HintManager;
   readonly progress: ProgressManager;
+  /**
+   * Counts every API request by address. Its own limiter: ordinary traffic must not push the login
+   * and sign-up counts out of the other one.
+   */
+  readonly trafficLimiter: RateLimiter;
   /** Folder of the built web app to serve at `/`, with `index.html` for unknown paths. */
   readonly webDir?: string;
   /** Request counts and auth failures for monitoring; route tests leave it out. */
@@ -103,6 +108,18 @@ const NO_METRICS: ApiMetrics = { request() {}, authFailure() {} };
  * Largest request body the API reads, photos aside. Leaves room for a 100×100 puzzle (about 10 KB).
  */
 const MAX_BODY_BYTES = 64 * 1024;
+
+const MINUTE = 60_000;
+
+/**
+ * Limits per client address (NFR-4), beside those on the account routes. Several players can share
+ * an address, and a page that waits for a puzzle asks once a second.
+ */
+const API_LIMIT: RateRule = { limit: 600, windowMs: MINUTE };
+/** A hint can take the API's only thread for up to `HINT_TIME_LIMIT_MS`. */
+const HINT_LIMIT: RateRule = { limit: 30, windowMs: MINUTE };
+/** Every puzzle made stays in the library. */
+const GENERATE_LIMIT: RateRule = { limit: 30, windowMs: 60 * MINUTE };
 
 const healthRoute = createRoute({
   method: "get",
@@ -159,6 +176,7 @@ const hintRoute = createRoute({
     413: problemResponse("Request body larger than 64 KiB."),
     403: problemResponse("Sent from another site (CSRF protection)."),
     415: problemResponse("Request body is not JSON."),
+    429: problemResponse("Too many hints from this address; `Retry-After` says when to try again."),
   },
 });
 
@@ -181,7 +199,7 @@ const generateRoute = createRoute({
     415: problemResponse("Request body is not JSON."),
     403: problemResponse("Sent from another site (CSRF protection)."),
     429: problemResponse(
-      "This player or address already has as many generations waiting or running as allowed.",
+      "This player or address already has as many generations waiting or running as allowed, or the address asked for too many in the last hour (then with `Retry-After`).",
     ),
     503: problemResponse("Too many jobs waiting; try again later."),
   },
@@ -219,6 +237,8 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   const app = new OpenAPIHono({ defaultHook: validationHook });
 
   app.use("*", observe(metrics, deps.accessLog ?? false));
+  const limitAddress = addressLimits(deps.trafficLimiter, deps.trustProxy);
+  app.use("/api/*", limitAddress("api", API_LIMIT));
   const limitBody = (maxSize: number) =>
     bodyLimit({ maxSize, onError: (c) => problem(c, 413, "Request body too large") });
   const limitJson = limitBody(MAX_BODY_BYTES);
@@ -226,6 +246,9 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   app.use(PHOTO_PATH, requireLength);
   app.use("/api/*", (c, next) => (c.req.path === PHOTO_PATH ? limitPhoto : limitJson)(c, next));
   app.use("/api/*", sameOriginOnly(metrics));
+  // After the check above and for POST only, so that another site can't use up a visitor's share.
+  app.post("/api/puzzles/:id/hint", limitAddress("hint", HINT_LIMIT));
+  app.post("/api/jobs/generate", limitAddress("generate", GENERATE_LIMIT));
   app.use("/api/admin/*", adminsOnly(deps.sessions));
 
   app.openapi(healthRoute, (c) => c.json({ status: "ok" as const }, 200));
@@ -264,8 +287,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
 
   app.openapi(generateRoute, async (c) => {
     const user = await currentUser(c, deps.sessions);
-    const requester =
-      user === null ? `ip:${rateLimitKey(clientAddress(c, deps.trustProxy))}` : `user:${user.id}`;
+    const requester = user === null ? `ip:${clientKey(c, deps.trustProxy)}` : `user:${user.id}`;
     const job = jobs.enqueueGenerate(c.req.valid("json"), requester);
     c.header("Location", `/api/jobs/${job.id}`);
     return c.json(toJobDto(job), 202);

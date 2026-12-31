@@ -1,7 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import {
   BUILTIN_PUZZLES,
   createPuzzle,
@@ -20,8 +17,9 @@ import { accountDeps } from "../test-support/accounts.ts";
 import { dailyDeps, storeDaily } from "../test-support/daily.ts";
 import { FakeClock, sequentialIds, testUser } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
-import { expectProblem } from "../test-support/http.ts";
+import { expectProblem, sender } from "../test-support/http.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
+import { withWebDir } from "../test-support/web-dir.ts";
 import { createApp } from "./app.ts";
 import { SESSION_COOKIE } from "./session-cookie.ts";
 
@@ -69,7 +67,18 @@ function setup(options: { webDir?: string; maxQueued?: number; maxPending?: numb
     accounts.users.insert(testUser(id));
     return `${SESSION_COOKIE}=${(await accounts.sessions.create(id)).token}`;
   };
-  return { app, db, repo, queue, clock, puzzles, dailyRepo: daily.dailyRepo, savePuzzle, logIn };
+  return {
+    app,
+    db,
+    repo,
+    queue,
+    clock,
+    limiter: accounts.limiter,
+    puzzles,
+    dailyRepo: daily.dailyRepo,
+    savePuzzle,
+    logIn,
+  };
 }
 
 const postJson = (body: unknown) => ({
@@ -472,6 +481,8 @@ describe("jobs", () => {
       { width: 5, height: 5, seed: "x".repeat(129) },
       { width: 5, height: 5, extra: true },
       { width: 5, height: 5, level: "expert" },
+      { width: 19, height: 38 },
+      { width: 100, height: 100 },
     ]) {
       const problem = await expectProblem(
         await app.request("/api/jobs/generate", postJson(body)),
@@ -480,6 +491,18 @@ describe("jobs", () => {
       expect(problem.errors?.length).toBeGreaterThan(0);
     }
     await expectProblem(await app.request("/api/jobs/generate", postJson("{not json")), 400);
+  });
+
+  test("POST /api/jobs/generate takes up to 720 cells (FR-7)", async () => {
+    const { app } = setup();
+    for (const [width, height] of [
+      [20, 36],
+      [36, 20],
+      [100, 7],
+    ]) {
+      const res = await app.request("/api/jobs/generate", postJson({ width, height }));
+      expect(res.status).toBe(202);
+    }
   });
 
   test("POST /api/jobs/generate refuses bodies over 64 KiB and non-JSON bodies", async () => {
@@ -532,6 +555,79 @@ describe("jobs", () => {
   });
 });
 
+describe("limits per address (NFR-4)", () => {
+  /** Sends the request `times` times and expects `status` each time. */
+  async function answers(status: number, send: () => Response | Promise<Response>, times: number) {
+    for (let n = 0; n < times; n++) expect((await send()).status).toBe(status);
+  }
+
+  test("hints: 30 a minute", async () => {
+    const { app, clock, savePuzzle } = setup();
+    const id = await savePuzzle();
+    const send = sender(app);
+    const hint = (address?: string) =>
+      send("POST", `/api/puzzles/${id}/hint`, { edges: "000000000000" }, { address });
+    await answers(200, hint, 30);
+    const refused = await hint();
+    await expectProblem(refused, 429, "Too many requests");
+    expect(refused.headers.get("Retry-After")).toBe("60");
+    expect((await hint("203.0.113.9")).status).toBe(200);
+    expect((await send("GET", `/api/puzzles/${id}`)).status).toBe(200);
+    clock.advance(60_000);
+    expect((await hint()).status).toBe(200);
+  });
+
+  test("generations: 30 an hour, also when none is waiting", async () => {
+    const { app, clock } = setup({ maxQueued: 100, maxPending: 100 });
+    const send = sender(app);
+    const generate = (address?: string) =>
+      send("POST", "/api/jobs/generate", { width: 5, height: 5 }, { address });
+    await answers(202, generate, 30);
+    const refused = await generate();
+    await expectProblem(refused, 429, "Too many requests");
+    expect(refused.headers.get("Retry-After")).toBe("3600");
+    expect((await generate("203.0.113.9")).status).toBe(202);
+    clock.advance(60 * 60_000);
+    expect((await generate()).status).toBe(202);
+  });
+
+  test("what another site makes a browser send doesn't use up hints or generations", async () => {
+    const { app, savePuzzle } = setup();
+    const send = sender(app);
+    const headers = { "Sec-Fetch-Site": "cross-site" };
+    const paths = [`/api/puzzles/${await savePuzzle()}/hint`, "/api/jobs/generate"];
+    for (const path of paths) {
+      await answers(403, () => send("POST", path, {}, { headers }), 30);
+      await answers(404, () => send("GET", path, undefined, { headers }), 30);
+    }
+    expect((await send("POST", paths[0], { edges: "000000000000" })).status).toBe(200);
+    expect((await send("POST", paths[1], { width: 5, height: 5 })).status).toBe(202);
+  });
+
+  test("the whole API: 600 a minute, whatever the route; pages aren't counted", async () => {
+    await withWebDir(async (webDir) => {
+      const { app } = setup({ webDir });
+      const send = sender(app);
+      const get = (path: string, address?: string) => send("GET", path, undefined, { address });
+      await answers(200, () => get("/"), 5);
+      await answers(200, () => get("/api/health"), 300);
+      await answers(404, () => get("/api/nothing"), 300);
+      await expectProblem(await get("/api/puzzles"), 429, "Too many requests");
+      expect((await get("/")).status).toBe(200);
+      expect((await get("/api/puzzles", "203.0.113.9")).status).toBe(200);
+    });
+  });
+
+  test("traffic is counted apart from logins", async () => {
+    const { app, limiter } = setup();
+    const send = sender(app);
+    await send("GET", "/api/puzzles");
+    expect(limiter.size).toBe(0);
+    await send("POST", "/api/auth/login", { username: "nobody", password: "hunter22" });
+    expect(limiter.size).toBeGreaterThan(0);
+  });
+});
+
 describe("other paths", () => {
   test("unknown API paths are 404 problems", async () => {
     await expectProblem(await setup().app.request("/api/nothing"), 404);
@@ -539,17 +635,12 @@ describe("other paths", () => {
   });
 
   test("serves the web app with index.html for client-side routes", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "loophole-web-"));
-    try {
-      writeFileSync(join(dir, "index.html"), "<html>app</html>");
-      writeFileSync(join(dir, "robots.txt"), "User-agent: *");
-      const { app } = setup({ webDir: dir });
+    await withWebDir(async (webDir) => {
+      const { app } = setup({ webDir });
       expect(await (await app.request("/robots.txt")).text()).toBe("User-agent: *");
       expect(await (await app.request("/")).text()).toBe("<html>app</html>");
       expect(await (await app.request("/play/abc")).text()).toBe("<html>app</html>");
       await expectProblem(await app.request("/api/nothing"), 404);
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
+    });
   });
 });

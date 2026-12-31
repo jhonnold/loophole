@@ -1,6 +1,7 @@
 import type { ApiClient } from "@loophole/api-client";
 import { parsePuzzle } from "@loophole/core";
 import { failureMessage, OFFLINE } from "../auth/auth.ts";
+import { waitText } from "../wait-text.ts";
 import type { Draft } from "./draft.ts";
 
 // Making a puzzle from a photo (PRD FR-34): asking the API to read one, and checking what it read.
@@ -51,14 +52,6 @@ export function sentSize(width: number, height: number): { width: number; height
   );
   const side = (length: number) => Math.max(1, Math.round(length * scale));
   return { width: side(width), height: side(height) };
-}
-
-/** "in 5 minutes", "in 3 hours": how long until a limit opens again. */
-function waitText(seconds: number): string {
-  const minutes = Math.max(1, Math.ceil(seconds / 60));
-  if (minutes < 60) return `in ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
-  const hours = Math.ceil(minutes / 60);
-  return `in ${hours} ${hours === 1 ? "hour" : "hours"}`;
 }
 
 function refusal(response: Response, problem: unknown): string {

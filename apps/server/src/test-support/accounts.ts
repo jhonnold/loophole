@@ -46,6 +46,7 @@ export function accountDeps(db: Database, clock: Clock) {
     accounts,
     sessions,
     limiter,
+    trafficLimiter: new MemoryRateLimiter(clock),
     trustProxy: false,
     users,
     addAccount,

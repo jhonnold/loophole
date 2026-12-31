@@ -996,3 +996,13 @@ Entry format:
 - **Question:** How exact is "pinned to exact versions" for CI actions?
 - **Decision:** The full commit, with the version in a comment on the same line. Dependabot updates both.
 - **Reason:** A tag can be moved to other code by whoever controls the action, and the image workflow can write to the container registry.
+
+## 2026-12-31 · WT35 `hardening` · Limits by address on the whole API
+- **Question:** Only the account routes had limits by address. What do hints, generations and everything else get?
+- **Decision:** 600 requests a minute under `/api`, 30 hints a minute and 30 generations an hour, each per address. The first counts every request; the other two leave out what the cross-site check refuses, so another site can't use up a visitor's share. They are counted in a rate limiter of their own. Pages and other static files aren't counted.
+- **Reason:** A hint may hold the API's only thread for 500 ms, so 30 a minute leave one address at most a quarter of it; the most the internal site saw was 8 a minute. A generated puzzle stays in the library for good. The ceiling leaves room for several players behind one address, since a page waiting for a puzzle asks once a second. With one limiter for all, a crowd of ordinary visitors could fill it and push out the counts that slow down password guessing. A file costs no database work, and refusing one would break the page.
+
+## 2026-12-31 · WT35 `hardening` · The largest puzzle to ask for
+- **Question:** Anyone could ask the worker for a 100×100, which takes minutes. What is the most?
+- **Decision:** 720 cells, whatever the shape, such as 20×36 (Jay). The API refuses more with 400. Dailies don't pass through that check, and puzzles made in the editor may still be up to 100×100.
+- **Reason:** Time goes with the number of cells: the slowest of 90 at up to 720 cells, 7×100 among them, took 0.6 s on the desktop. So a few requests can't hold up the worker.
