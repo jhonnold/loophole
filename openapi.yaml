@@ -34,9 +34,27 @@ components:
           type: integer
           minimum: 0
           description: How many puzzles match the filters in all.
+        levels:
+          type: object
+          properties:
+            easy:
+              type: integer
+              minimum: 0
+            medium:
+              type: integer
+              minimum: 0
+            hard:
+              type: integer
+              minimum: 0
+          required:
+            - easy
+            - medium
+            - hard
+          description: How many match at each level, leaving out the `level` filter.
       required:
         - items
         - total
+        - levels
     PuzzleSummary:
       type: object
       properties:
@@ -52,6 +70,9 @@ components:
           type: integer
           minimum: 1
           maximum: 100
+        clues:
+          type: string
+          description: Clue string (docs/FORMAT.md).
         origin:
           $ref: "#/components/schemas/PuzzleOrigin"
         source:
@@ -68,6 +89,22 @@ components:
             - "null"
           description: The username of the player who made it; null when there is no
             creator, such as one who deleted their account.
+        daily:
+          type:
+            - object
+            - "null"
+          properties:
+            day:
+              type: string
+              example: 2026-11-28
+              description: The UTC day.
+            size:
+              type: integer
+              description: "The size class: the puzzle is size × size."
+          required:
+            - day
+            - size
+          description: Set when it is a daily puzzle.
         progress:
           anyOf:
             - $ref: "#/components/schemas/PuzzleProgress"
@@ -78,11 +115,13 @@ components:
         - id
         - width
         - height
+        - clues
         - origin
         - source
         - level
         - createdAt
         - creatorName
+        - daily
         - progress
     PuzzleOrigin:
       type: string
@@ -117,9 +156,17 @@ components:
           type: integer
           minimum: 0
           description: Play time on the saved attempt.
+        edges:
+          type: string
+          description: Edge states (docs/FORMAT.md).
+        late:
+          type: boolean
+          description: A daily puzzle solved with no finished ranked attempt.
       required:
         - solved
         - elapsedMs
+        - edges
+        - late
       description: The logged-in player's saved board, in short.
     Problem:
       type: object
@@ -1675,10 +1722,23 @@ paths:
     get:
       summary: "The puzzle library: published puzzles, newest first, filtered and a
         page at a time"
-      description: Built-in, generated and player-made puzzles; daily puzzles are
-        listed on their own. For a logged-in player each puzzle carries their
+      description: Built-in, generated and player-made puzzles, and daily puzzles once
+        their day is over. For a logged-in player each puzzle carries their
         saved progress, and `status` filters by it.
       parameters:
+        - schema:
+            type: string
+            enum:
+              - daily
+              - players
+              - mine
+            description: Daily puzzles, puzzles made by players, or the logged-in player's
+              own (guests get 401).
+          required: false
+          description: Daily puzzles, puzzles made by players, or the logged-in player's
+            own (guests get 401).
+          name: kind
+          in: query
         - schema:
             type: string
             enum:
@@ -1755,7 +1815,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "401":
-          description: "`status` was given without a login."
+          description: "`status` or `kind=mine` was given without a login."
           content:
             application/problem+json:
               schema:

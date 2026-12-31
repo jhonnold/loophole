@@ -77,26 +77,36 @@ export class FakePuzzleRepository implements PuzzleRepository {
   }
 
   /**
-   * Filters by size, level and source like the SQL. It knows no users or progress: entries have
-   * neither a creator's name nor progress, so every puzzle counts as not started.
+   * Filters by kind, size, level and source like the SQL. It knows no users, dailies or progress:
+   * entries have no creator's name, day or progress, so every puzzle counts as not started.
    */
   listLibrary(query: LibraryQuery): LibraryPage {
     const bucket = query.size === undefined ? null : SIZE_BUCKETS[query.size];
-    const matching = [...this.records.values()]
-      .filter((r) => r.status === "published" && r.releaseAt === null)
+    const listedAt = (r: PuzzleRecord) =>
+      r.releaseAt === null ? r.createdAt : r.releaseAt + 86_400_000;
+    const kinds = {
+      daily: (r: PuzzleRecord) => r.releaseAt !== null,
+      players: (r: PuzzleRecord) => r.origin === "submitted",
+      mine: (r: PuzzleRecord) => r.creatorId === query.viewerId,
+    };
+    const anyLevel = [...this.records.values()]
+      .filter((r) => r.status === "published" && listedAt(r) <= query.now)
+      .filter((r) => query.kind === undefined || kinds[query.kind](r))
       .filter((r) => {
         const side = Math.max(r.puzzle.grid.width, r.puzzle.grid.height);
         return bucket === null || (side >= bucket.minSide && side <= bucket.maxSide);
       })
-      .filter((r) => query.level === undefined || r.level === query.level)
       .filter((r) => query.source === undefined || puzzleSource(r) === query.source)
       .filter((_) => query.status === undefined || query.status === "not-started")
-      .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1));
+      .sort((a, b) => listedAt(b) - listedAt(a) || (a.id < b.id ? -1 : 1));
+    const at = (level: Level) => anyLevel.filter((r) => r.level === level).length;
+    const matching = anyLevel.filter((r) => query.level === undefined || r.level === query.level);
     return {
       items: matching
         .slice(query.offset, query.offset + query.limit)
-        .map((record) => ({ record, creatorName: null, progress: null })),
+        .map((record) => ({ record, creatorName: null, daily: null, progress: null })),
       total: matching.length,
+      levels: { easy: at("easy"), medium: at("medium"), hard: at("hard") },
     };
   }
 

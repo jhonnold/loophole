@@ -6,9 +6,13 @@ import { openDatabase } from "./database.ts";
 import { SqlitePuzzleRepository } from "./puzzle-repository.ts";
 import { SqliteUserRepository } from "./user-repository.ts";
 
+/** After everything here is listed. */
+const NOW = Date.UTC(2026, 11, 1);
+const DAY = 86_400_000;
+
 /** The ids and total of a library page; filters off, the first 100, for a guest unless given. */
 function library(repo: SqlitePuzzleRepository, query: Partial<LibraryQuery> = {}) {
-  const page = repo.listLibrary({ viewerId: null, offset: 0, limit: 100, ...query });
+  const page = repo.listLibrary({ viewerId: null, now: NOW, offset: 0, limit: 100, ...query });
   return { ids: page.items.map((e) => e.record.id), total: page.total };
 }
 
@@ -102,13 +106,74 @@ describe("SqlitePuzzleRepository", () => {
     expect(library(repo, { offset: 4 })).toEqual({ ids: [], total: 4 });
   });
 
-  test("keeps a daily puzzle's release time and leaves it out of the library", () => {
-    const repo = new SqlitePuzzleRepository(openDatabase(":memory:"));
-    repo.insert(record("practice", 1));
-    repo.insert({ ...record("daily", 2), releaseAt: 5000 });
-    expect(repo.get("daily")?.releaseAt).toBe(5000);
-    expect(repo.get("practice")?.releaseAt).toBeNull();
-    expect(library(repo)).toEqual({ ids: ["practice"], total: 1 });
+  test("keeps a daily puzzle's release time and lists it from the end of its day", () => {
+    const db = openDatabase(":memory:");
+    const repo = new SqlitePuzzleRepository(db);
+    // Made two days before its day, it still comes in above what was made during the day.
+    const start = 10 * DAY;
+    repo.insert({ ...record("daily", 8 * DAY), releaseAt: start });
+    repo.insert(record("before", 9 * DAY));
+    repo.insert(record("during", start + 5));
+    repo.insert(record("after", start + DAY + 1));
+    expect(repo.get("daily")?.releaseAt).toBe(start);
+    expect(repo.get("before")?.releaseAt).toBeNull();
+    expect(library(repo, { now: start + DAY - 1 }).ids).toEqual(["during", "before"]);
+    expect(library(repo, { now: start + DAY }).ids).toEqual(["daily", "during", "before"]);
+    expect(library(repo).ids).toEqual(["after", "daily", "during", "before"]);
+    // A page comes off the index in order, with no sort.
+    const plan = db
+      .query<{ detail: string }, []>(
+        "EXPLAIN QUERY PLAN SELECT id FROM puzzles WHERE status = 'published' AND listed_at <= 9 ORDER BY listed_at DESC, id LIMIT 6",
+      )
+      .all();
+    expect(plan.map((row) => row.detail).join("; ")).toMatch(/^SEARCH .* puzzles_by_listed [^;]*$/);
+  });
+
+  test("filters by kind: dailies, player-made, and the viewer's own", () => {
+    const db = openDatabase(":memory:");
+    const users = new SqliteUserRepository(db);
+    for (const id of ["u1", "u2"]) users.insert(testUser(id));
+    const repo = new SqlitePuzzleRepository(db);
+    repo.insert({ ...record("daily", 4), releaseAt: 4 });
+    repo.insert(record("generated", 3));
+    repo.insert({ ...record("mine", 2), origin: "submitted", creatorId: "u1" });
+    repo.insert({ ...record("theirs", 1), origin: "submitted", creatorId: "u2", level: "easy" });
+    expect(library(repo, { kind: "daily" })).toEqual({ ids: ["daily"], total: 1 });
+    expect(library(repo, { kind: "players" }).ids).toEqual(["mine", "theirs"]);
+    expect(library(repo, { kind: "mine", viewerId: "u1" })).toEqual({ ids: ["mine"], total: 1 });
+    // The counts per level follow the other filters, but not the level.
+    const page = { viewerId: null, now: NOW, offset: 0, limit: 1 };
+    expect(repo.listLibrary(page).levels).toEqual({ easy: 1, medium: 0, hard: 3 });
+    expect(repo.listLibrary({ ...page, kind: "players", level: "easy" })).toMatchObject({
+      total: 1,
+      levels: { easy: 1, medium: 0, hard: 1 },
+    });
+  });
+
+  test("a daily solved without a finished ranked attempt is late", () => {
+    const db = openDatabase(":memory:");
+    new SqliteUserRepository(db).insert(testUser("u1"));
+    const repo = new SqlitePuzzleRepository(db);
+    const finished = { ranked: 9, abandoned: null, unranked: undefined };
+    for (const [i, [id, at]] of Object.entries(finished).entries()) {
+      repo.insert({ ...record(id, 1), releaseAt: i * DAY });
+      db.query(
+        "INSERT INTO dailies (day, size, attempt, job_id, puzzle_id, created_at) VALUES ($day, 5, 0, 'j', $id, 1)",
+      ).run({ day: `2026-10-0${i + 1}`, id });
+      db.query(
+        "INSERT INTO progress (user_id, puzzle_id, edges, elapsed_ms, solved, assisted, version, device, created_at, updated_at) VALUES ('u1', $id, '0', 1, 1, 0, 1, 'd', 0, 0)",
+      ).run({ id });
+      if (at === undefined) continue;
+      db.query(
+        "INSERT INTO attempts (user_id, puzzle_id, day, area, level, started_at, finished_at, assisted, ranked) VALUES ('u1', $id, '2026-10-01', 4, 'hard', 1, $at, 0, 0)",
+      ).run({ id, at });
+    }
+    const page = repo.listLibrary({ viewerId: "u1", now: NOW, offset: 0, limit: 10 });
+    expect(page.items.map((e) => [e.record.id, e.daily?.day, e.progress?.late])).toEqual([
+      ["unranked", "2026-10-03", true],
+      ["abandoned", "2026-10-02", true],
+      ["ranked", "2026-10-01", false],
+    ]);
   });
 
   test("the size filter goes by the larger side, and the smallest range takes boards under 5", () => {
@@ -158,7 +223,7 @@ describe("SqlitePuzzleRepository", () => {
     repo.insert({ ...record("orphan", 2), origin: "submitted", creatorId: "u2" });
     users.delete("u2");
     repo.insert(record("generated", 1));
-    const page = repo.listLibrary({ viewerId: null, offset: 0, limit: 10 });
+    const page = repo.listLibrary({ viewerId: null, now: NOW, offset: 0, limit: 10 });
     expect(page.items.map((e) => [e.record.id, e.creatorName])).toEqual([
       ["made", "player-u1"],
       ["orphan", null],
@@ -188,10 +253,10 @@ describe("SqlitePuzzleRepository", () => {
     save.run({ user: "u1", puzzle: "playing", ms: 220_000, solved: 0 });
     // Another player's progress counts for nothing here.
     save.run({ user: "u2", puzzle: "others", ms: 1, solved: 1 });
-    const page = repo.listLibrary({ viewerId: "u1", offset: 0, limit: 10 });
+    const page = repo.listLibrary({ viewerId: "u1", now: NOW, offset: 0, limit: 10 });
     expect(page.items.map((e) => [e.record.id, e.progress])).toEqual([
-      ["solved", { solved: true, elapsedMs: 58_000 }],
-      ["playing", { solved: false, elapsedMs: 220_000 }],
+      ["solved", { solved: true, elapsedMs: 58_000, edges: "0", late: false }],
+      ["playing", { solved: false, elapsedMs: 220_000, edges: "0", late: false }],
       ["new", null],
       ["others", null],
     ]);
@@ -201,7 +266,7 @@ describe("SqlitePuzzleRepository", () => {
     expect(as("not-started")).toEqual({ ids: ["new", "others"], total: 2 });
     expect(library(repo, { viewerId: "u2", status: "solved" }).ids).toEqual(["others"]);
     // A guest sees no progress at all.
-    const guest = repo.listLibrary({ viewerId: null, offset: 0, limit: 10 });
+    const guest = repo.listLibrary({ viewerId: null, now: NOW, offset: 0, limit: 10 });
     expect(guest.items.every((e) => e.progress === null)).toBe(true);
   });
 

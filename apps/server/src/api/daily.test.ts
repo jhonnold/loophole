@@ -126,8 +126,11 @@ describe("GET /api/daily (FR-22)", () => {
       404,
       "Puzzle not found",
     );
-    // Dailies aren't in the practice list.
-    expect(await (await send("GET", "/api/puzzles")).json()).toEqual({ items: [], total: 0 });
+    // The library has the daily whose day is over, not today's or one to come.
+    expect(await (await send("GET", "/api/puzzles")).json()).toMatchObject({
+      items: [{ id: "d24" }],
+      total: 1,
+    });
     clock.time = MIDNIGHT;
     expect((await send("GET", "/api/puzzles/d26")).status).toBe(200);
   });

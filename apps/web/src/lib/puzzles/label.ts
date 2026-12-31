@@ -24,18 +24,17 @@ export function progressLabel(p: ProgressSummary): string {
   return `${kind} · ${levelName(p.level)} ${dims}`;
 }
 
-/** Where a saved puzzle is played: a daily on its own page, anything else on the play page. */
-export function progressHref(p: ProgressSummary): string {
-  return p.daily === null
-    ? `/play/${encodeURIComponent(p.puzzleId)}`
-    : dailyPath(p.daily.day, p.daily.size);
+/** Where a puzzle is played: a daily on its own page, anything else on the play page. */
+export function puzzleHref(id: string, daily: ProgressSummary["daily"]): string {
+  return daily === null ? `/play/${encodeURIComponent(id)}` : dailyPath(daily.day, daily.size);
 }
 
 /**
- * A library card's second line: "Built-in", "Generated · 30 Nov", or for a player's puzzle
+ * A library card's second line: "Daily · 29 Nov", "Built-in", "Generated · 30 Nov", or for a player's puzzle
  * "Player-made · by tsuru · 30 Nov" ("Anonymous" once the player deleted their account).
  */
 export function sourceLine(p: LibraryEntry): string {
+  if (p.daily !== null) return `Daily · ${shortDay(p.daily.day)}`;
   const day = shortDay(p.createdAt.slice(0, 10));
   switch (p.source) {
     case "builtin":

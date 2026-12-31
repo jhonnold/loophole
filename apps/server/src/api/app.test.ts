@@ -17,7 +17,7 @@ import { SqlitePuzzleRepository } from "../adapters/db/puzzle-repository.ts";
 import { JobManager } from "../managers/job-manager.ts";
 import { PuzzleManager } from "../managers/puzzle-manager.ts";
 import { accountDeps } from "../test-support/accounts.ts";
-import { dailyDeps } from "../test-support/daily.ts";
+import { dailyDeps, storeDaily } from "../test-support/daily.ts";
 import { FakeClock, sequentialIds, testUser } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
 import { expectProblem } from "../test-support/http.ts";
@@ -46,11 +46,12 @@ function setup(options: { webDir?: string; maxQueued?: number; maxPending?: numb
     maxPendingPerRequester: options.maxPending ?? 10,
   });
   const accounts = accountDeps(db, clock);
+  const daily = dailyDeps(db, clock, puzzles);
   const app = createApp({
     puzzles,
     jobs,
     ...accounts,
-    ...dailyDeps(db, clock, puzzles),
+    ...daily,
     progress: sqliteProgress(db, puzzles, clock),
     health: healthManager(db, clock),
     ...submissionDeps(db, clock, puzzles, jobs),
@@ -70,7 +71,7 @@ function setup(options: { webDir?: string; maxQueued?: number; maxPending?: numb
     accounts.users.insert(testUser(id));
     return `${SESSION_COOKIE}=${(await accounts.sessions.create(id)).token}`;
   };
-  return { app, db, repo, queue, clock, puzzles, savePuzzle, logIn };
+  return { app, db, repo, queue, clock, puzzles, dailyRepo: daily.dailyRepo, savePuzzle, logIn };
 }
 
 const postJson = (body: unknown) => ({
@@ -142,15 +143,18 @@ describe("puzzles", () => {
           id: b,
           width: 2,
           height: 2,
+          clues: "2222",
           origin: "generated",
           source: "generated",
           level: "hard",
           createdAt: "2026-10-25T12:00:01.000Z",
           creatorName: null,
+          daily: null,
           progress: null,
         },
       ],
       total: 2,
+      levels: { easy: 0, medium: 0, hard: 2 },
     });
     const all = (await (await app.request("/api/puzzles")).json()) as { items: { id: string }[] };
     expect(all.items.map((p) => p.id)).toEqual([b, a]);
@@ -169,6 +173,7 @@ describe("puzzles", () => {
       ["size=4-6", "size"],
       ["level=expert", "level"],
       ["source=mine", "source"],
+      ["kind=builtin", "kind"],
       ["status=done", "status"],
     ]) {
       const body = await expectProblem(await app.request(`/api/puzzles?${query}`), 400);
@@ -251,7 +256,10 @@ describe("puzzles", () => {
     });
     const mine = await (await app.request("/api/puzzles", { headers: { Cookie: ann } })).json();
     expect(mine).toMatchObject({
-      items: [{ id: "anon", progress: null }, { progress: { solved: true, elapsedMs: 58000 } }],
+      items: [
+        { id: "anon", progress: null },
+        { progress: { solved: true, elapsedMs: 58000, edges: SOLUTION } },
+      ],
     });
     const solved = await app.request("/api/puzzles?status=solved", { headers: { Cookie: ann } });
     expect(await solved.json()).toMatchObject({ items: [{ id: "made" }], total: 1 });
@@ -259,11 +267,30 @@ describe("puzzles", () => {
       headers: { Cookie: ann },
     });
     expect(await fresh.json()).toMatchObject({ items: [{ id: "anon" }], total: 1 });
+    const own = await app.request("/api/puzzles?kind=mine", { headers: { Cookie: ann } });
+    expect(await own.json()).toMatchObject({ items: [{ id: "anon" }], total: 1 });
   });
 
-  test("GET /api/puzzles with status is 401 for a guest", async () => {
-    const body = await expectProblem(await setup().app.request("/api/puzzles?status=solved"), 401);
+  test("GET /api/puzzles with status or kind=mine is 401 for a guest", async () => {
+    const { app } = setup();
+    const body = await expectProblem(await app.request("/api/puzzles?status=solved"), 401);
     expect(body.detail).toBe("Log in to filter by status.");
+    const mine = await expectProblem(await app.request("/api/puzzles?kind=mine"), 401);
+    expect(mine.detail).toBe("Log in to see your own puzzles.");
+  });
+
+  test("a daily joins GET /api/puzzles at 00:00 UTC after its day, not before (FR-32)", async () => {
+    const { app, clock, puzzles, dailyRepo } = setup();
+    await storeDaily(dailyRepo, puzzles, "2026-10-25", "today");
+    const list = async () => (await app.request("/api/puzzles")).text();
+    clock.advance(12 * 3_600_000 - 1);
+    expect(JSON.parse(await list())).toMatchObject({ items: [], total: 0 });
+    expect(await list()).not.toContain("2222");
+    clock.advance(1);
+    expect(JSON.parse(await list())).toMatchObject({
+      items: [{ id: "today", clues: "2222", daily: { day: "2026-10-25", size: 5 } }],
+      total: 1,
+    });
   });
 });
 

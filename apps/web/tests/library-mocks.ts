@@ -29,11 +29,13 @@ export const LIBRARY: Entry[] = [
       id: `lib-${i + 1}`,
       width,
       height,
+      clues: ".".repeat(width * height),
       origin: submitted ? "submitted" : "generated",
       source: submitted ? "submitted" : "generated",
       level: submitted ? "hard" : LEVELS[Math.floor(i / 3) % 3],
       createdAt: new Date(Date.UTC(2026, 10, 30, 12) - i * 3_600_000).toISOString(),
       creatorName: submitted ? NAMES[i % NAMES.length] : null,
+      daily: null,
       progress: null,
     };
   }),
@@ -52,11 +54,13 @@ export const LIBRARY: Entry[] = [
       id,
       width: size,
       height: size,
+      clues: ".".repeat(size * size),
       origin: "generated",
       source: "builtin",
       level,
       createdAt: new Date(Date.UTC(2026, 9, 25) - i).toISOString(),
       creatorName: null,
+      daily: null,
       progress: null,
     }),
   ),
@@ -97,7 +101,8 @@ export async function mockLibraryApi(page: Page, options: LibraryMockOptions = {
       const bucket = BUCKETS[q.get("size") ?? ""];
       const matching = LIBRARY.map((e) => ({
         ...e,
-        progress: options.user ? (progress[e.id] ?? null) : null,
+        progress:
+          options.user && progress[e.id] ? { edges: "", late: false, ...progress[e.id] } : null,
       })).filter((e) => {
         const side = Math.max(e.width, e.height);
         if (bucket && (side < bucket[0] || side > bucket[1])) return false;
@@ -116,6 +121,7 @@ export async function mockLibraryApi(page: Page, options: LibraryMockOptions = {
         body: JSON.stringify({
           items: matching.slice(offset, offset + limit),
           total: matching.length,
+          levels: { easy: 0, medium: 0, hard: 0 },
         }),
       });
     },

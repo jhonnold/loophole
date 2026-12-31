@@ -202,3 +202,17 @@ describe("013: usernames", () => {
     expect(db.query("SELECT creator_id FROM puzzles").all()).toEqual([{ creator_id: null }]);
   });
 });
+
+describe("014: when a puzzle is listed", () => {
+  test("stored puzzles are listed from when they were made, and dailies from the end of their day", () => {
+    const db = migratedFrom(14, (db) => {
+      db.run(
+        "INSERT INTO puzzles (id, width, height, clues, origin, status, solution_key, created_at, release_at) VALUES ('p1', 1, 1, '.', 'generated', 'published', 'k', 7, NULL), ('d1', 1, 1, '.', 'generated', 'published', 'k', 1, 1000)",
+      );
+    });
+    expect(db.query("SELECT id, listed_at FROM puzzles ORDER BY id").all()).toEqual([
+      { id: "d1", listed_at: 86_401_000 },
+      { id: "p1", listed_at: 7 },
+    ]);
+  });
+});

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Schemas } from "@loophole/api-client";
   import { formatClock } from "../game/timer.ts";
-  import { progressHref, progressLabel } from "../puzzles/label.ts";
+  import { progressLabel, puzzleHref } from "../puzzles/label.ts";
 
   interface Props {
     items: readonly Schemas["ProgressSummary"][];
@@ -19,7 +19,7 @@
   {#each items as p (p.puzzleId)}
     {@const label = progressLabel(p)}
     <li>
-      <a href={progressHref(p)}><b>{label}</b><span class="clock">{formatClock(p.elapsedMs)}</span></a>
+      <a href={puzzleHref(p.puzzleId, p.daily)}><b>{label}</b><span class="clock">{formatClock(p.elapsedMs)}</span></a>
       <button type="button" aria-label="Remove {label} from {from}" onclick={() => onremove(p.puzzleId)}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>

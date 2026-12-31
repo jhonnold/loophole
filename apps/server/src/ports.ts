@@ -39,9 +39,9 @@ export interface PuzzleRepository {
   insert(record: PuzzleRecord): void;
   get(id: string): PuzzleRecord | null;
   /**
-   * The puzzle library: published puzzles that aren't daily puzzles and pass the query's filters,
-   * newest first, one page of them with the creator's username and the viewer's progress, and
-   * how many match in all.
+   * The puzzle library: published puzzles that pass the query's filters, a daily only once its day
+   * is over, newest first. One page of them with the creator's username and the viewer's progress,
+   * and how many match in all and at each level.
    */
   listLibrary(query: LibraryQuery): LibraryPage;
   /** A stored puzzle, published or not, with the same size and clues as `puzzle`; null if none. */

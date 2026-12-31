@@ -192,7 +192,7 @@ describe("PuzzleManager for submitted puzzles", () => {
 
 describe("PuzzleManager for built-in puzzles", () => {
   test("seedBuiltins stores each built-in once, published, with its solution and a fixed time", async () => {
-    const { puzzles, blobs, manager } = setup();
+    const { puzzles, blobs, clock, manager } = setup();
     const ids = BUILTIN_PUZZLES.map((b) => b.id);
     expect(await manager.seedBuiltins(BUILTIN_PUZZLES)).toEqual(ids);
     BUILTIN_PUZZLES.forEach((b, i) => {
@@ -211,6 +211,7 @@ describe("PuzzleManager for built-in puzzles", () => {
     const solved = verify(manager.get(small.id)?.puzzle ?? createPuzzle(1, 1)).solutions[0];
     expect(await blobs.get(`puzzles/${small.id}/solution.txt`)).toBe(encodeEdges(solved));
     // Built-ins list smallest first among themselves.
+    clock.advance(BUILTINS_CREATED_AT);
     const listed = manager.listLibrary({ ...LIBRARY, source: "builtin" });
     expect(listed.items.map((e) => e.record.id)).toEqual(ids);
     // A second start stores nothing and leaves the blob store alone.

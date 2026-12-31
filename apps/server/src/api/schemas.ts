@@ -51,6 +51,14 @@ const SIZE_BUCKET_IDS = Object.keys(SIZE_BUCKETS) as [
   ...(keyof typeof SIZE_BUCKETS)[],
 ];
 
+/** The kinds of puzzle the library filters by (domain's `PuzzleKind`). */
+export const PuzzleKindSchema = z.enum(["daily", "players", "mine"]);
+
+export const DailyKeySchema = z.object({
+  day: z.string().openapi({ example: "2026-11-28", description: "The UTC day." }),
+  size: z.int().openapi({ description: "The size class: the puzzle is size × size." }),
+});
+
 export const PlayStatusSchema = z.enum(["not-started", "in-progress", "solved"]);
 
 export const LevelSchema = z.enum(LEVELS).openapi("Level", {
@@ -72,6 +80,10 @@ export const PuzzleProgressSchema = z
   .object({
     solved: z.boolean(),
     elapsedMs: z.int().min(0).openapi({ description: "Play time on the saved attempt." }),
+    edges: z.string().openapi({ description: "Edge states (docs/FORMAT.md)." }),
+    late: z.boolean().openapi({
+      description: "A daily puzzle solved with no finished ranked attempt.",
+    }),
   })
   .openapi("PuzzleProgress", { description: "The logged-in player's saved board, in short." });
 
@@ -80,6 +92,7 @@ export const PuzzleSummarySchema = z
     id: Id,
     width: Size,
     height: Size,
+    clues: z.string().openapi({ description: "Clue string (docs/FORMAT.md)." }),
     origin: PuzzleOriginSchema,
     source: PuzzleSourceSchema,
     level: LevelSchema,
@@ -88,6 +101,7 @@ export const PuzzleSummarySchema = z
       description:
         "The username of the player who made it; null when there is no creator, such as one who deleted their account.",
     }),
+    daily: DailyKeySchema.nullable().openapi({ description: "Set when it is a daily puzzle." }),
     progress: z.union([PuzzleProgressSchema, z.null()]).openapi({
       description: "The logged-in player's saved board; null for a guest or when nothing is saved.",
     }),
@@ -98,10 +112,17 @@ export const PuzzleListSchema = z
   .object({
     items: z.array(PuzzleSummarySchema),
     total: z.int().min(0).openapi({ description: "How many puzzles match the filters in all." }),
+    levels: z
+      .object({ easy: z.int().min(0), medium: z.int().min(0), hard: z.int().min(0) })
+      .openapi({ description: "How many match at each level, leaving out the `level` filter." }),
   })
   .openapi("PuzzleList");
 
 export const PuzzleListQuerySchema = z.object({
+  kind: PuzzleKindSchema.optional().openapi({
+    description:
+      "Daily puzzles, puzzles made by players, or the logged-in player's own (guests get 401).",
+  }),
   size: z.enum(SIZE_BUCKET_IDS).optional().openapi({
     description:
       "Boards whose larger side is in this range. The smallest range also takes boards under 5.",

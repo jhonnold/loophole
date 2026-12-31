@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import {
   DEFAULT_LEVEL,
+  LEVELS,
   type Level,
   type Puzzle,
   type PuzzleWireV1,
@@ -8,6 +9,7 @@ import {
   serializePuzzle,
 } from "@loophole/core";
 import {
+  type LibraryEntry,
   type LibraryPage,
   type LibraryQuery,
   type PuzzleOrigin,
@@ -43,11 +45,17 @@ type LibraryRow = PuzzleRow & {
   creator_name: string | null;
   progress_solved: number | null;
   progress_elapsed_ms: number | null;
+  progress_edges: string | null;
+  daily_day: string | null;
+  daily_size: number | null;
+  attempt_finished_at: number | null;
 };
 
 /** The library's parameters; every one is bound on every call, null when its filter is off. */
 type LibraryParams = {
   viewer: string | null;
+  now: number;
+  kind: string | null;
   minSide: number | null;
   maxSide: number | null;
   level: string | null;
@@ -55,15 +63,16 @@ type LibraryParams = {
   status: string | null;
 };
 
-/**
- * Published practice puzzles (dailies, the only ones with a release time, are listed on their own)
- * that pass the filters. `p` is the puzzle, `u` its creator, `pr` the viewer's
- * progress on it.
- */
+/** The puzzle `p` and the viewer's progress on it, `pr`. */
 const LIBRARY_FROM = `FROM puzzles p
-  LEFT JOIN users u ON u.id = p.creator_id
-  LEFT JOIN progress pr ON pr.puzzle_id = p.id AND pr.user_id = $viewer
-  WHERE p.status = 'published' AND p.release_at IS NULL
+  LEFT JOIN progress pr ON pr.puzzle_id = p.id AND pr.user_id = $viewer`;
+
+/** Published puzzles that pass the filters; a daily, once its day is over (`014_listed_at.sql`). */
+const LIBRARY_WHERE = `WHERE p.status = 'published' AND p.listed_at <= $now
+    AND ($kind IS NULL
+      OR ($kind = 'daily' AND p.release_at IS NOT NULL)
+      OR ($kind = 'players' AND p.origin = 'submitted')
+      OR ($kind = 'mine' AND p.creator_id = $viewer))
     AND ($minSide IS NULL OR max(p.width, p.height) BETWEEN $minSide AND $maxSide)
     AND ($level IS NULL OR p.level = $level)
     AND ($source IS NULL
@@ -102,12 +111,17 @@ export class SqlitePuzzleRepository implements PuzzleRepository {
       `SELECT ${COLUMNS} FROM puzzles WHERE id = $id`,
     );
     this.#listLibrary = db.query<LibraryRow, LibraryParams & { offset: number; limit: number }>(
-      `SELECT ${P_COLUMNS}, u.username AS creator_name, pr.solved AS progress_solved, pr.elapsed_ms AS progress_elapsed_ms
+      `SELECT ${P_COLUMNS}, u.username AS creator_name, pr.solved AS progress_solved, pr.elapsed_ms AS progress_elapsed_ms,
+        pr.edges AS progress_edges, d.day AS daily_day, d.size AS daily_size, a.finished_at AS attempt_finished_at
       ${LIBRARY_FROM}
-      ORDER BY p.created_at DESC, p.id LIMIT $limit OFFSET $offset`,
+      LEFT JOIN users u ON u.id = p.creator_id
+      LEFT JOIN dailies d ON d.puzzle_id = p.id
+      LEFT JOIN attempts a ON a.puzzle_id = p.id AND a.user_id = $viewer
+      ${LIBRARY_WHERE}
+      ORDER BY p.listed_at DESC, p.id LIMIT $limit OFFSET $offset`,
     );
-    this.#countLibrary = db.query<{ total: number }, LibraryParams>(
-      `SELECT count(*) AS total ${LIBRARY_FROM}`,
+    this.#countLibrary = db.query<{ level: Level; total: number }, LibraryParams>(
+      `SELECT p.level, count(*) AS total ${LIBRARY_FROM} ${LIBRARY_WHERE} GROUP BY p.level`,
     );
     this.#findByClues = db.query<PuzzleRow, { width: number; height: number; clues: string }>(
       `SELECT ${COLUMNS} FROM puzzles WHERE width = $width AND height = $height AND clues = $clues ORDER BY created_at, id LIMIT 1`,
@@ -133,6 +147,8 @@ export class SqlitePuzzleRepository implements PuzzleRepository {
     const bucket = query.size === undefined ? null : SIZE_BUCKETS[query.size];
     const params: LibraryParams = {
       viewer: query.viewerId,
+      now: query.now,
+      kind: query.kind ?? null,
       minSide: bucket?.minSide ?? null,
       maxSide: bucket?.maxSide ?? null,
       level: query.level ?? null,
@@ -140,16 +156,17 @@ export class SqlitePuzzleRepository implements PuzzleRepository {
       status: query.status ?? null,
     };
     const rows = this.#listLibrary.all({ ...params, offset: query.offset, limit: query.limit });
+    const levels = { easy: 0, medium: 0, hard: 0 };
+    for (const row of this.#countLibrary.all({ ...params, level: null })) {
+      levels[row.level] = row.total;
+    }
     return {
-      items: rows.map((row) => ({
-        record: fromRow(row),
-        creatorName: row.creator_name,
-        progress:
-          row.progress_solved === null || row.progress_elapsed_ms === null
-            ? null
-            : { solved: row.progress_solved === 1, elapsedMs: row.progress_elapsed_ms },
-      })),
-      total: this.#countLibrary.get(params)?.total ?? 0,
+      items: rows.map(toEntry),
+      total:
+        query.level === undefined
+          ? LEVELS.reduce((sum, level) => sum + levels[level], 0)
+          : levels[query.level],
+      levels,
     };
   }
 
@@ -166,6 +183,28 @@ export class SqlitePuzzleRepository implements PuzzleRepository {
   setBuiltinLevel(id: string, level: Level): boolean {
     return this.#setBuiltinLevel.run({ id, level }).changes === 1;
   }
+}
+
+function toEntry(row: LibraryRow): LibraryEntry {
+  const daily =
+    row.daily_day === null || row.daily_size === null
+      ? null
+      : { day: row.daily_day, size: row.daily_size };
+  const solved = row.progress_solved === 1;
+  return {
+    record: fromRow(row),
+    creatorName: row.creator_name,
+    daily,
+    progress:
+      row.progress_edges === null || row.progress_elapsed_ms === null
+        ? null
+        : {
+            solved,
+            elapsedMs: row.progress_elapsed_ms,
+            edges: row.progress_edges,
+            late: solved && daily !== null && row.attempt_finished_at === null,
+          },
+  };
 }
 
 function toRow(r: PuzzleRecord): PuzzleRow {
