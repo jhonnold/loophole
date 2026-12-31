@@ -1,0 +1,24 @@
+name: Audit
+
+# Known advisories, high and critical, in what bun.lock installs (bun run audit:deps). The daily run
+# finds new ones in indirect dependencies: Dependabot's alerts only cover those named in a
+# package.json. It doesn't run on pushes to main, because a new advisory would then keep a version
+# that is already merged from being deployed.
+on:
+  pull_request:
+  schedule:
+    - cron: "23 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun run audit:deps

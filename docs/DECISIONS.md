@@ -986,3 +986,13 @@ Entry format:
 - **Question:** The artboards don't draw every state: a guest's boards, a solve after the day, a hinted solve, a board that is saved but not ranked, a puzzle that isn't there.
 - **Decision:** `pageStatus` has them all. A finished ranked attempt gets the red seal whenever it was finished, as it counts for the streak; a hinted one says "unranked". A solve without one gets the grey seal and "Solved later". A guest's seals are always red, their untouched past dailies are "Yours to play any time", and their tabs have no marks. A player's own save on today's daily doesn't show before the ranked try, since starting it clears the board. "Solved it" counts ranked solves. This device's board wins over the account's.
 - **Reason:** A guest's saves hold no date and can't be missed or ranked, so nothing should say they were. The number of solves then matches Standings.
+
+## 2026-12-31 · WT35 `hardening` · Known advisories
+- **Question:** `bun audit` listed 16 advisories. How are they cleared, and how does the next one get noticed?
+- **Decision:** Updates within the major versions in use, with `cookie` and `js-yaml` forced by `overrides` because the packages that bring them in still ask for older ones. The `Audit` workflow runs `bun run audit:deps` on every pull request and once a day, and fails from high upwards. One high advisory is ignored by id, GHSA-3r8g-jcqq-3p5j: it is in SvelteKit's experimental remote functions and only fixed in version 3. Three lower ones that are also only fixed there stay listed by a plain `bun audit`. Dependabot opens the update pull requests.
+- **Reason:** The site is static files, so SvelteKit's server code never runs, and it uses none of the features those four are about. SvelteKit 3 is a migration of its own (`$lib` and `svelte.config.js` go). The daily run is needed because Dependabot's alerts come from the `package.json` files, so they miss indirect dependencies: they listed the ones in Vite, Hono and SvelteKit, but not `cookie` and `js-yaml`. The audit doesn't run on pushes to main: the deploy waits for every check there, so a new advisory would hold back versions that are already merged.
+
+## 2026-12-31 · WT35 `hardening` · Actions pinned to commits
+- **Question:** How exact is "pinned to exact versions" for CI actions?
+- **Decision:** The full commit, with the version in a comment on the same line. Dependabot updates both.
+- **Reason:** A tag can be moved to other code by whoever controls the action, and the image workflow can write to the container registry.

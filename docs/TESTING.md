@@ -36,7 +36,7 @@ When a property fails, fast-check prints a `seed` and `path`. To replay that exa
 3. `bun run check:api`: fails if `openapi.yaml` or the generated API client no longer match the server's routes (`bun run gen:api` fixes it)
 4. `bun run test`: `bun test` over the whole repo
 
-GitHub Actions runs `bun install --frozen-lockfile` and then `bun run check` on every push to `main` and on every pull request. A second job installs Chromium and runs `bun run test:e2e` (the end-to-end tests that need no server, accessibility checks included).
+GitHub Actions runs `bun install --frozen-lockfile` and then `bun run check` on every push to `main` and on every pull request. A second job installs Chromium and runs `bun run test:e2e` (the end-to-end tests that need no server, accessibility checks included). A separate workflow, `Audit`, runs `bun run audit:deps` on pull requests and once a day: it fails when a package in `bun.lock` has a known advisory, high or critical. For one that can't be fixed yet and doesn't touch Loophole, add `--ignore=<id>` to the script and an entry to `docs/DECISIONS.md`.
 
 ### Timing-sensitive tests
 
