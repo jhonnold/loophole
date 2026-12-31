@@ -203,9 +203,9 @@ export interface ProgressRepository {
   put(record: ProgressRecord): void;
   delete(userId: string, puzzleId: string): void;
   /**
-   * One page of the user's unsolved records on puzzles players can see at `now` (published, and
-   * released for a daily puzzle), most recently updated first, with their puzzles' size, source,
-   * level and daily day; and how many there are in all.
+   * One page of the user's unsolved records on puzzles the library lists at `now` (published, and
+   * for a daily puzzle once its day is over), most recently updated first, with their puzzles' size,
+   * clues, source, level and daily day; and how many there are in all.
    */
   listUnsolved(
     userId: string,

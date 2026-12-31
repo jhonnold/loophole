@@ -95,6 +95,8 @@ export const ProgressSummarySchema = z
     puzzleId: Id,
     width: z.int(),
     height: z.int(),
+    clues: z.string().openapi({ description: "Clue string (docs/FORMAT.md)." }),
+    edges: z.string().openapi({ description: "Edge states (docs/FORMAT.md)." }),
     source: PuzzleSourceSchema,
     level: LevelSchema,
     daily: DailyKeySchema.nullable().openapi({

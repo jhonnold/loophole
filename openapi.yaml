@@ -978,6 +978,12 @@ components:
           type: integer
         height:
           type: integer
+        clues:
+          type: string
+          description: Clue string (docs/FORMAT.md).
+        edges:
+          type: string
+          description: Edge states (docs/FORMAT.md).
         source:
           $ref: "#/components/schemas/PuzzleSource"
         level:
@@ -1013,6 +1019,8 @@ components:
         - puzzleId
         - width
         - height
+        - clues
+        - edges
         - source
         - level
         - daily
@@ -1761,13 +1769,6 @@ paths:
               - hard
           required: false
           name: level
-          in: query
-        - schema:
-            $ref: "#/components/schemas/PuzzleSource"
-          required: false
-          description: "Where a library puzzle comes from: built in to Loophole, generated
-            by the server, or made by a player."
-          name: source
           in: query
         - schema:
             type: string

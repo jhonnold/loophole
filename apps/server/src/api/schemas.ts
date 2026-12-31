@@ -128,7 +128,6 @@ export const PuzzleListQuerySchema = z.object({
       "Boards whose larger side is in this range. The smallest range also takes boards under 5.",
   }),
   level: z.enum(LEVELS).optional(),
-  source: PuzzleSourceSchema.optional(),
   status: PlayStatusSchema.optional().openapi({
     description:
       "The logged-in player's standing: no saved board, an unsolved one, or solved. Guests get 401.",

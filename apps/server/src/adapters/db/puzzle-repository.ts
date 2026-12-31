@@ -59,7 +59,6 @@ type LibraryParams = {
   minSide: number | null;
   maxSide: number | null;
   level: string | null;
-  source: string | null;
   status: string | null;
 };
 
@@ -75,10 +74,6 @@ const LIBRARY_WHERE = `WHERE p.status = 'published' AND p.listed_at <= $now
       OR ($kind = 'mine' AND p.creator_id = $viewer))
     AND ($minSide IS NULL OR max(p.width, p.height) BETWEEN $minSide AND $maxSide)
     AND ($level IS NULL OR p.level = $level)
-    AND ($source IS NULL
-      OR ($source = 'builtin' AND p.builtin = 1)
-      OR ($source = 'generated' AND p.builtin = 0 AND p.origin = 'generated')
-      OR ($source = 'submitted' AND p.origin = 'submitted'))
     AND ($status IS NULL
       OR ($status = 'not-started' AND pr.user_id IS NULL)
       OR ($status = 'in-progress' AND pr.solved = 0)
@@ -152,7 +147,6 @@ export class SqlitePuzzleRepository implements PuzzleRepository {
       minSide: bucket?.minSide ?? null,
       maxSide: bucket?.maxSide ?? null,
       level: query.level ?? null,
-      source: query.source ?? null,
       status: query.status ?? null,
     };
     const rows = this.#listLibrary.all({ ...params, offset: query.offset, limit: query.limit });

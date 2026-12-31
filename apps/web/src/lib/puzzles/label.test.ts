@@ -6,6 +6,8 @@ const saved = (changes: Partial<Schemas["ProgressSummary"]> = {}): Schemas["Prog
   puzzleId: "p1",
   width: 10,
   height: 10,
+  clues: ".".repeat(100),
+  edges: "0".repeat(220),
   source: "generated",
   level: "hard",
   daily: null,

@@ -29,6 +29,7 @@ const COLUMNS =
 type UnsolvedRow = ProgressRow & {
   width: number;
   height: number;
+  clues: string;
   origin: PuzzleOrigin;
   builtin: number;
   level: Level;
@@ -37,14 +38,14 @@ type UnsolvedRow = ProgressRow & {
 };
 
 /**
- * The user's unsolved records on puzzles players can see: published, and released for a daily
- * puzzle. `d` is the daily row when the puzzle is a daily one.
+ * The user's unsolved records on puzzles in the library: published, and for a daily once its day is
+ * over (`014_listed_at.sql`). `d` is the daily row when the puzzle is a daily one.
  */
 const UNSOLVED_FROM = `FROM progress pr
   JOIN puzzles p ON p.id = pr.puzzle_id
   LEFT JOIN dailies d ON d.puzzle_id = p.id
   WHERE pr.user_id = $userId AND pr.solved = 0
-    AND p.status = 'published' AND (p.release_at IS NULL OR p.release_at <= $now)`;
+    AND p.status = 'published' AND p.listed_at <= $now`;
 
 const PR_COLUMNS = COLUMNS.split(", ")
   .map((c) => `pr.${c}`)
@@ -72,7 +73,7 @@ export class SqliteProgressRepository implements ProgressRepository {
       UnsolvedRow,
       { userId: string; now: number; offset: number; limit: number }
     >(
-      `SELECT ${PR_COLUMNS}, p.width, p.height, p.origin, p.builtin, p.level, d.day AS daily_day, d.size AS daily_size
+      `SELECT ${PR_COLUMNS}, p.width, p.height, p.clues, p.origin, p.builtin, p.level, d.day AS daily_day, d.size AS daily_size
       ${UNSOLVED_FROM}
       ORDER BY pr.updated_at DESC, pr.puzzle_id LIMIT $limit OFFSET $offset`,
     );
@@ -117,6 +118,7 @@ export class SqliteProgressRepository implements ProgressRepository {
         record: fromRow(row),
         width: row.width,
         height: row.height,
+        clues: row.clues,
         source: puzzleSource({ origin: row.origin, builtin: row.builtin === 1 }),
         level: row.level,
         daily:

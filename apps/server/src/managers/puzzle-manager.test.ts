@@ -212,7 +212,7 @@ describe("PuzzleManager for built-in puzzles", () => {
     expect(await blobs.get(`puzzles/${small.id}/solution.txt`)).toBe(encodeEdges(solved));
     // Built-ins list smallest first among themselves.
     clock.advance(BUILTINS_CREATED_AT);
-    const listed = manager.listLibrary({ ...LIBRARY, source: "builtin" });
+    const listed = manager.listLibrary(LIBRARY);
     expect(listed.items.map((e) => e.record.id)).toEqual(ids);
     // A second start stores nothing and leaves the blob store alone.
     let puts = 0;

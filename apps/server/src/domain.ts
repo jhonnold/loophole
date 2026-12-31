@@ -42,7 +42,6 @@ export interface LibraryQuery {
   readonly kind?: PuzzleKind;
   readonly size?: SizeBucket;
   readonly level?: Level;
-  readonly source?: PuzzleSource;
   /** Needs `viewerId`. */
   readonly status?: PlayStatus;
   /** The logged-in player, whose progress each entry carries; null for a guest. */
@@ -255,6 +254,8 @@ export interface InProgressEntry {
   readonly record: ProgressRecord;
   readonly width: number;
   readonly height: number;
+  /** The clue string (docs/FORMAT.md). */
+  readonly clues: string;
   readonly source: PuzzleSource;
   readonly level: Level;
   /** The day and size class when the puzzle is a daily puzzle; null otherwise. */
