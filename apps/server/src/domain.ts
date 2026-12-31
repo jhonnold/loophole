@@ -205,19 +205,18 @@ export type TaskOutcome =
   | { readonly status: "cancelled" };
 
 /**
- * A registered player (PRD §5). Holds only what NFR-6 allows: the email, the password hash and, for
- * single sign-on, the identity provider's id for the player (`IdentityRecord`).
+ * A registered player (PRD §5). Holds only what NFR-6 allows: the email and the password hash.
  */
 export interface UserRecord {
   readonly id: string;
   /** Trimmed and lower-cased; unique. */
   readonly email: string;
   /**
-   * argon2id, in PHC string format. An account made through single sign-on gets the hash of a
+   * argon2id, in PHC string format. An account once made through single sign-on has the hash of a
    * random password nobody knows, so password login fails for it like any wrong password.
    */
   readonly passwordHash: string;
-  /** False for an account made through single sign-on until a password reset sets one. */
+  /** False for an account once made through single sign-on until a password reset sets one. */
   readonly hasPassword: boolean;
   /** When the email was confirmed, or null while it is unverified. */
   readonly emailVerifiedAt: number | null;
@@ -232,16 +231,6 @@ export interface SessionRecord {
   readonly userId: string;
   readonly createdAt: number;
   readonly expiresAt: number;
-}
-
-/** A login through an OpenID Connect provider, tied to an account (PRD FR-30). */
-export interface IdentityRecord {
-  /** The provider's issuer URL, as its ID tokens name it. */
-  readonly issuer: string;
-  /** The provider's stable id for the player (`sub`); never reused for anyone else. */
-  readonly subject: string;
-  readonly userId: string;
-  readonly createdAt: number;
 }
 
 export type AccountTokenPurpose = "verify-email" | "reset-password";

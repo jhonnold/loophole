@@ -4,7 +4,6 @@ import type {
   AccountTokenRecord,
   AttemptRecord,
   DailyRecord,
-  IdentityRecord,
   InProgressPage,
   Job,
   JobInput,
@@ -149,43 +148,6 @@ export interface UserRepository {
   setAdmin(email: string, isAdmin: boolean): boolean;
   /** Deletes the user and, through ON DELETE CASCADE, every row that belongs to them. */
   delete(id: string): void;
-}
-
-export interface IdentityRepository {
-  /** The account this provider identity logs in to, or null. */
-  getUserId(issuer: string, subject: string): string | null;
-  /** Ties an identity to an account. Returns false, storing nothing, when it is already tied. */
-  insert(identity: IdentityRecord): boolean;
-}
-
-/** What the login cookie keeps while the player is away at the identity provider. */
-export interface OidcPending {
-  readonly state: string;
-  readonly nonce: string;
-  /** The PKCE code verifier; the provider saw only its hash. */
-  readonly codeVerifier: string;
-}
-
-/** Who the identity provider says logged in. */
-export interface OidcIdentity {
-  readonly issuer: string;
-  readonly subject: string;
-  readonly email: string | null;
-  readonly emailVerified: boolean;
-}
-
-/** An OpenID Connect provider for single sign-on (PRD FR-30): Authelia in the homelab. */
-export interface OidcProvider {
-  /**
-   * Where to send the player's browser, and what to keep until they come back; null when the
-   * provider can't be reached.
-   */
-  begin(): Promise<{ readonly url: string; readonly pending: OidcPending } | null>;
-  /**
-   * Checks the provider's answer (the callback's query parameters) against `pending` and returns
-   * who logged in, or null when the login was refused, forged or could not be checked.
-   */
-  finish(callback: URLSearchParams, pending: OidcPending): Promise<OidcIdentity | null>;
 }
 
 export interface SessionRepository {
@@ -430,7 +392,7 @@ export interface PhotoImportMetrics {
 }
 
 /** Why an authentication step was refused, for the auth failure count. */
-export type AuthFailure = "login" | "captcha" | "link" | "csrf" | "oidc";
+export type AuthFailure = "login" | "captcha" | "link" | "csrf";
 
 /** What the HTTP API counts for monitoring (Prometheus in production, DECISIONS "Metrics"). */
 export interface ApiMetrics {

@@ -165,7 +165,7 @@ export class AccountManager {
 
   /**
    * Deletes the account and everything stored for it (NFR-6), after checking the password, or, for
-   * an account without one (made through single sign-on), that the player typed its email.
+   * an account without one (once made through single sign-on), that the player typed its email.
    * Throws `InvalidCredentialsError` or `RateLimitedError`.
    */
   async deleteAccount(userId: string, confirmation: DeleteConfirmation): Promise<void> {
