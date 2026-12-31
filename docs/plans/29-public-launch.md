@@ -103,6 +103,7 @@ Today, Puzzles, Learn, Create, plus the account button. One row on phones.
 
 - The book opens at today. On desktop the 5×5 is the left page and the 10×10 the right. On phones both share one page.
 - Tabs down the edge turn to the other days of this week. Days to come are dashed and closed.
+- The arrows at the foot turn a day at a time, also past Monday into the week before. The tabs then show that page's week.
 - An unopened daily hides its clues behind a band. Opening it starts the one ranked attempt.
 - A red seal means solved on the day. A grey seal means solved later.
 - Earlier days can be played at any time, unranked.

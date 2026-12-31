@@ -47,6 +47,18 @@ The last row of the canvas, "Home v2 & Puzzles", is built (WT26c): Home v2 repla
 | `Puzzles.dc.html` | 390×1200 | Puzzles: browse by size, level, source and status | FR-32 |
 | `PuzzlesDesktop.dc.html` | fluid, 1440×900 shown | Puzzles on a desktop, filters beside the results | FR-32 |
 
+The row "Layout, part one" is phase 3 of the public launch ([`34-layout-one.md`](../plans/34-layout-one.md)). It replaces Home v2, All in progress, Puzzles and Leaderboards, which stay for reference. The boards are drawn in the light theme only.
+
+| File | Size | Shows | PRD |
+|---|---|---|---|
+| `PhoneToday.dc.html` | 390×820 | Today: the book of dailies, one page a day, the week's tabs, streak, Still on your desk | FR-21, FR-22, FR-24 |
+| `PhoneGuest.dc.html` | 390×832 | Today for a guest: the rules in one line, a way into Learn, sign-up | FR-22, FR-31 |
+| `PhonePuzzles.dc.html` | 390×952 | Puzzles: tags, drawn previews, level tabs, the blank square | FR-21, FR-29, FR-32 |
+| `PhoneStandings.dc.html` | 390×610 | Standings: a tab per size, today or all time | FR-23 |
+| `WideToday.dc.html` | fluid, 1440×1040 shown | Today on a desktop: the 5×5 on the left page, the 10×10 on the right | FR-22, FR-24 |
+| `WidePuzzles.dc.html` | fluid, 1440×752 shown | Puzzles on a desktop, two pages at a time | FR-32 |
+| `WideStandings.dc.html` | fluid, 1440×660 shown | Standings on a desktop, both sizes side by side | FR-23 |
+
 All puzzles shown are real and have exactly one solution. The editor's example is a real puzzle with one clue removed, which leaves two solutions.
 
 ## Colour
