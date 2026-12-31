@@ -110,7 +110,7 @@ export function registerPhotoRoutes(app: OpenAPIHono, deps: PhotoRouteDeps): voi
     const { width, height } = c.req.valid("query");
     if (width * height > PHOTO_MAX_CELLS) {
       return problem(c, 400, "Grid too large", {
-        detail: `Photos are read up to ${PHOTO_MAX_CELLS} cells, such as 20×20.`,
+        detail: `Loophole reads photos of up to ${PHOTO_MAX_CELLS} cells, such as 20×20.`,
       });
     }
     const notJpeg = () =>

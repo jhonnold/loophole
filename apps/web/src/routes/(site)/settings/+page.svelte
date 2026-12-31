@@ -17,12 +17,12 @@
     {
       key: "crossClues",
       title: "Cross finished clues",
-      detail: "Once a number has all its lines, its other sides are crossed for you.",
+      detail: "When a number has all its lines, Loophole crosses its other sides for you.",
     },
     {
       key: "crossDots",
       title: "Cross full dots",
-      detail: "Once two lines meet at a dot, its other edges are crossed for you.",
+      detail: "When two lines meet at a dot, Loophole crosses the other edges of the dot for you.",
     },
   ] as const;
 
@@ -83,9 +83,9 @@
           <button type="button" aria-pressed={settings.mistakes === m.value} onclick={() => set({ mistakes: m.value })}>{m.label}</button>
         {/each}
       </div>
-      <span id="mistakes-d" class="soft">"When I ask" adds a Check button to the tray.</span>
+      <span id="mistakes-d" class="soft">"When I ask" adds a Check button to the puzzle tools.</span>
     </fieldset>
-    <p class="soft note">These apply to ranked dailies too; they only mark what the clues already force.</p>
+    <p class="soft note">These settings also apply to ranked dailies. They only mark what the clues already force.</p>
   </section>
 </main>
 

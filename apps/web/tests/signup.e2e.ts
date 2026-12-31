@@ -34,7 +34,9 @@ test("asks for a name and a password, then says to wait", async ({ page }) => {
   expect(await scrollsSideways(page)).toBe(false);
   await submit.press("Enter");
   await expect(page.getByRole("status")).toContainText("Thanks, tsuru.");
-  await expect(page.getByRole("status")).toContainText("waiting for an admin to approve it");
+  await expect(page.getByRole("status")).toContainText(
+    "An admin must approve your account by hand",
+  );
   expect(sent).toEqual([{ username: "tsuru", password: "hunter22-e2e", topic: "" }]);
 });
 

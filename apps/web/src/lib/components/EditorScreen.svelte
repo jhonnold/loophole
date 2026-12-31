@@ -96,11 +96,11 @@
       title: "Exactly one answer",
       text: "Only one loop fits your clues. It's ready to publish.",
     },
-    none: { title: "No answer", text: "No single loop fits these clues. Check for a clue too many." },
+    none: { title: "No answer", text: "No single loop fits these clues. Change or remove a clue." },
     multiple: { title: "More than one answer", text: "These two loops both fit your clues." },
     unknown: {
       title: "Too open to check",
-      text: "This browser couldn't settle it in time. Add clues; on publishing, the server tries for longer.",
+      text: "This browser ran out of time. Add clues. When you publish, the server tries for longer.",
     },
   };
   const verdict = $derived(VERDICTS[status]);
@@ -215,7 +215,7 @@
 <main class="editor">
   <div class="heading">
     <h1>New puzzle</h1>
-    <span class="lede">作問 · place clues; the verifier checks every change</span>
+    <span class="lede">作問 · Place clues. The verifier checks every change.</span>
   </div>
 
   <div class="columns">
@@ -251,7 +251,7 @@
             />
           </label>
         </div>
-        <span class="note">Up to 100 per side.</span>
+        <span class="note">Up to 100 cells per side.</span>
       </section>
 
       {#if review === null && photoMaxCells !== null}
@@ -270,8 +270,8 @@
           </button>
         </fieldset>
         <span class="note">
-          Tap a cell to cycle 0–3, or pick a clue to place it. On a keyboard, move with the arrows
-          and type 0–3; Backspace erases.
+          Tap a cell to change its clue from 0 to 3, or pick a clue and then tap a cell. On a keyboard,
+          move with the arrow keys and type 0 to 3. Backspace erases a clue.
         </span>
       </section>
 
@@ -343,7 +343,7 @@
               {#if suggestion}
                 <b>Suggestion:</b> a <b>{suggestion.clue}</b> in the highlighted cell rules out Answer B.
               {:else}
-                <b>Suggestion:</b> no single new clue tells these apart; change one of your clues.
+                <b>Suggestion:</b> no single new clue tells these apart. Change one of your clues.
               {/if}
             </p>
           {/if}
@@ -356,11 +356,11 @@
             {#if publishing}
               Checking on the server…
             {:else if review !== null}
-              Publish — check the photo first
+              Publish (check the photo first)
             {:else if status === "none" || status === "multiple"}
-              Publish — needs a unique answer
+              Publish (needs exactly one answer)
             {:else if status === "unknown"}
-              Publish — the server checks for longer
+              Publish (the server checks for longer)
             {:else}
               Publish
             {/if}
@@ -389,8 +389,8 @@
         {/if}
       </section>
       <p class="aside-note">
-        Unique puzzles publish straight away. “Unknown” means the verifier ran out of time proving it;
-        try a smaller grid or more clues.
+        A puzzle with exactly one answer is published right away. "Unknown" means that the verifier ran out of
+        time. Try a smaller grid or more clues.
       </p>
     </aside>
   </div>

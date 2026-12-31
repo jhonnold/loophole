@@ -128,7 +128,7 @@
 
     <section aria-labelledby="reset-heading">
       <h2 id="reset-heading">Reset a password</h2>
-      <p>Makes a link that sets a new password once. Check that it's really them, then send it yourself.</p>
+      <p>This makes a link that sets a new password once. Make sure that the player really asked for it. Then send the link yourself.</p>
       <form onsubmit={makeLink}>
         <label>
           Username
@@ -142,7 +142,7 @@
         <div class="done" role="status">
           <p>
             For <b>{link.username}</b>, until {new Date(link.expiresAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}.
-            It isn't shown again, and any earlier link has stopped working.
+            You can't see this link again. Earlier links no longer work.
           </p>
           <input readonly value={url} aria-label="Reset link" onfocus={(e) => e.currentTarget.select()} />
           <button type="button" class="secondary" onclick={async () => (copied = await copyText(url))}>{copied ? "Copied" : "Copy link"}</button>

@@ -92,7 +92,7 @@
     const shown = () => data.entry?.id === puzzleId;
     if (shown()) rankedStatus = "Checking your solve…";
     const outcome = await finisherFor(id).send(puzzleId, solve, controller.signal, () => {
-      if (shown()) rankedStatus = "Couldn't reach the server. Your solve is saved here and will be sent again.";
+      if (shown()) rankedStatus = "Couldn't reach the server. This browser saved your solve and will send it again.";
     });
     if (sendingFor === puzzleId) sendingFor = null;
     if (!shown()) return;
@@ -114,9 +114,9 @@
   );
 
   const unrankedNote: Record<string, string> = {
-    guest: "Playing unranked.",
+    guest: "This solve isn't ranked.",
     ended: "This daily's day is over, so this solve isn't ranked.",
-    replay: "Playing again for practice; this solve isn't ranked.",
+    replay: "You are playing again for practice. This solve isn't ranked.",
   };
 </script>
 
@@ -138,7 +138,7 @@
   <SiteHeader />
   <main class="page">
     <h1>{name}</h1>
-    <p role="alert">Couldn't reach the server to check your ranked attempt.</p>
+    <p role="alert">Couldn't reach the server to check your ranked try.</p>
     <button type="button" class="primary" onclick={() => (attempt = undefined)}>Try again</button>
   </main>
 {:else if mode.kind === "gate"}
@@ -149,10 +149,10 @@
     <div class="card">
       <h2>Ranked solve</h2>
       <ul>
-        <li>The clock starts when you press Start and keeps running until you finish, even if you leave the page.</li>
+        <li>The clock starts when you press Start. It runs until you finish, even if you leave the page.</li>
         <li>You get one ranked try at each daily puzzle.</li>
-        <li>Using a hint keeps the solve off the leaderboard.</li>
-        <li>Starting clears any unranked progress on this puzzle.</li>
+        <li>If you use a hint, your solve isn't on the leaderboard.</li>
+        <li>When you start, Loophole clears your unranked progress on this puzzle.</li>
       </ul>
       {#if startError}<p class="error" role="alert">{startError}</p>{/if}
       <button type="button" class="primary" disabled={starting} onclick={start}>Start</button>

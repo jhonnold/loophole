@@ -73,7 +73,7 @@ test.describe("on a phone", () => {
     await tab(page, /^Tuesday 29 December, Easy, 0 of 2 solved$/).click();
     await expect(page).toHaveURL("/?day=2026-12-29");
     await expect(small(page)).toContainText("In progress, 03:20.");
-    await expect(regular(page)).toContainText("Missed on the day.");
+    await expect(regular(page)).toContainText("You missed this one.");
     await expect(regular(page).getByRole("link", { name: /^Play it/ })).toHaveAttribute(
       "href",
       "/daily/2026-12-29/10",
@@ -127,7 +127,7 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("link", { name: "Sign up" })).toHaveAttribute("href", "/signup");
     await expect(page.getByLabel("Streak")).toHaveCount(0);
     await tab(page, /^Monday 28 December, Easy$/).click();
-    await expect(small(page)).toContainText("Yours to play any time.");
+    await expect(small(page)).toContainText("You can play it at any time.");
     expect(await scrollsSideways(page)).toBe(false);
   });
 
@@ -203,7 +203,7 @@ test.describe("on a phone", () => {
 
   test("without the server, it says so and still offers the moves", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText("Daily puzzles need the server")).toBeVisible();
+    await expect(page.getByText("Daily puzzles need it")).toBeVisible();
     await expect(page.getByRole("link", { name: "See the moves" })).toBeVisible();
   });
 

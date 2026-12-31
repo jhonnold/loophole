@@ -22,7 +22,7 @@ test("a player publishes a unique puzzle and opens its share link (FR-27)", asyn
     JSON.stringify({ v: 1, width: 5, height: 5, clues }),
   );
   await page.goto("/create");
-  await expect(page.getByText("Exactly one answer")).toBeVisible();
+  await expect(page.getByText("Exactly one answer", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByText("Published", { exact: true })).toBeVisible({ timeout: 30_000 });
 

@@ -7,9 +7,9 @@
 
   const LEVEL_JP: Record<Level, string> = { easy: "初級", medium: "中級", hard: "上級" };
   const LEVEL_TEXT: Record<Level, string> = {
-    easy: "Every easy puzzle can be solved with these alone.",
-    medium: "Medium puzzles also need these: what a line does at the corner of a clue, and which cells are inside the loop.",
-    hard: "Hard puzzles can need everything, up to trying a move and seeing it break a rule.",
+    easy: "You can solve every easy puzzle with these techniques alone.",
+    medium: "Medium puzzles also need these techniques. They show what a line does at the corner of a number, and which cells are inside the loop.",
+    hard: "Hard puzzles can need every technique. Sometimes you must try a move and see if it breaks a rule.",
   };
 
   const levels = LEVELS.map((level) => ({ level, lessons: LESSONS.filter((l) => l.level === level) }));
@@ -24,10 +24,13 @@
 <main class="page">
   <h1>Techniques</h1>
   <p class="intro">
-    Draw one loop along the lines between the dots. It never crosses or touches itself. A number
-    says how many of its four sides the loop uses; a cell without one can use any number. Mark an
-    edge you know is empty with a ×. Each technique below forces one move, and they run from the
-    easiest to the hardest. Step through the pictures: the reason is shaded, the move is dashed.
+    Draw one loop along the edges between the dots. The loop never crosses or touches itself. A number
+    says how many of its four sides the loop uses. If a cell has no number, the loop can use any number
+    of its sides. If you know that the loop doesn't use an edge, mark the edge with a ×.
+  </p>
+  <p class="intro">
+    Each technique below forces one move. The easiest techniques come first. Step through the pictures:
+    the shaded part is the reason, and the dashed part is the move.
   </p>
 
   <nav class="contents" aria-label="Techniques">

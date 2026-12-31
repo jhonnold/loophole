@@ -15,7 +15,7 @@ export class QueueFullError extends Error {
 export class TooManyPendingJobsError extends Error {
   constructor(limit: number) {
     super(
-      `You already have ${limit} puzzles being generated. Wait for one to finish, then try again.`,
+      `The server is already making ${limit} puzzles for you. Wait until one is finished, then try again.`,
     );
     this.name = "TooManyPendingJobsError";
   }
@@ -33,7 +33,7 @@ export class InvalidCredentialsError extends Error {
 export class AwaitingApprovalError extends Error {
   constructor() {
     super(
-      "Your account is still waiting for an admin to approve it. Until then you can play without logging in.",
+      "An admin hasn't approved your account yet. Until then, you can play without an account.",
     );
     this.name = "AwaitingApprovalError";
   }
@@ -42,7 +42,7 @@ export class AwaitingApprovalError extends Error {
 /** As many sign-ups are waiting for an admin as allowed. */
 export class WaitingListFullError extends Error {
   constructor() {
-    super("Too many people are waiting to be approved right now. Try again in a few days.");
+    super("Too many people are waiting for approval right now. Try again in a few days.");
     this.name = "WaitingListFullError";
   }
 }
@@ -106,7 +106,7 @@ export class DailyNotFoundError extends Error {
 /** A ranked attempt can only be started on the daily's own UTC day. */
 export class DailyEndedError extends Error {
   constructor() {
-    super("This daily puzzle's day is over; it can still be played, but not ranked.");
+    super("This daily puzzle's day is over. You can still play it, but your solve isn't ranked.");
     this.name = "DailyEndedError";
   }
 }
@@ -166,7 +166,7 @@ export class PhotoWrongSizeError extends Error {
     const size = `${chosen.width}×${chosen.height}`;
     super(
       seen === null
-        ? `The numbers in this photo don't fit a ${size} grid. Check the size, or take the photo from straight above with the whole grid in it.`
+        ? `The numbers in this photo don't fit a ${size} grid. Check the size, or take a new photo from straight above. The whole grid must be in it.`
         : `The photo looks like ${seen.width}×${seen.height}, but you chose ${size}. Check the size, or get the whole grid in the photo.`,
     );
     this.name = "PhotoWrongSizeError";

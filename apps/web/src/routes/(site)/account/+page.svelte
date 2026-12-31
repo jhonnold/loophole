@@ -94,10 +94,12 @@
     <section class="part" aria-labelledby="delete-h">
       <h2 id="delete-h">Delete account</h2>
       <p>
-        This removes your username, password and everything saved for your account, for good, including
-        your times on the leaderboards and this browser's copy of your progress. Puzzles you
-        published stay up for others to play, no longer linked to you. Progress you saved here without
-        an account stays.
+        This deletes your username, your password and everything saved for your account. It also deletes
+        your times on the leaderboards and the copy of your progress in this browser. You can't undo it.
+      </p>
+      <p>
+        Puzzles you published stay in the library without your name. Progress you saved in this browser
+        without an account also stays.
       </p>
       <form onsubmit={(e) => deleteAccount(e, user.id)}>
         <label>

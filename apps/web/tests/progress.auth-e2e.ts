@@ -83,7 +83,7 @@ test("progress follows the account to another browser (FR-21)", async ({
   await hideAndShow(page);
   await page.getByRole("button", { name: "Resume" }).first().click();
   await expect(lines(page)).toHaveCount(2);
-  await expect(page.getByText("Picked up your progress from another device.")).toBeVisible();
+  await expect(page.getByText("Loaded your progress from another device.")).toBeVisible();
 
   // A shaded cell goes with the board too, and a change of shades alone is a move.
   await page.getByRole("button", { name: "Shade" }).click();

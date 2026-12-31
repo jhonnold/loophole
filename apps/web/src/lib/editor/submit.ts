@@ -26,7 +26,7 @@ export function verdictText(verdict: Verdict): { readonly title: string; readonl
     case "none":
       return {
         title: "No answer",
-        text: "No single loop fits these clues. Check for a clue too many.",
+        text: "No single loop fits these clues. Change or remove a clue.",
       };
     case "multiple":
       return {
@@ -41,7 +41,7 @@ export function verdictText(verdict: Verdict): { readonly title: string; readonl
     case "removed":
       return {
         title: "Removed",
-        text: "A puzzle with exactly these clues was taken down by a moderator.",
+        text: "An admin removed a puzzle with exactly these clues.",
       };
     case "error":
       return { title: "Not checked", text: "Something went wrong while checking. Try again." };

@@ -8,11 +8,11 @@
   </svg>
   <div>
     <h2 id="first-h">First time?</h2>
-    <p>Learn each move by making it, starting with a zero.</p>
+    <p>Learn the moves one at a time. Start with a zero.</p>
     <a class="moves" href="/techniques">See the moves</a>
   </div>
 </section>
-<p class="sign-up">Playing as a guest, your progress stays on this device. <a href="/signup">Sign up</a> to be ranked and keep a streak.</p>
+<p class="sign-up">You are playing as a guest, so your progress stays on this device. <a href="/signup">Sign up</a> to be ranked and keep a streak.</p>
 
 <style>
   section {

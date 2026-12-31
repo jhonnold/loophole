@@ -150,8 +150,8 @@ export function pageStatus({ puzzle, live, guest, saved, sinceMs = 0 }: PageInpu
       kind: "missed",
       band: null,
       line: guest
-        ? "Yours to play any time."
-        : "Missed on the day. It no longer counts for rank or streak.",
+        ? "You can play it at any time."
+        : "You missed this one. It no longer counts for rank or streak.",
       button: button("Play it"),
     };
   }

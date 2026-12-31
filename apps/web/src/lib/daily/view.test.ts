@@ -198,7 +198,7 @@ describe("a daily's page in the book", () => {
     expect(words({ live })).toEqual([
       "missed",
       null,
-      "Missed on the day. It no longer counts for rank or streak.",
+      "You missed this one. It no longer counts for rank or streak.",
       "Play it",
     ]);
     expect(words({ live, saved })).toEqual(["playing", null, "In progress, 03:20.", "Carry on"]);
@@ -212,7 +212,7 @@ describe("a daily's page in the book", () => {
 
   test("a guest's are never missed or late", () => {
     const guest = { live: false, guest: true };
-    expect(words(guest)).toEqual(["missed", null, "Yours to play any time.", "Play it"]);
+    expect(words(guest)).toEqual(["missed", null, "You can play it at any time.", "Play it"]);
     expect(words({ ...guest, saved: done })).toEqual([
       "solved",
       null,

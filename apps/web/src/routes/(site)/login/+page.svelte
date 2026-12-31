@@ -42,5 +42,5 @@
   <p>Forgot your password? <a href="/contact">Ask an admin for a reset link</a>.</p>
   <p>New here? <a href="/signup">Sign up</a></p>
   <!-- A guest has no account page, so the theme and play settings are reached from here. -->
-  <p>Playing without an account? <a href="/settings">Settings</a> has the theme and how play works.</p>
+  <p>You can change the theme and how play works in <a href="/settings">Settings</a>, also without an account.</p>
 </main>

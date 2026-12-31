@@ -111,7 +111,7 @@ test("as a guest, I can start a puzzle in one tap and solve it on my phone", asy
   // One tap on today's small puzzle opens the board, no account needed.
   await page.getByRole("link", { name: "Open, Small 5×5" }).tap();
   await expect(board(page)).toHaveAttribute("tabindex", "0");
-  await expect(page.getByText("Playing unranked.")).toBeVisible();
+  await expect(page.getByText("This solve isn't ranked.")).toBeVisible();
   await drawSolution(page, puzzle, lineEdges, true);
   await expect(page.getByRole("img", { name: "Solved" })).toBeVisible();
   await page.context().close();
@@ -237,7 +237,7 @@ test("as a creator, I can enter clues and be told if the puzzle is unique, has n
     generate({ width: 5, height: 5, seed: crypto.randomUUID() }).puzzle,
   );
   await openDraft({ v: 1, width: 5, height: 5, clues });
-  await expect(page.getByText("Exactly one answer")).toBeVisible();
+  await expect(page.getByText("Exactly one answer", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByText("Published", { exact: true })).toBeVisible({ timeout: 30_000 });
   await page.context().close();

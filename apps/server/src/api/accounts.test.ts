@@ -13,7 +13,7 @@ describe("sign-up, login and logout", () => {
     const waiting = await send("POST", "/api/auth/login", credentials);
     expect(waiting.headers.getSetCookie()).toEqual([]);
     expect((await expectProblem(waiting, 403, "Waiting for approval")).detail).toContain(
-      "still waiting",
+      "hasn't approved your account",
     );
 
     users.approve("u-1", 1);

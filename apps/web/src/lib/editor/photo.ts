@@ -57,8 +57,7 @@ export function sentSize(width: number, height: number): { width: number; height
 function refusal(response: Response, problem: unknown): string {
   if (response.status === 429) {
     const wait = Number(response.headers.get("Retry-After") ?? 0);
-    if (wait > 0)
-      return `That's as many photos as can be read for now. Try again ${waitText(wait)}.`;
+    if (wait > 0) return `The limit for photos is reached. Try again ${waitText(wait)}.`;
     // Without a wait it is the player's own photo, still being read in another tab.
     const { detail } = (problem ?? {}) as { detail?: unknown };
     if (typeof detail === "string") return detail;

@@ -109,7 +109,7 @@
 <section class="card" aria-labelledby="photo-h">
   <h2 id="photo-h" bind:this={heading} tabindex="-1">From a photo</h2>
   {#if $auth.status !== "user"}
-    <span class="note">Have a puzzle on paper? Its numbers can be read from a photo.</span>
+    <span class="note">Do you have a puzzle on paper? Loophole can read its numbers from a photo.</span>
     <a class="button" href="/login">Log in to use a photo</a>
   {:else}
     <input
@@ -122,7 +122,7 @@
       onchange={choose}
     />
     {#if sent === null}
-      <span class="note">Set the grid size, then choose a sharp photo taken from straight above.</span>
+      <span class="note">Set the grid size. Then choose a sharp photo taken from straight above.</span>
       <button bind:this={chooseButton} type="button" class="button" onclick={() => picker?.click()}>Choose a photo</button>
     {:else}
       <img src={sent.url} alt="The puzzle to read" class:dimmed={reading !== null} />
@@ -141,7 +141,7 @@
       {/if}
     {/if}
     {#if tooLarge}
-      <p class="note">Photos are read up to {maxCells} cells, such as 20×20. Choose a smaller size.</p>
+      <p class="note">Loophole reads photos of up to {maxCells} cells, such as 20×20. Choose a smaller size.</p>
     {/if}
     <span class="note">Loophole sends your photo to an AI service to read it, and doesn't keep it. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></span>
   {/if}

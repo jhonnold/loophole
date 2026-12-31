@@ -22,10 +22,12 @@ test("sign up, wait, get approved, log in, and reset the password with an admin'
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByLabel("Type it again").fill(PASSWORD);
   await page.getByRole("button", { name: "Ask for an account" }).click();
-  await expect(page.getByRole("status")).toContainText("waiting for an admin to approve it");
+  await expect(page.getByRole("status")).toContainText(
+    "An admin must approve your account by hand",
+  );
 
   await logIn(page, username);
-  await expect(page.getByRole("alert")).toContainText("still waiting for an admin");
+  await expect(page.getByRole("alert")).toContainText("hasn't approved your account yet");
 
   const admin = await newPage(browser);
   await logIn(admin, await newAdmin(admin.request));
@@ -52,7 +54,7 @@ test("sign up, wait, get approved, log in, and reset the password with an admin'
   await other.getByLabel("New password").fill("new-hunter22");
   await other.getByLabel("Type it again").fill("new-hunter22");
   await other.getByRole("button", { name: "Change password" }).click();
-  await expect(other.getByRole("status")).toContainText("Your password is changed");
+  await expect(other.getByRole("status")).toContainText("You have a new password");
 
   // That ended the old session, and the old password and the link no longer work.
   await page.reload();

@@ -5,7 +5,7 @@
 <main class="error">
   <h1>{page.status === 404 ? "Not found" : "Something went wrong"}</h1>
   <p>{page.error?.message}</p>
-  <a href="/">Back to puzzles</a>
+  <a href="/">Back to today</a>
 </main>
 
 <style>

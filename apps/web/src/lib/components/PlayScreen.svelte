@@ -445,7 +445,7 @@
   </header>
 
   <p class="status">
-    <span><b>{analysis.satisfiedClues}</b> of {analysis.clueCount} clues satisfied</span>
+    <span><b>{analysis.satisfiedClues}</b> of {analysis.clueCount} clues complete</span>
     <!-- One line only: the tag takes the zoom tip's place once a hint is used. -->
     {#if assisted}<span class="assisted">{assistedLabel}</span>
     {:else if controls}<span>Pinch or use +/− to zoom</span>
@@ -464,7 +464,7 @@
           {#if paused}
             <div class="paused">
               <span class="paused-title">一時停止</span>
-              <span class="paused-text">Paused — the board is hidden while the clock is stopped.</span>
+              <span class="paused-text">Paused. The board is hidden until you resume.</span>
               <button type="button" class="primary" onclick={() => setPaused(false)}>Resume</button>
             </div>
           {:else}
@@ -499,7 +499,7 @@
         <div class="timecard-text">
           <span class="label">Time</span>
           <span class="big-clock">{clock}</span>
-          <span class="soft"><b>{analysis.satisfiedClues}</b> of {analysis.clueCount} clues satisfied</span>
+          <span class="soft"><b>{analysis.satisfiedClues}</b> of {analysis.clueCount} clues complete</span>
           {#if assisted}<span class="assisted">{assistedLabel}</span>{/if}
         </div>
         <button type="button" class="outline" disabled={solved || ranked !== undefined} onclick={() => setPaused(!paused)}>
@@ -522,7 +522,7 @@
         {:else if hintFailed}
           <p class="card hint-failed" role="status">Couldn't get a hint just now. Try again in a moment.</p>
         {:else if remoteNote}
-          <p class="card hint-failed" role="status">Picked up your progress from another device.</p>
+          <p class="card hint-failed" role="status">Loaded your progress from another device.</p>
         {:else if messages.length > 0}
           <div class="card errors" role="status">
             {#each messages as m (m.title)}
@@ -533,14 +533,13 @@
           <p class="idle" role="status">Nothing breaks the rules so far.</p>
         {:else if shading}
           <p class="idle">
-            Shading: tap a cell for <b>inside</b>, then <b>outside</b>, then none. Drag to shade a run.
+            Shading: tap a cell for <b>inside</b>, then <b>outside</b>, then none. Drag to shade several cells.
           </p>
         {:else}
           <p class="idle">
             <span class="long"
-              >Tap an edge between two dots: <b>line</b>, then <b>×</b>, then empty. Drag to draw a run
-              of lines.</span
-            ><span class="short">Tap an edge: <b>line</b>, then <b>×</b>, then empty. Drag to draw a run.</span>
+              >Tap an edge between two dots: <b>line</b>, then <b>×</b>, then empty. Drag to draw several lines.</span
+            ><span class="short">Tap an edge: <b>line</b>, then <b>×</b>, then empty. Drag to draw lines.</span>
           </p>
         {/if}
       </div>
@@ -579,7 +578,7 @@
           <dt>S</dt><dd>shade cells on or off</dd>
           <dt>P</dt><dd>pause</dd>
           {#if frame?.zoom && !solved}<dt>+ / −</dt><dd>zoom in / out</dd>{/if}
-          <dt>Mouse</dt><dd>click to cycle, drag to {shading ? "shade" : "draw"} a run</dd>
+          <dt>Mouse</dt><dd>click to change, drag to {shading ? "shade cells" : "draw lines"}</dd>
         </dl>
       </section>
     </div>

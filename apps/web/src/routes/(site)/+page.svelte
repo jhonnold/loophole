@@ -191,7 +191,7 @@
 {#snippet sheet(i: number)}
   <div class="sheet">
     {#if week === null}
-      {#if i === 0}<p>Daily puzzles need the server, which can't be reached right now.</p>{/if}
+      {#if i === 0}<p>Couldn't reach the server. Daily puzzles need it, so try again later.</p>{/if}
     {:else if shown}
       {@const { sheets, ...day } = shown}
       <DailyPage {...day} puzzles={sheets[i] ?? []} part={!wide.current ? "whole" : i === 0 ? "left" : "right"} />

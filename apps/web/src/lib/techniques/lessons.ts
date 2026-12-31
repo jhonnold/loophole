@@ -120,33 +120,33 @@ function lookahead(): Lesson {
     level: ruleLevel("lookahead"),
     frames: [
       {
-        caption: "Nothing simpler settles the top edge of this 2. When you're stuck, try a move.",
+        caption: "No simpler rule decides the top edge of this 2. When you're stuck, try a move.",
         puzzle,
         edges: before,
         marks: { cells: [], dots: ends, ghosts: [] },
       },
       {
-        caption: "Suppose the edge were a line.",
+        caption: "Suppose the edge is a line.",
         puzzle,
         edges: supposed,
         marks: { cells: [], dots: ends, ghosts: [] },
       },
       {
         caption:
-          "Then the easy dot rules run on by themselves, until the 2 in the middle has one line and nothing open: it can't get its second.",
+          "Then the easy dot rules decide more edges. The 2 in the middle has one line and no open side left, so it can't get its second line.",
         puzzle,
         edges: after,
         marks: { cells: [two], dots: [], ghosts: [] },
         contradiction: true,
       },
       {
-        caption: "The guess leads to a broken rule, so the edge can't be a line: it is crossed.",
+        caption: "The guess breaks a rule, so the edge can't be a line. It is crossed.",
         puzzle,
         edges: before,
         marks: { cells: [two], dots: ends, ghosts: [[edge, EdgeState.Cross]] },
       },
       {
-        caption: "Try only what quickly breaks a rule; if nothing breaks, undo and look elsewhere.",
+        caption: "Try only what quickly breaks a rule. If nothing breaks, undo and look elsewhere.",
         puzzle,
         edges: done,
         marks: { cells: [two], dots: ends, ghosts: [] },
@@ -174,7 +174,7 @@ export const LESSONS: readonly Lesson[] = [
       "This 1 already has a line along its top.",
       "A 1 takes exactly one line, and it has it.",
       "So its other three sides are crossed.",
-      "Whenever a number has all its lines, cross off the rest of its sides.",
+      "When a number has all its lines, cross its other sides.",
     ],
     OWN["clue-satisfied"],
   ),
@@ -203,11 +203,11 @@ export const LESSONS: readonly Lesson[] = [
   lesson("dot-continue", [
     "A line comes down into the middle dot, and two of its other edges are crossed.",
     "The loop can't stop at a dot, and only one way out is left.",
-    "So the line goes on through it.",
+    "So the line continues through the dot.",
     "Follow the end of a line: when it has one way left, draw it.",
   ]),
   lesson("premature-loop", [
-    "One line bends around the left cell; another runs down the right edge.",
+    "One line bends around the left cell. Another runs down the right edge.",
     "The highlighted dots are the two ends of the same line.",
     "Joining them would close a loop and leave the other line out of it, so the edge is crossed.",
     "There is only one loop: never close it while other lines or numbers still need it.",
@@ -276,7 +276,7 @@ export const LESSONS: readonly Lesson[] = [
   lesson("three-diagonal-one", [
     "A 3 and a 1 touching at a corner, with the 1's far sides crossed.",
     "The 1's line is on its top or its left, both at the dot it shares with the 3.",
-    "So the loop uses just one of the 3's sides at that dot; its empty side is there and its far sides are lines.",
+    "So the loop uses just one of the 3's sides at that dot. The 3's empty side is there, and its far sides are lines.",
     "A 1 can show which way the loop goes past a 3.",
   ]),
   lesson("two-in-corner", [
@@ -295,11 +295,11 @@ export const LESSONS: readonly Lesson[] = [
     "A 1 and a 3 side by side on the top border.",
     "If the 3's top were empty, its other three sides would be lines, the shared one too.",
     "The shared side would have to turn along the 1's top: two lines for the 1. So the 3's top is a line.",
-    "Facts about clue corners chain from clue to clue; follow them a step at a time.",
+    "Facts about corners pass from clue to clue. Follow them one step at a time.",
   ]),
   lesson("parity", [
     "Two cells: the left one's outer side is crossed, the right one's is a line.",
-    "Beyond the board is outside the loop. A × keeps neighbours on the same side; a line puts them on opposite sides.",
+    "Beyond the board is outside the loop. A × keeps neighbours on the same side. A line puts them on opposite sides.",
     "So the left cell is outside and the right one inside, and the edge between them is a line.",
     "Keep track of which cells are inside: an edge between cells on different sides is a line.",
   ]),
@@ -307,11 +307,11 @@ export const LESSONS: readonly Lesson[] = [
   lesson("colour-1", [
     "A 1 in the middle, with crosses on the outer sides of the cells above and below it.",
     "So both those cells are outside. Just one cell beside a 1 is on the other side of the loop from it.",
-    "If the 1 were inside, both would differ from it. So it's outside, and both edges between are crossed.",
-    "Inside and outside settle edges that no line reaches yet.",
+    "If the 1 were inside, both cells would differ from it. So the 1 is outside, and both edges between are crossed.",
+    "Inside and outside decide edges that no line reaches yet.",
   ]),
   lesson("colour-2", [
-    "A 2 in the middle; the cells to its left and right have crossed outer sides.",
+    "A 2 in the middle. The cells to its left and right have crossed outer sides.",
     "So both are outside. Exactly two cells beside a 2 are on the other side of the loop from it.",
     "Inside or out, that puts the cells above and below it inside, so their border sides are lines.",
     "A 2 between two cells on the same side has its other two neighbours on the opposite side.",
@@ -319,19 +319,19 @@ export const LESSONS: readonly Lesson[] = [
   lesson("colour-3", [
     "A 3 in the middle, with crosses on the outer sides of the cells above and below it.",
     "So both are outside. Just one cell beside a 3 is on the same side of the loop as it.",
-    "If the 3 were outside, both would match it. So it's inside, and both edges between are lines.",
+    "If the 3 were outside, both cells would match it. So the 3 is inside, and both edges between are lines.",
     "The same idea as for a 1, the other way round.",
   ]),
   lesson("colour-chain", [
     "Two 3s with their outer corners drawn, a 2 between them, and another 2 on the right.",
     "The 3s are inside. The left 2 has inside cells above and below it and the outside on its left.",
     "That puts the middle cell outside. The right 2 then sits between two outside cells, so the cells above and below it are inside: the top-right edge is a line.",
-    "Inside and outside pass from clue to clue; follow the chain.",
+    "Inside and outside pass from clue to clue. Follow the chain.",
   ]),
   lesson(
     "unreachable",
     [
-      "A line at the top, and crosses fencing off the bottom-right cell.",
+      "A line at the top. Crosses close off the bottom-right cell.",
       "The open edges around that cell join nothing else on the board.",
       "The loop can't get to them from its line, so they are all crossed.",
       "There is only one loop: edges it can't reach are out.",
@@ -339,13 +339,13 @@ export const LESSONS: readonly Lesson[] = [
     OWN.unreachable,
   ),
   lesson("cut-off", [
-    "A line at the top; the bottom-right cell is fenced off except at the middle dot.",
+    "A line at the top. Crosses close off the bottom-right cell, except at the middle dot.",
     "A loop around that cell would go in and come back out through the same dot.",
     "The loop passes a dot only once, and the line at the top needs it, so the cell's edges are crossed.",
     "Look for parts of the board joined to the rest at a single dot.",
   ]),
   lesson("two-exits", [
-    "A line at the top and one at the bottom; the middle row's outer sides are crossed.",
+    "A line at the top and one at the bottom. The outer sides of the middle row are crossed.",
     "The loop has to join the two lines, and only two edges lead from the top half to the bottom.",
     "It has to cross there and back, so both edges are lines.",
     "When just two ways lead between two parts that both need the loop, use them both.",

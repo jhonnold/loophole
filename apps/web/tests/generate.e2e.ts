@@ -61,7 +61,7 @@ test.describe("the blank square on a phone", () => {
 
   test("a refusal is shown in the server's words", async ({ page }) => {
     const detail =
-      "You already have 3 puzzles being generated. Wait for one to finish, then try again.";
+      "The server is already making 3 puzzles for you. Wait until one is finished, then try again.";
     await page.route("**/api/jobs/generate", (route) =>
       json(route, { title: "Too many generations in progress", status: 429, detail }, 429),
     );
