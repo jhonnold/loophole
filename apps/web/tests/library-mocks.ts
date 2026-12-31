@@ -2,6 +2,7 @@ import type { Schemas } from "@loophole/api-client";
 import { encodeEdges, LEVELS } from "@loophole/core";
 import type { Page } from "@playwright/test";
 import { FIXTURES } from "../src/lib/puzzles/fixtures.ts";
+import { json } from "./daily-mocks.ts";
 
 // A stand-in for the puzzle library (`GET /api/puzzles`), so `bun run test:e2e` can show the
 // Puzzles page with no server. It filters, counts and pages like the API: newest first, the size by
@@ -22,7 +23,7 @@ const SIZES: [number, number][] = [
 ];
 
 /** 40 made-up puzzles without clues, newest first, one of them a daily, then the built-in ones. */
-export const LIBRARY: Entry[] = [
+const LIBRARY: Entry[] = [
   ...Array.from({ length: 40 }, (_, i): Entry => {
     const [width, height] = SIZES[i % SIZES.length];
     const submitted = i % 3 !== 2;
@@ -84,11 +85,7 @@ export async function mockLibraryApi(page: Page, options: LibraryMockOptions = {
       const status = q.get("status");
       const kind = q.get("kind");
       if ((status !== null || kind === "mine") && !options.user) {
-        return route.fulfill({
-          status: 401,
-          contentType: "application/problem+json",
-          body: JSON.stringify({ title: "Log in to filter by status.", status: 401 }),
-        });
+        return json(route, { title: "Log in to filter by status.", status: 401 }, 401);
       }
       const bucket = BUCKETS[q.get("size") ?? ""];
       const matching = LIBRARY.map((e) => ({
@@ -120,14 +117,10 @@ export async function mockLibraryApi(page: Page, options: LibraryMockOptions = {
       const items = matching.filter((e) => !q.has("level") || e.level === q.get("level"));
       const offset = Number(q.get("offset") ?? 0);
       const limit = Number(q.get("limit") ?? 20);
-      return route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          items: items.slice(offset, offset + limit),
-          total: items.length,
-          levels,
-        }),
+      return json(route, {
+        items: items.slice(offset, offset + limit),
+        total: items.length,
+        levels,
       });
     },
   );

@@ -23,14 +23,15 @@ test("puzzleHref opens a daily on its own page and anything else on the play pag
 });
 
 test("squareLine says who made a puzzle, and the time while it is in progress", () => {
-  const playing = { solved: false, elapsedMs: 750_000 };
-  const made = entry({ creatorName: "tsuru" });
-  expect(squareLine(made, null, "ann")).toBe("by tsuru");
-  expect(squareLine(made, playing, "tsuru")).toBe("by you, 12:30");
-  expect(squareLine(entry({ creatorName: null }), null, null)).toBe("Anonymous");
+  const progress = { solved: false, elapsedMs: 750_000, edges: "", late: false };
+  expect(squareLine(entry(), "ann")).toBe("by tsuru");
+  expect(squareLine(entry({ progress }), "tsuru")).toBe("by you, 12:30");
+  expect(squareLine(entry({ creatorName: null }), null)).toBe("Anonymous");
   const plain = entry({ source: "generated", creatorName: null });
-  expect(squareLine(plain, null, null)).toBe("");
-  expect(squareLine(plain, playing, null)).toBe("12:30");
+  expect(squareLine(plain, null)).toBe("");
+  expect(squareLine({ ...plain, progress }, null)).toBe("12:30");
   const daily = { ...plain, daily: { day: "2026-12-29", size: 5 } };
-  expect(squareLine(daily, { solved: true, elapsedMs: 29_000 }, null)).toBe("Daily, 29 Dec");
+  expect(squareLine({ ...daily, progress: { ...progress, solved: true } }, null)).toBe(
+    "Daily, 29 Dec",
+  );
 });

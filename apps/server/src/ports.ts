@@ -206,7 +206,7 @@ export interface ProgressRepository {
   /**
    * One page of the user's unsolved records on puzzles the library lists at `now` (published, and
    * for a daily puzzle once its day is over), most recently updated first, with their puzzles' size,
-   * clues, source, level and daily day; and how many there are in all.
+   * clues and daily day; and how many there are in all.
    */
   listUnsolved(
     userId: string,

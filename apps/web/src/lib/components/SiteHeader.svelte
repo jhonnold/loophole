@@ -106,6 +106,13 @@
     display: flex;
   }
 
+  /* Narrower than any phone the design is for, or zoomed in: "Log in" goes to a second row. */
+  @media (max-width: 339px) {
+    .top-inner {
+      flex-wrap: wrap;
+    }
+  }
+
   /* Phones: the logo alone, a screen reader still hears its name, and tighter links, so the four
      items, the logo and "Log in" keep to one row at 360px. */
   @media (max-width: 599px) {

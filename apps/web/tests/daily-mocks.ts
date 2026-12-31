@@ -59,7 +59,8 @@ export const BOARD: Schemas["Leaderboard"] = {
   me: { rank: 214, name: "ann", timeMs: 198_000, me: true },
 };
 
-const json = (route: Route, body: unknown, status = 200) =>
+/** Answers a route with JSON, or with a problem from status 400. */
+export const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({
     status,
     contentType: status < 400 ? "application/json" : "application/problem+json",
@@ -239,10 +240,8 @@ export async function mockDailyApi(page: Page, options: MockOptions = {}) {
   });
   const unsolved = options.progressList ?? [];
   await page.route("**/api/users/u1/progress*", (route) => {
-    const query = new URL(route.request().url()).searchParams;
-    const offset = Number(query.get("offset") ?? 0);
-    const limit = Number(query.get("limit") ?? 20);
-    return json(route, { items: unsolved.slice(offset, offset + limit), total: unsolved.length });
+    const limit = Number(new URL(route.request().url()).searchParams.get("limit"));
+    return json(route, { items: unsolved.slice(0, limit), total: unsolved.length });
   });
   // Any other puzzle's saved board: none, and a DELETE takes it off the list.
   await page.route("**/api/users/u1/progress/*", async (route) => {

@@ -1,8 +1,7 @@
 import type { Schemas } from "@loophole/api-client";
-import { encodeEdges } from "@loophole/core";
 import { expect, type Page, test } from "@playwright/test";
 import { FIXTURE_SOLUTIONS } from "../src/lib/test-support/solutions.ts";
-import { scrollsSideways } from "./board.ts";
+import { scrollsSideways, seedProgress } from "./board.ts";
 import { attempt, DAILY_ID, inProgressList, mockDailyApi } from "./daily-mocks.ts";
 
 // Today: the book of dailies (PhoneToday, PhoneGuest and WideToday artboards; PRD FR-21, FR-22,
@@ -93,7 +92,7 @@ test.describe("on a phone", () => {
     await expect(tab(page, /^Monday 21 December/)).toBeVisible();
     await page.getByRole("link", { name: "Mon 28" }).click();
     await page.getByRole("link", { name: "Tue 29" }).click();
-    await page.getByRole("link", { name: "Today" }).click();
+    await book(page).getByRole("link", { name: "Today" }).click();
     await expect(page).toHaveURL("/");
     await expect(page.getByRole("heading", { name: "Wed 30 December" })).toBeVisible();
   });
@@ -134,11 +133,11 @@ test.describe("on a phone", () => {
 
   test("a guest's board is this device's, on today's puzzle too", async ({ page }) => {
     await mockDailyApi(page, { day: { current: WEDNESDAY } });
-    const save = { v: 1, edges: encodeEdges(new Uint8Array(60)), elapsedMs: 65_000, solved: false };
-    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
-      `loophole:progress:${DAILY_ID}`,
-      JSON.stringify(save),
-    ] as const);
+    await seedProgress(page, DAILY_ID, {
+      edges: "0".repeat(60),
+      elapsedMs: 65_000,
+      solved: false,
+    });
     await page.goto("/");
     await expect(small(page)).toContainText("In progress, 01:05.");
     await expect(small(page).locator("svg text")).toHaveCount(1);
@@ -160,6 +159,46 @@ test.describe("on a phone", () => {
     await page.clock.fastForward(40_000);
     await expect(page.getByRole("heading", { name: "Thu 31 December" })).toBeVisible();
     await expect(page.getByRole("timer")).toHaveText("Friday opens in 23h 58m");
+  });
+
+  test("the new day brings the player's streak and desk up to date", async ({ page }) => {
+    const served = { current: WEDNESDAY };
+    await mockDailyApi(page, { user: true, day: served, progressList: inProgressList() });
+    await page.goto("/");
+    await expect(page.getByLabel("Streak")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Still on your desk" })).toBeVisible();
+    const asked = Promise.all([
+      page.waitForRequest("**/api/users/u1/daily"),
+      page.waitForRequest("**/api/users/u1/progress?*"),
+    ]);
+    served.current = "2026-12-31";
+    await page.clock.fastForward("09:15:00");
+    await expect(page.getByRole("heading", { name: "Thu 31 December" })).toBeVisible();
+    await asked;
+  });
+
+  test("turning to another day keeps a refresh that is on its way", async ({ page }) => {
+    const served = { current: WEDNESDAY };
+    await mockDailyApi(page, { user: true, day: served });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Wed 30 December" })).toBeVisible();
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route("**/api/daily/week*", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    served.current = "2026-12-31";
+    const asked = page.waitForRequest("**/api/daily/week*");
+    await page.clock.fastForward("09:15:00");
+    await asked;
+    await tab(page, /^Tuesday/).click();
+    await expect(page.getByRole("heading", { name: "Tue 29 December" })).toBeVisible();
+    answer();
+    await expect(tab(page, /^Thursday 31 December/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Tue 29 December" })).toBeVisible();
   });
 
   test("without the server, it says so and still offers the moves", async ({ page }) => {
@@ -192,6 +231,28 @@ test.describe("on a phone", () => {
     await gone;
     await expect(desk.getByRole("listitem")).toHaveCount(6);
     await expect(desk.getByRole("link", { name: "All 6" })).toBeVisible();
+    expect(await scrollsSideways(page)).toBe(false);
+    // The way to the rest stays when all that lie here are put away.
+    const list = inProgressList();
+    const more = list.map((p) => ({ ...p, puzzleId: `more-${p.puzzleId}` }));
+    await mockDailyApi(page, { user: true, day, progressList: [...list, ...more] });
+    await page.reload();
+    await expect(desk.getByRole("link", { name: "All 14" })).toBeVisible();
+    for (let left = 7; left > 0; left--) {
+      await desk
+        .getByRole("button", { name: /^Put away/ })
+        .first()
+        .click();
+      await expect(desk.getByRole("listitem")).toHaveCount(left - 1);
+    }
+    await expect(desk.getByRole("link", { name: "All 7" })).toBeVisible();
+  });
+
+  test("the header takes a second row on a screen narrower than most phones", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await mockDailyApi(page, { day: { current: WEDNESDAY } });
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
     expect(await scrollsSideways(page)).toBe(false);
   });
 });

@@ -86,12 +86,11 @@ function fakeServer() {
     const id = match[1];
     if (id === undefined) {
       const query = new URLSearchParams(search);
-      const offset = Number(query.get("offset") ?? 0);
       const limit = Number(query.get("limit") ?? 20);
       const items = [...records]
         .filter(([, r]) => !r.solved)
         .map(([pid, r]) => ({ ...dto(pid, r), width: 2, height: 2 }));
-      return json(200, { items: items.slice(offset, offset + limit), total: items.length });
+      return json(200, { items: items.slice(0, limit), total: items.length });
     }
     if (id === "gone") return json(404, { title: "Puzzle not found", status: 404 });
     const stored = records.get(id);
@@ -587,17 +586,16 @@ describe("progress sync: start over, refresh and import", () => {
     expect(sync.peek("p2", grid)).toEqual(board(TWO_LINES, 9000));
   });
 
-  test("list gives a page of the unsolved puzzles and their total, or null offline", async () => {
+  test("list gives the newest unsolved puzzles and their total, or null offline", async () => {
     const { server, sync } = setup();
     server.records.set("p1", record(ONE_LINE, 1000));
     server.records.set("p2", record(SOLVED, 1000));
     server.records.set("p3", record(TWO_LINES, 1000));
-    const page = await sync.list(0, 1);
+    const page = await sync.list(1);
     expect(page?.items.map((s) => s.puzzleId)).toEqual(["p1"]);
     expect(page?.total).toBe(2);
-    expect((await sync.list(1, 1))?.items.map((s) => s.puzzleId)).toEqual(["p3"]);
     server.down = true;
-    expect(await sync.list(0, 20)).toBeNull();
+    expect(await sync.list(20)).toBeNull();
   });
 
   test("forgetSynced keeps only the account's unsent saves", () => {

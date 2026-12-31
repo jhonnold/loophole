@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { createGrid, encodeEdges, isLevel, LEVELS } from "@loophole/core";
+  import { isLevel, LEVELS } from "@loophole/core";
   import { MediaQuery } from "svelte/reactivity";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { auth } from "$lib/auth/index.ts";
   import BlankSquare from "$lib/components/BlankSquare.svelte";
   import Book from "$lib/components/Book.svelte";
+  import PageTurn from "$lib/components/PageTurn.svelte";
   import PuzzleSquare from "$lib/components/PuzzleSquare.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import { type LibraryPage, levelName, library, NEW_PUZZLE_SIZES } from "$lib/puzzles/index.ts";
@@ -15,14 +16,14 @@
     choiceFrom,
     choicePath,
     guestChoice,
-    PAGE_SQUARES,
     pageCount,
     type Spread,
     spreadAt,
+    squaresOn,
     tagsFor,
     toggleTag,
   } from "$lib/puzzles/tags.ts";
-  import { localProgress } from "$lib/sync/index.ts";
+  import { localBoard } from "$lib/sync/index.ts";
 
   // The Puzzles book (PhonePuzzles and WidePuzzles artboards, PRD FR-32): tags on top, a tab per
   // level, the newest puzzles first. What is picked and the open page are kept in the address.
@@ -34,11 +35,11 @@
   const choice = $derived(signedIn ? asked : guestChoice(asked));
   const tags = $derived(tagsFor(signedIn, wide.current));
   const tagged = $derived(tags.some((t) => choice[t.group] === t.value));
-  const sizes = $derived(blankSizes(choice, NEW_PUZZLE_SIZES));
 
   interface Shown extends LibraryPage {
     readonly spread: Spread;
-    readonly blank: boolean;
+    /** What the blank square offers; none without one. */
+    readonly sizes: readonly number[];
   }
   // The pages lying open: undefined at first, null when the server can't be reached. They stay up
   // while the next ones load.
@@ -53,37 +54,35 @@
   async function withSaves(items: LibraryPage["items"]): Promise<LibraryPage["items"]> {
     return Promise.all(
       items.map(async (p) => {
-        const saved = await localProgress(p.id, createGrid(p.width, p.height));
-        if (saved === null) return p;
-        const { edges, elapsedMs, solved } = saved;
-        return { ...p, progress: { edges: encodeEdges(edges), elapsedMs, solved, late: false } };
+        const saved = await localBoard(p.id, p.width, p.height);
+        return saved === null ? p : { ...p, progress: { ...saved, late: false } };
       }),
     );
   }
 
-  async function load(from: Choice, spread: Spread, blank: boolean, guest: boolean) {
+  async function load(from: Choice, spread: Spread, sizes: readonly number[], guest: boolean) {
     const token = ++loads;
     loading = true;
     const found = await library.page(from, spread.offset, spread.limit);
     const items = found === null ? [] : guest ? await withSaves(found.items) : found.items;
     if (token !== loads) return;
     // A page past the end opens the last one instead.
-    const last = pageCount(found?.total ?? 0, blank) - 1;
+    const last = pageCount(found?.total ?? 0, sizes.length > 0) - 1;
     if (found !== null && spread.first > last) {
       open({ ...from, page: last }, { replaceState: true });
       return;
     }
     loading = false;
-    shown = found === null ? null : { ...found, items, spread, blank };
+    shown = found === null ? null : { ...found, items, spread, sizes };
   }
 
   $effect(() => {
     if (!known) return;
-    const blank = sizes.length > 0;
-    void load(choice, spreadAt(choice.page, wide.current, blank), blank, !signedIn);
+    const sizes = blankSizes(choice, NEW_PUZZLE_SIZES);
+    void load(choice, spreadAt(choice.page, wide.current, sizes.length > 0), sizes, !signedIn);
   });
 
-  const pages = $derived(shown ? pageCount(shown.total, shown.blank) : 1);
+  const pages = $derived(shown ? pageCount(shown.total, shown.sizes.length > 0) : 1);
   const countOf = (n: number) => `${n} ${n === 1 ? "puzzle" : "puzzles"}`;
   const tabs = $derived.by(() => {
     const levels = shown?.levels;
@@ -93,12 +92,6 @@
       ...LEVELS.map((l) => ({ key: l, ready: true, name: levelName(l), count: levels?.[l] })),
     ];
   });
-
-  /** The puzzles on the open pages' `i`-th, which has one place fewer beside the blank square. */
-  function squares({ items, spread, blank }: Shown, i: number) {
-    const taken = blank && spread.first === 0 ? 1 : 0;
-    return items.slice(Math.max(0, i * PAGE_SQUARES - taken), (i + 1) * PAGE_SQUARES - taken);
-  }
 </script>
 
 <svelte:head>
@@ -107,11 +100,7 @@
 
 {#snippet turn(to: number, words: string, forward: boolean)}
   {#if to >= 0 && to < pages}
-    <a class="turn" href={choicePath({ ...choice, page: to })} data-sveltekit-keepfocus>
-      {#if forward}{words}{/if}
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={forward ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7"} /></svg>
-      {#if !forward}{words}{/if}
-    </a>
+    <PageTurn href={choicePath({ ...choice, page: to })} {forward} {words} data-sveltekit-keepfocus />
   {:else}
     <span></span>
   {/if}
@@ -127,11 +116,14 @@
         <p>No puzzle has all of these tags. Take one off to see more.</p>
       {/if}
       <ul aria-label="Page {first + i + 1}">
-        {#if i === 0 && first === 0 && sizes.length > 0}
-          <li><BlankSquare level={choice.level ?? "medium"} {sizes} /></li>
-        {/if}
-        {#each squares(shown, i) as p (p.id)}
-          <li><PuzzleSquare puzzle={p} progress={p.progress} me={$auth.status === "user" ? $auth.user.username : null} /></li>
+        {#each squaresOn(shown.items, shown.spread, shown.sizes.length > 0, i) as p (p?.id ?? "new")}
+          <li>
+            {#if p === null}
+              <BlankSquare level={choice.level ?? "medium"} sizes={shown.sizes} />
+            {:else}
+              <PuzzleSquare puzzle={p} me={$auth.status === "user" ? $auth.user.username : null} />
+            {/if}
+          </li>
         {/each}
       </ul>
       <div class="foot">
@@ -150,8 +142,6 @@
     {/if}
   </div>
 {/snippet}
-{#snippet left()}{@render sheet(0)}{/snippet}
-{#snippet right()}{@render sheet(1)}{/snippet}
 
 <SiteHeader broad />
 
@@ -173,7 +163,7 @@
   <div aria-busy={loading}>
     <Book
       label="Puzzles"
-      pages={wide.current ? [left, right] : [left]}
+      {sheet}
       {tabs}
       tabsLabel="Level"
       open={choice.level ?? ""}
@@ -305,15 +295,6 @@
   .number {
     font-size: 14px;
     color: var(--ink-soft);
-  }
-
-  .turn {
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 15px;
-    font-weight: 700;
   }
 
   @media (min-width: 900px) {

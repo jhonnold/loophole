@@ -40,9 +40,16 @@ export function neighbours(week: DailyWeek, day: string) {
   };
 }
 
-/** Today's puzzles in the week, or none when it is an earlier week: what `dailyRefreshDue` needs. */
-export function todaysPuzzles(week: DailyWeek): DailyWeek["days"][number]["puzzles"] {
-  return week.days.find((d) => d.day === week.today)?.puzzles ?? [];
+/**
+ * Whether Today should ask for the week again (at most every 30 s): the server couldn't be reached
+ * (`null`), this device's clock says the next day has started, or one of today's puzzles isn't
+ * ready yet (a slow or failed generation). `undefined` means the first answer hasn't come back.
+ */
+export function dailyRefreshDue(week: DailyWeek | null | undefined, now: number): boolean {
+  if (week === undefined) return false;
+  if (week === null || now >= Date.parse(week.nextAt)) return true;
+  const today = week.days.find((d) => d.day === week.today);
+  return today?.puzzles.some((p) => p.puzzleId === null) ?? false;
 }
 
 /**
@@ -56,14 +63,4 @@ export function tabLabel(
   const name = `${weekdayDate(day.day, false, true)}, ${levelName(day.level)}`;
   const solved = marks.filter((m) => m === "solved" || m === "late").length;
   return marks.length === 0 ? name : `${name}, ${solved} of ${marks.length} solved`;
-}
-
-/**
- * How many days in a row up to today the streak line draws a seal for: the run at the end of
- * `week` (oldest first, the last one today), where today only counts once it is solved.
- */
-export function sealsInARow(week: readonly { readonly finished: boolean }[]): number {
-  const past = week.at(-1)?.finished ? week : week.slice(0, -1);
-  const gap = past.findLastIndex((d) => !d.finished);
-  return past.length - 1 - gap;
 }

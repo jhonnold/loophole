@@ -5,6 +5,8 @@ import { failureMessage } from "../auth/auth.ts";
 export type DailySet = Schemas["DailySet"];
 export type DailyWeek = Schemas["DailyWeek"];
 export type WeekPuzzle = Schemas["WeekPuzzle"];
+/** A saved board, from this device or the account. */
+export type SavedBoard = Schemas["SavedBoard"];
 export type DailySummary = Schemas["DailySummary"];
 export type Attempt = Schemas["Attempt"];
 export type Leaderboard = Schemas["Leaderboard"];

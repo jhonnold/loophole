@@ -18,14 +18,13 @@ export function puzzleHref(id: string, daily: ProgressSummary["daily"]): string 
  * nobody made. `me` is the logged-in player's username.
  */
 export function squareLine(
-  p: Pick<LibraryEntry, "daily" | "source" | "creatorName">,
-  progress: { readonly solved: boolean; readonly elapsedMs: number } | null,
+  p: Pick<LibraryEntry, "daily" | "source" | "creatorName" | "progress">,
   me: string | null,
 ): string {
   const parts: string[] = [];
   if (p.daily !== null) parts.push(`Daily, ${shortDay(p.daily.day)}`);
   else if (p.creatorName !== null) parts.push(`by ${p.creatorName === me ? "you" : p.creatorName}`);
   else if (p.source === "submitted") parts.push("Anonymous");
-  if (progress !== null && !progress.solved) parts.push(formatClock(progress.elapsedMs));
+  if (p.progress?.solved === false) parts.push(formatClock(p.progress.elapsedMs));
   return parts.join(", ");
 }

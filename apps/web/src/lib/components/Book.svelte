@@ -13,8 +13,8 @@
 
   interface Props {
     label: string;
-    /** The pages lying open: one on a phone, two on a wide screen. */
-    pages: readonly Snippet[];
+    /** What is on a page lying open: the first, or on a wide screen also the second. */
+    sheet: Snippet<[number]>;
     tabs: readonly T[];
     tabsLabel: string;
     /** The open tab's key. */
@@ -26,7 +26,7 @@
     wide: boolean;
   }
 
-  let { label, pages, tabs, tabsLabel, open, onopen, tab, side, wide }: Props = $props();
+  let { label, sheet, tabs, tabsLabel, open, onopen, tab, side, wide }: Props = $props();
 </script>
 
 <!-- An open book with tabs at its edge (Today and Puzzles artboards): the sheets under the open one
@@ -34,8 +34,8 @@
 <section class="book {side}" class:wide aria-label={label}>
   {#if side === "top"}{@render edge()}{/if}
   <div class="cover">
-    {#each pages as page, i (i)}
-      <div class="page">{@render page()}</div>
+    {#each wide ? [0, 1] : [0] as i (i)}
+      <div class="page">{@render sheet(i)}</div>
     {/each}
   </div>
   {#if side === "right"}{@render edge()}{/if}

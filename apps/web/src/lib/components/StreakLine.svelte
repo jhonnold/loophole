@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { sealsInARow } from "../daily/week.ts";
   import Seal from "./Seal.svelte";
 
   interface Props {
@@ -15,7 +14,9 @@
   const LEANS = [-6, 4, -3, 5, -5, 3, -4];
 
   const size = $derived(wide ? 28 : 20);
-  const seals = $derived(sealsInARow(week));
+  const done = $derived(week.at(-1)?.finished === true);
+  // The days up to today, or up to yesterday until today's is solved, as the streak counts them.
+  const seals = $derived(Math.min(streak, done ? 7 : 6));
   const label = $derived(
     seals === 0
       ? "Not solved today yet"
@@ -29,7 +30,7 @@
   <span class="count"><b>{streak} {streak === 1 ? "day" : "days"}</b> in a row</span>
   <span class="seals" role="img" aria-label={label}>
     {#each LEANS.slice(0, seals) as lean (lean)}<Seal {size} {lean} />{/each}
-    {#if !week.at(-1)?.finished}<span class="today" style:width="{size}px" style:height="{size}px"></span>{/if}
+    {#if !done}<span class="today" style:width="{size}px" style:height="{size}px"></span>{/if}
   </span>
 </section>
 

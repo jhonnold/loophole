@@ -5,14 +5,15 @@
   import Seal from "./Seal.svelte";
 
   interface Props {
+    /** Its progress is the account's, or a guest's from this device. */
     puzzle: LibraryEntry;
-    /** The player's board: the account's, or a guest's from this device. */
-    progress: LibraryEntry["progress"];
     /** The logged-in player's username. */
     me: string | null;
   }
 
-  let { puzzle, progress, me }: Props = $props();
+  let { puzzle, me }: Props = $props();
+
+  const progress = $derived(puzzle.progress);
 </script>
 
 <!-- A puzzle in the book on Puzzles: drawn as it stands, with a seal once solved. -->
@@ -31,7 +32,7 @@
   </span>
   <span class="text">
     <b>{puzzle.width}×{puzzle.height} {levelName(puzzle.level)}{#if progress?.solved}<span class="visually-hidden">, solved</span>{/if}</b>
-    <span class="line">{squareLine(puzzle, progress, me)}</span>
+    <span class="line">{squareLine(puzzle, me)}</span>
   </span>
 </a>
 

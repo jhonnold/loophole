@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { EdgeState } from "@loophole/core";
 import type { DailyWeek, WeekPuzzle } from "./api.ts";
 import { withBoards } from "./boards.ts";
 
@@ -15,6 +14,7 @@ const puzzle = (changes: Partial<WeekPuzzle>): WeekPuzzle => ({
   progress: null,
   ...changes,
 });
+const here = { solved: true, elapsedMs: 9_000, edges: `1${EMPTY.slice(1)}` };
 const synced = { solved: false, elapsedMs: 1_000, edges: EMPTY };
 const WEEK: DailyWeek = {
   today: "2026-12-30",
@@ -43,13 +43,8 @@ const WEEK: DailyWeek = {
 
 /** Runs `withBoards` with saves on this device for "both" and "today". */
 function run(guest: boolean) {
-  const edges = new Uint8Array(60).fill(EdgeState.Unknown);
-  edges[0] = EdgeState.Line;
   return withBoards(WEEK, {
-    local: async (id) =>
-      ["both", "today"].includes(id)
-        ? { edges, elapsedMs: 9_000, solved: true, assisted: false }
-        : null,
+    local: async (id) => (["both", "today"].includes(id) ? here : null),
     clues: async (id) => `clues of ${id}`,
     guest: () => guest,
   });
@@ -58,9 +53,8 @@ function run(guest: boolean) {
 test("this device's board wins over the server's", async () => {
   const { saves } = await run(false);
   expect(Object.keys(saves).sort()).toEqual(["both", "server", "today"]);
-  expect(saves.both).toMatchObject({ solved: true, elapsedMs: 9_000 });
-  expect(saves.both.edges).toBe(`1${EMPTY.slice(1)}`);
-  expect(saves.server.elapsedMs).toBe(1_000);
+  expect(saves.both).toEqual(here);
+  expect(saves.server).toEqual(synced);
 });
 
 test("only a guest gets clues beyond the server's, for the puzzles started here", async () => {

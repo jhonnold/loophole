@@ -1,5 +1,6 @@
-import { expect, type Route, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { FIXTURES } from "../src/lib/puzzles/fixtures.ts";
+import { json } from "./daily-mocks.ts";
 import { mockLibraryApi } from "./library-mocks.ts";
 
 // A new puzzle from the blank square on Puzzles (PRD FR-7, FR-11), against a stand-in for the library,
@@ -19,13 +20,6 @@ const JOB = {
   startedAt: null,
   finishedAt: null,
 };
-
-const json = (route: Route, body: unknown, status = 200) =>
-  route.fulfill({
-    status,
-    contentType: status < 400 ? "application/json" : "application/problem+json",
-    body: JSON.stringify(body),
-  });
 
 test.describe("the blank square on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

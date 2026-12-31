@@ -6,7 +6,7 @@
   import { auth } from "$lib/auth/index.ts";
   import BoardRows from "$lib/components/BoardRows.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
-  import type { Leaderboard } from "$lib/daily/api.ts";
+  import type { DailySet, Leaderboard } from "$lib/daily/api.ts";
   import { coverTint, DAILY_SIZES, PAST_DAILY_SIZES, sizeName, standingsPath } from "$lib/daily/days.ts";
   import { daily } from "$lib/daily/index.ts";
   import { ordinal, standing } from "$lib/daily/view.ts";
@@ -35,6 +35,20 @@
   let boards = $state<Record<number, Leaderboard | "missing" | null>>({});
   const sizes = $derived(past ? [size] : DAILY_SIZES);
   const shown = $derived(wide.current ? sizes : [size]);
+  /** On a phone each size has a tab, which takes the place of its board's heading. */
+  const tabbed = $derived(!wide.current && !past);
+
+  // Today's dailies, kept while they are current: switching between Today and All time needs them.
+  let dailies: DailySet | null = null;
+
+  async function todays() {
+    const current =
+      dailies !== null &&
+      Date.now() < Date.parse(dailies.nextAt) &&
+      dailies.puzzles.every((p) => p.puzzleId !== null);
+    if (!current) dailies = await daily.day();
+    return dailies;
+  }
 
   // Only the latest choice's answers are shown: a slower answer to an earlier choice is dropped.
   let loads = 0;
@@ -46,7 +60,7 @@
       if (token === loads) boards[s] = board;
     };
     // All-time boards whose level is in the address need nothing from today's set.
-    const today = forScope === "all" && forLevel !== null ? null : await daily.day();
+    const today = forScope === "all" && forLevel !== null ? null : await todays();
     if (token !== loads) return;
     todayLevel = today?.puzzles[0]?.level ?? null;
     const wanted = forLevel ?? todayLevel;
@@ -65,12 +79,9 @@
   }
 
   // Reload when the boards chosen change, and when who is logged in is known (their own row). A
-  // size from the address that only opens a tab leaves `past ? size : null` as it was.
-  const pastSize = $derived(past ? size : null);
+  // size that only opens a tab leaves `sizes` as it was.
   $effect(() => {
-    if ($auth.status !== "loading") {
-      void load(pastSize === null ? DAILY_SIZES : [pastSize], scope, askedLevel);
-    }
+    if ($auth.status !== "loading") void load(sizes, scope, askedLevel);
   });
 
   function choose(nextSize: number, nextScope: "today" | "all", nextLevel = askedLevel) {
@@ -126,7 +137,7 @@
   </div>
 
   <div class="boards" class:single={shown.length === 1}>
-    {#if !wide.current && !past}
+    {#if tabbed}
       <fieldset class="tabs">
         <legend class="visually-hidden">Size</legend>
         {#each DAILY_SIZES as s (s)}
@@ -140,14 +151,14 @@
     {/if}
     {#each shown as s (s)}
       <section class="board" aria-label="{sizeName(s)} {s}×{s}">
-        {#if wide.current || past}
+        {#if !tabbed}
           <div class="head" style:background={coverTint(s)}>
             <h2>{sizeName(s)} <span>{s}×{s}</span></h2>
             <p>{@render place(s)}</p>
           </div>
         {/if}
         <div class="sheet">
-          {#if !wide.current && !past}<p class="line">{@render place(s)}</p>{/if}
+          {#if tabbed}<p class="line">{@render place(s)}</p>{/if}
           {@render rows(s)}
         </div>
       </section>

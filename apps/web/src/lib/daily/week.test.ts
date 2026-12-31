@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { DailyWeek } from "./api.ts";
-import { bookPath, dayToOpen, neighbours, sealsInARow, tabLabel } from "./week.ts";
+import type { DailyWeek, WeekPuzzle } from "./api.ts";
+import { bookPath, dailyRefreshDue, dayToOpen, neighbours, tabLabel } from "./week.ts";
 
 const DAYS = ["28", "29", "30", "31"].map((d) => `2026-12-${d}`);
 const WEEK: DailyWeek = {
@@ -12,6 +12,16 @@ const WEEK: DailyWeek = {
     level: "easy",
     puzzles: [],
   })),
+};
+const PUZZLE: WeekPuzzle = {
+  size: 5,
+  level: "easy",
+  puzzleId: "a",
+  solvers: 0,
+  fastestMs: null,
+  clues: null,
+  attempt: null,
+  progress: null,
 };
 
 describe("the open day", () => {
@@ -50,12 +60,18 @@ test("a tab says how many of its puzzles a player solved, on the day or later", 
   );
 });
 
-test("the streak line's seals are the days in a row up to today, or yesterday before it's solved", () => {
-  const days = (text: string) => [...text].map((c) => ({ finished: c === "x" }));
-  expect(sealsInARow(days("xxxxxx."))).toBe(6);
-  expect(sealsInARow(days("xxxxxxx"))).toBe(7);
-  expect(sealsInARow(days("x.xx.x."))).toBe(1);
-  expect(sealsInARow(days("xxxxx.x"))).toBe(1);
-  expect(sealsInARow(days("xxxxx.."))).toBe(0);
-  expect(sealsInARow([])).toBe(0);
+test("Today asks again when the server was down, the day is over, or a puzzle isn't ready", () => {
+  const before = Date.parse(WEEK.nextAt) - 1;
+  /** The week with one puzzle, on `day`. */
+  const withPuzzle = (day: string, puzzleId: string | null): DailyWeek => ({
+    ...WEEK,
+    days: WEEK.days.map((d) => (d.day === day ? { ...d, puzzles: [{ ...PUZZLE, puzzleId }] } : d)),
+  });
+  expect(dailyRefreshDue(undefined, before)).toBe(false);
+  expect(dailyRefreshDue(null, before)).toBe(true);
+  expect(dailyRefreshDue(withPuzzle(WEEK.today, "a"), before)).toBe(false);
+  expect(dailyRefreshDue(withPuzzle(WEEK.today, "a"), before + 1)).toBe(true);
+  expect(dailyRefreshDue(withPuzzle(WEEK.today, null), before)).toBe(true);
+  // An earlier day's puzzle can be gone for good.
+  expect(dailyRefreshDue(withPuzzle("2026-12-29", null), before)).toBe(false);
 });

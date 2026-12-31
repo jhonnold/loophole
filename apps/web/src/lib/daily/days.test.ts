@@ -5,7 +5,6 @@ import {
   coverTint,
   DAILY_SIZES,
   dailyPath,
-  dailyRefreshDue,
   dailySubtitle,
   shortDay,
   sizeName,
@@ -22,14 +21,6 @@ describe("daily names and dates", () => {
     expect([7, 20, 40].map(sizeName)).toEqual(["Small", "Large", "Giant"]);
     expect(sizeName(15)).toBe("15×15");
     expect([7, 10, 20, 40].map(coverTint)).toEqual(["#F2C4CE", "#E8DFC4", "#C8DAE6", "#D5E3C2"]);
-    // Library sizes (Puzzles artboard): 5×5 sakura, 12×12 and 15×15 kinari, 25×25 wakaba.
-    expect([5, 12, 15, 16, 25].map(coverTint)).toEqual([
-      "#F2C4CE",
-      "#E8DFC4",
-      "#E8DFC4",
-      "#C8DAE6",
-      "#D5E3C2",
-    ]);
   });
 
   test("counts down to the next 00:00 UTC", () => {
@@ -38,19 +29,6 @@ describe("daily names and dates", () => {
     expect(countdown((5 * 60 + 12) * 60_000 + 30_000)).toBe("5h 12m");
     expect(countdown(12 * 60_000 + 5_000)).toBe("12m 05s");
     expect(countdown(-5)).toBe("0m 00s");
-  });
-
-  test("Today asks again when the server was down, the day is over, or a size isn't ready", () => {
-    const nextAt = "2026-10-26T00:00:00.000Z";
-    const before = Date.UTC(2026, 9, 25, 23);
-    const ready = { nextAt, puzzles: [{ puzzleId: "a" }, { puzzleId: "b" }] };
-    expect(dailyRefreshDue(undefined, before)).toBe(false);
-    expect(dailyRefreshDue(null, before)).toBe(true);
-    expect(dailyRefreshDue(ready, before)).toBe(false);
-    expect(dailyRefreshDue(ready, Date.parse(nextAt))).toBe(true);
-    expect(
-      dailyRefreshDue({ nextAt, puzzles: [{ puzzleId: "a" }, { puzzleId: null }] }, before),
-    ).toBe(true);
   });
 
   test("writes days as the artboards do, in UTC", () => {
