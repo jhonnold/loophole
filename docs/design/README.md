@@ -36,7 +36,7 @@ Sizes are the artboards' sizes on the canvas. Phone pages taller than 664 scroll
 | `HomeDesktop.dc.html` | fluid, 1440×1260 shown | The first Home on a desktop, replaced by Home v2 | FR-22, FR-24 |
 | `Leaderboards.dc.html` | fluid, 1440×900 shown | Ranks: leaderboards by size, today or all time | FR-23 |
 
-The last row of the canvas, "Home v2 & Puzzles", is built (WT26c): Home v2 replaces `Home` and `HomeDesktop`, which stay for reference, and the puzzle library is FR-32. Where the app departs from these boards: the library also lists generated puzzles (a third source), its desktop filters are selects rather than chips, a guest has no status filter, and the header keeps the theme switch, on a second row on phones.
+The row "Home v2 & Puzzles" was built in WT26c, in place of `Home` and `HomeDesktop`, and is replaced in turn by the row below it. All of them stay for reference.
 
 | File | Size | Shows | PRD |
 |---|---|---|---|
@@ -47,7 +47,7 @@ The last row of the canvas, "Home v2 & Puzzles", is built (WT26c): Home v2 repla
 | `Puzzles.dc.html` | 390×1200 | Puzzles: browse by size, level, source and status | FR-32 |
 | `PuzzlesDesktop.dc.html` | fluid, 1440×900 shown | Puzzles on a desktop, filters beside the results | FR-32 |
 
-The row "Layout, part one" is phase 3 of the public launch ([`34-layout-one.md`](../plans/34-layout-one.md)). It replaces Home v2, All in progress, Puzzles and Leaderboards, which stay for reference. The boards are drawn in the light theme only.
+The row "Layout, part one" is phase 3 of the public launch ([`34-layout-one.md`](../plans/34-layout-one.md)). It replaces Home v2, All in progress, Puzzles and Leaderboards, which stay for reference. The boards are drawn in the light theme only. Where the app departs from them: Today has no Contents button until the month calendar is built, a wide Today also greets a guest (no board shows it), and a daily solved after its day has a grey seal.
 
 | File | Size | Shows | PRD |
 |---|---|---|---|

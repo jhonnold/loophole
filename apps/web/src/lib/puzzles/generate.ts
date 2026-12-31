@@ -4,7 +4,7 @@ import { failureMessage } from "../auth/auth.ts";
 
 export type Job = Schemas["Job"];
 
-/** The sizes Home offers for a new practice puzzle (Home artboard, Practice). */
+/** The sizes a new practice puzzle comes in. */
 export const NEW_PUZZLE_SIZES: readonly number[] = [5, 7, 10, 15];
 
 export type GenerateResult =
