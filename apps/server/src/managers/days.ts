@@ -18,6 +18,12 @@ export function addDays(day: string, n: number): string {
   return utcDay(dayStart(day) + n * DAY_MS);
 }
 
+/** The seven days of the week that `day` is in, Monday first. */
+export function weekOf(day: string): string[] {
+  const sinceMonday = (new Date(dayStart(day)).getUTCDay() + 6) % 7;
+  return [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(day, n - sinceMonday));
+}
+
 /** Whether `text` is a real calendar day written as `YYYY-MM-DD`. */
 export function isDay(text: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;

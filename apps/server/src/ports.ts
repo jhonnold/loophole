@@ -247,6 +247,8 @@ export interface DailyRepository {
   getByPuzzle(puzzleId: string): DailyRecord | null;
   /** The day's rows, smallest size first. */
   listDay(day: string): DailyRecord[];
+  /** The earliest day with a puzzle, or null when there is none. */
+  firstDay(): string | null;
   /** Stores a new row. Returns false, storing nothing, when the day and size already have one. */
   insert(record: DailyRecord): boolean;
   /**

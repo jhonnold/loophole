@@ -527,6 +527,11 @@ export class FakeDailyRepository implements DailyRepository {
     return [...this.rows.values()].filter((r) => r.day === day).sort((a, b) => a.size - b.size);
   }
 
+  firstDay(): string | null {
+    const days = [...this.rows.values()].filter((r) => r.puzzleId !== null).map((r) => r.day);
+    return days.sort()[0] ?? null;
+  }
+
   insert(record: DailyRecord): boolean {
     const key = `${record.day}/${record.size}`;
     if (this.rows.has(key)) return false;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { addDays, DAY_MS, dayStart, isDay, streakLength, utcDay } from "./days.ts";
+import { addDays, DAY_MS, dayStart, isDay, streakLength, utcDay, weekOf } from "./days.ts";
 
 describe("UTC days", () => {
   test("a day switches at 00:00 UTC", () => {
@@ -16,6 +16,15 @@ describe("UTC days", () => {
     expect(addDays("2027-01-01", -1)).toBe("2026-12-31");
     expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
     expect(addDays("2027-02-28", 1)).toBe("2027-03-01");
+  });
+
+  test("a week runs from Monday to Sunday", () => {
+    // 2026-12-28 is a Monday.
+    const week = weekOf("2026-12-28");
+    expect([week.length, week[0], week[6]]).toEqual([7, "2026-12-28", "2027-01-03"]);
+    expect(weekOf("2026-12-31")).toEqual(week);
+    expect(weekOf("2027-01-03")).toEqual(week);
+    expect(weekOf("2027-01-04")[0]).toBe("2027-01-04");
   });
 
   test("checks the YYYY-MM-DD form and that the day exists", () => {

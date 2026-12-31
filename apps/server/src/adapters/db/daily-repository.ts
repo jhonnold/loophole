@@ -21,6 +21,7 @@ export class SqliteDailyRepository implements DailyRepository {
   readonly #get;
   readonly #getByPuzzle;
   readonly #listDay;
+  readonly #firstDay;
   readonly #insert;
   readonly #retry;
   readonly #setPuzzle;
@@ -35,6 +36,9 @@ export class SqliteDailyRepository implements DailyRepository {
     );
     this.#listDay = db.query<DailyRow, { day: string }>(
       `SELECT ${COLUMNS} FROM dailies WHERE day = $day ORDER BY size`,
+    );
+    this.#firstDay = db.query<{ day: string | null }, []>(
+      "SELECT min(day) AS day FROM dailies WHERE puzzle_id IS NOT NULL",
     );
     this.#insert = db.query<void, DailyRow>(
       `INSERT INTO dailies (${COLUMNS}) VALUES ($day, $size, $attempt, $job_id, $puzzle_id, $generator_version, $created_at) ON CONFLICT (day, size) DO NOTHING`,
@@ -64,6 +68,10 @@ export class SqliteDailyRepository implements DailyRepository {
 
   listDay(day: string): DailyRecord[] {
     return this.#listDay.all({ day }).map(fromRow);
+  }
+
+  firstDay(): string | null {
+    return this.#firstDay.get()?.day ?? null;
   }
 
   insert(record: DailyRecord): boolean {
