@@ -1,5 +1,5 @@
 import { createGrid } from "@loophole/core";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { dayHeading, shortDay } from "../src/lib/daily/days.ts";
 import { FIXTURE_SOLUTIONS } from "../src/lib/test-support/solutions.ts";
 import { board, edgePoint, lines, scrollsSideways } from "./board.ts";
@@ -211,7 +211,7 @@ test.describe("Solved screen (Solved artboard, FR-23, FR-24)", () => {
     );
     await expect(page.getByRole("link", { name: "All-time board" })).toHaveAttribute(
       "href",
-      "/leaderboard?size=5&scope=all&level=hard",
+      "/standings?size=5&scope=all&level=hard",
     );
     expect(await scrollsSideways(page)).toBe(false);
 
@@ -249,21 +249,56 @@ test.describe("Solved screen (Solved artboard, FR-23, FR-24)", () => {
   });
 });
 
-test.describe("leaderboard page (FR-23)", () => {
+/** Both of today's dailies are made; the mock's own set has no 10×10 yet. */
+const bothReady = (page: Page) =>
+  page.route("**/api/daily", (route) =>
+    route.fulfill({
+      json: {
+        day: TODAY,
+        live: true,
+        nextAt: `${dayAfter(TODAY)}T00:00:00.000Z`,
+        puzzles: [
+          { size: 5, level: "hard", puzzleId: DAILY_ID },
+          { size: 10, level: "hard", puzzleId: "e2e-daily-10" },
+        ],
+      },
+    }),
+  );
+
+test.describe("standings on a phone (PhoneStandings artboard, FR-23)", () => {
   test.use({ viewport: { width: 360, height: 560 }, hasTouch: true, isMobile: true });
 
-  test("shows today's board and switches to all time", async ({ page }) => {
-    await mockDailyApi(page);
-    await page.goto("/leaderboard");
-    await expect(page.getByRole("heading", { name: "Leaderboards" })).toBeVisible();
-    await expect(page.getByRole("listitem").filter({ hasText: "tsuru" })).toBeVisible();
-    await page.getByRole("button", { name: "All time" }).click();
-    await expect(page).toHaveURL(/scope=all/);
-    await expect(page.getByText("25 cells · hard · all time")).toBeVisible();
+  test("a tab per size, with the player's place on each", async ({ page }) => {
+    await mockDailyApi(page, { user: true });
+    await bothReady(page);
+    await page.route("**/api/leaderboards/daily/e2e-daily-10*", (route) =>
+      route.fulfill({
+        json: { ...BOARD, area: 100, total: 311, me: null, entries: BOARD.entries.slice(0, 2) },
+      }),
+    );
+    await page.goto("/standings");
+    await expect(page.getByRole("heading", { name: "Standings" })).toBeVisible();
+    await expect(page.getByText("You're 214th of 480")).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: "You" })).toContainText("214");
+    const tabs = page.getByRole("group", { name: "Size" });
+    await expect(tabs.getByRole("button", { name: "Small 5×5 214th" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await tabs.getByRole("button", { name: "Regular 10×10 –" }).click();
+    await expect(page).toHaveURL(/\?size=10$/);
+    await expect(page.getByText("311 solved, not you yet")).toBeVisible();
+    await expect(page.getByRole("listitem")).toHaveCount(2);
     expect(await scrollsSideways(page)).toBe(false);
   });
 
-  test("all time has a board per level, opening on today's (FR-23)", async ({ page }) => {
+  test("a daily that isn't made yet has no board", async ({ page }) => {
+    await mockDailyApi(page);
+    await page.goto("/standings?size=10");
+    await expect(page.getByText("Today's Regular puzzle isn't ready yet.")).toBeVisible();
+  });
+
+  test("all time has boards per level, opening on today's", async ({ page }) => {
     await mockDailyApi(page);
     const asked: string[] = [];
     await page.route("**/api/leaderboards/areas/**", (route) => {
@@ -271,20 +306,20 @@ test.describe("leaderboard page (FR-23)", () => {
       asked.push(`${url.pathname.split("/").at(-1)} ${url.searchParams.get("level")}`);
       return route.fallback();
     });
-    await page.goto("/leaderboard?size=10&scope=all");
+    await page.goto("/standings?size=10&scope=all");
     const levels = page.getByRole("group", { name: "Level" });
     await expect(levels.getByRole("button", { name: "Hard" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    await expect(page.getByText("100 cells · hard · all time")).toBeVisible();
+    await expect.poll(() => asked).toEqual(["25 hard", "100 hard"]);
     await levels.getByRole("button", { name: "Easy" }).click();
     await expect(page).toHaveURL(/\?size=10&scope=all&level=easy$/);
-    await expect(page.getByText("100 cells · easy · all time")).toBeVisible();
-    // The level stays when the size changes, and Today has none.
-    await page.getByRole("button", { name: "Small 5×5" }).click();
-    await expect(page.getByText("25 cells · easy · all time")).toBeVisible();
-    await expect.poll(() => asked).toEqual(["100 hard", "100 easy", "25 easy"]);
+    // The level stays when the size changes, which asks for nothing new, and Today has none.
+    await page.getByRole("button", { name: /^Small 5×5/ }).click();
+    await expect(page).toHaveURL(/\?size=5&scope=all&level=easy$/);
+    await expect(page.getByRole("listitem").filter({ hasText: "tsuru" })).toBeVisible();
+    expect(asked).toEqual(["25 hard", "100 hard", "25 easy", "100 easy"]);
     await page.getByRole("button", { name: "Today", exact: true }).click();
     await expect(page).toHaveURL(/\?size=5$/);
     await expect(levels).toHaveCount(0);
@@ -304,48 +339,74 @@ test.describe("leaderboard page (FR-23)", () => {
       }),
     );
     await page.goto("/daily/2026-10-25/7");
-    await page.getByRole("link", { name: "Leaderboard" }).click();
+    await page.getByRole("link", { name: "Standings" }).click();
     await expect(page).toHaveURL(/\?size=7&scope=all&level=hard$/);
-    await expect(page.getByText("49 cells · hard · all time")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Small 7×7" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Size" })).toHaveCount(0);
     // It has no board for today: that is the smallest current size's.
     await page.getByRole("button", { name: "Today", exact: true }).click();
-    await expect(page.getByText("25 cells · today")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Small 5×5" })).toBeVisible();
   });
 
   test("an answer to an earlier choice does not replace the board on screen", async ({ page }) => {
     await mockDailyApi(page);
-    // The all-time answer is held back, then arrives after the player has chosen Today again.
+    // The all-time answers are held back, then arrive after the player has chosen Today again.
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    let answered = false;
     await page.route("**/api/leaderboards/areas/**", async (route) => {
       await held;
-      answered = true;
       await route.fulfill({
         json: {
           ...BOARD,
-          total: 1,
           me: null,
-          entries: [{ rank: 1, name: "slowpoke", timeMs: 60_000, me: false }],
+          entries: [{ rank: 1, name: "slowpoke", timeMs: 1, me: false }],
         },
       });
     });
-    await page.goto("/leaderboard");
-    await expect(page.getByRole("listitem").filter({ hasText: "tsuru" })).toBeVisible();
+    await page.goto("/standings");
+    const tsuru = page.getByRole("listitem").filter({ hasText: "tsuru" });
+    await expect(tsuru).toBeVisible();
     await page.getByRole("button", { name: "All time" }).click();
     await page.getByRole("button", { name: "Today", exact: true }).click();
-    await expect(page.getByRole("listitem").filter({ hasText: "tsuru" })).toBeVisible();
-    const late = page.waitForResponse("**/api/leaderboards/areas/**");
+    await expect(tsuru).toBeVisible();
+    const late = page.waitForResponse("**/api/leaderboards/areas/25?*");
     release();
     await late;
-    expect(answered).toBe(true);
     // Let the page handle the late answer (two frames) before checking it was ignored.
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
-    await expect(page.getByText("25 cells · today")).toBeVisible();
+    await expect(tsuru).toBeVisible();
     await expect(page.getByText("slowpoke")).toHaveCount(0);
   });
+
+  test("the old leaderboard address leads here, with its query", async ({ page }) => {
+    await mockDailyApi(page);
+    await page.goto("/leaderboard?size=5&scope=all&level=easy");
+    await expect(page).toHaveURL(/\/standings\?size=5&scope=all&level=easy$/);
+    await expect(page.getByRole("heading", { name: "Standings" })).toBeVisible();
+  });
+});
+
+test("standings on a desktop show both sizes side by side (WideStandings artboard)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockDailyApi(page, { user: true });
+  await page.goto("/standings");
+  const small = page.getByRole("region", { name: "Small 5×5" });
+  await expect(small).toContainText("You're 214th of 480");
+  await expect(page.getByRole("region", { name: "Regular 10×10" })).toContainText("isn't ready");
+  await expect(page.getByRole("group", { name: "Size" })).toHaveCount(0);
+});
+
+test("the header keeps to one row at 360 px, for a guest too", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 560 });
+  await mockDailyApi(page);
+  await page.goto("/standings");
+  await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
+  expect((await page.getByRole("banner").boundingBox())?.height).toBe(58);
+  expect(await scrollsSideways(page)).toBe(false);
 });

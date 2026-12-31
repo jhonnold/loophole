@@ -15,10 +15,10 @@ test("an item's own page is the current page", () => {
   expect(marked("/techniques")).toEqual(["Learn: page"]);
 });
 
-test("daily puzzles, play, the leaderboards and the in-progress list mark Today as their section", () => {
+test("daily puzzles, play, the standings and the in-progress list mark Today as their section", () => {
   expect(marked("/daily/2026-12-02/7")).toEqual(["Today: true"]);
   expect(marked("/play/small-7")).toEqual(["Today: true"]);
-  expect(marked("/leaderboard")).toEqual(["Today: true"]);
+  expect(marked("/standings")).toEqual(["Today: true"]);
   expect(marked("/in-progress")).toEqual(["Today: true"]);
 });
 

@@ -12,7 +12,7 @@ for (const [path, label, current] of [
   ["/puzzles", "Puzzles", "page"],
   ["/in-progress", "Today", "true"],
   ["/create", "Create", "page"],
-  ["/leaderboard", "Today", "true"],
+  ["/standings", "Today", "true"],
   ["/techniques", "Learn", "page"],
   [`/daily/${TODAY}/5`, "Today", "true"],
 ] as const) {

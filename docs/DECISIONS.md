@@ -961,3 +961,8 @@ Entry format:
 - **Question:** Nothing sends mail any more, but notifications about waiting sign-ups will. Keep the mailer unused until then?
 - **Decision:** Remove it, with its settings, Mailpit, its metric and its alert, in one commit of its own (`chore: remove mail`). Reverting that commit brings it back.
 - **Reason:** Otherwise a production site must set up an SMTP server that nothing uses, since the API refuses to start without one.
+
+## 2026-12-31 · WT34 `layout-one` · What Standings shows
+- **Question:** The artboards draw a player on both boards. What do a guest, a size no longer made and the old `/leaderboard` links get?
+- **Decision:** Both sizes are always loaded, and `size` in the address only picks the tab open on a phone. A guest reads "311 solved", without "not you yet". A past size (7, 20 or 40) under All time shows that one board alone, as its dailies link to it. `/leaderboard` redirects to `/standings` with its query.
+- **Reason:** Guests are never ranked, so "yet" would promise something. The past sizes' times stay reachable without a tab for sizes nobody can play today.

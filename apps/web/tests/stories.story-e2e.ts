@@ -195,9 +195,9 @@ test("as a player, I can see how my solve time ranks among puzzles of the same s
   await expect(page.getByText("Rank today")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("25 cells · today")).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "You" })).toBeVisible();
-  // The all-time board of the same area (5×5 = 25 cells) and level.
-  await page.goto("/leaderboard?size=5&scope=all");
-  await expect(page.getByText(/^25 cells · (easy|medium|hard) · all time$/)).toBeVisible();
+  // The all-time board of the same size, at the day's level.
+  await page.goto("/standings?size=5&scope=all");
+  await expect(page.getByText(/^You're \d+(st|nd|rd|th) of \d+$/)).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "You" })).toBeVisible();
   await page.context().close();
 });
