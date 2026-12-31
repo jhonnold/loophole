@@ -13,7 +13,8 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # Bun's version is in packageManager, the Dockerfile and its types: change them together, by hand.
+      # Bun's version is in packageManager, the Dockerfile and its types: change them together, by
+      # hand. The docker update below says when there is a new one.
       - dependency-name: "@types/bun"
 
   - package-ecosystem: github-actions
@@ -32,8 +33,6 @@ updates:
       interval: monthly
     commit-message:
       prefix: build
-    ignore:
-      - dependency-name: oven/bun
 
   - package-ecosystem: docker-compose
     directory: /

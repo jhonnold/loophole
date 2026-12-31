@@ -323,6 +323,8 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   app.all("/api/*", (c) => problem(c, 404, "Not found"));
 
   if (deps.webDir !== undefined) {
+    // No file name can hold a NUL, and looking one up throws.
+    app.use("*", async (c, next) => (c.req.path.includes("\0") ? c.notFound() : next()));
     app.use("*", serveStatic({ root: deps.webDir, onFound: cacheHashedFiles }));
     app.get("*", (c, next) => (FILE_PATH.test(c.req.path) ? c.notFound() : next()));
     app.get("*", serveStatic({ root: deps.webDir, path: "index.html" }));

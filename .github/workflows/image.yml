@@ -32,5 +32,3 @@ jobs:
             ghcr.io/jhonnold/loophole:${{ steps.version.outputs.sha }}
             ghcr.io/jhonnold/loophole:main
           push: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max

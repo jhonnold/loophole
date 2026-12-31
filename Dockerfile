@@ -3,7 +3,7 @@
 #   docker build --build-arg APP_VERSION=$(git rev-parse --short HEAD) -t loophole .
 
 # All dependencies, for building the web app.
-FROM oven/bun:1.3.13-slim AS deps
+FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY packages/core/package.json packages/core/
@@ -20,7 +20,7 @@ COPY apps/web apps/web
 RUN bun run --cwd apps/web build
 
 # What runs: production dependencies, the server and core sources, and the built web app.
-FROM oven/bun:1.3.13-slim
+FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY packages/core/package.json packages/core/
