@@ -146,6 +146,9 @@ export const IdParamSchema = z.object({
   }),
 });
 
+/** The most cells a player's new puzzle may have, such as 20×36 (PRD FR-7). */
+const MAX_GENERATE_CELLS = 720;
+
 export const GenerateRequestSchema = z
   .strictObject({
     width: Size,
@@ -158,7 +161,13 @@ export const GenerateRequestSchema = z
         "Default hard. A board too small for the level's rules gets the next level up; the puzzle's `level` says which.",
     }),
   })
-  .openapi("GenerateRequest");
+  .refine((b) => b.width * b.height <= MAX_GENERATE_CELLS, {
+    path: ["width"],
+    message: `width × height must be at most ${MAX_GENERATE_CELLS} cells, such as 20×36`,
+  })
+  .openapi("GenerateRequest", {
+    description: `The puzzle to make: at most ${MAX_GENERATE_CELLS} cells, such as 20×36.`,
+  });
 
 export const JobSchema = z
   .object({

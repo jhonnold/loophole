@@ -1,7 +1,4 @@
 import { describe, expect, spyOn, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { MemoryBlobStore } from "../adapters/blob/memory-blob-store.ts";
 import { openDatabase } from "../adapters/db/database.ts";
 import { SqliteJobQueue } from "../adapters/db/job-queue.ts";
@@ -15,6 +12,7 @@ import { FakeClock, sequentialIds } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
 import { sender, sessionCookie } from "../test-support/http.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
+import { withWebDir } from "../test-support/web-dir.ts";
 import { createApp } from "./app.ts";
 
 /** Records what the app counts. */
@@ -170,20 +168,15 @@ describe("request observation", () => {
   });
 
   test("the web app's files that load are not logged, and health checks that pass", async () => {
-    const webDir = mkdtempSync(join(tmpdir(), "loophole-web-"));
-    try {
-      writeFileSync(join(webDir, "index.html"), "<!doctype html><title>Loophole</title>");
-      writeFileSync(join(webDir, "app.js"), "console.log(1);");
+    await withWebDir(async (webDir) => {
       const { app } = setup(undefined, { accessLog: true, webDir });
       const logged = await captureInfo(async () => {
-        expect((await app.request("/app.js")).status).toBe(200);
+        expect((await app.request("/robots.txt")).status).toBe(200);
         expect((await app.request("/")).status).toBe(200);
         expect((await app.request("/api/health")).status).toBe(200);
       });
       expect(logged).toEqual([]);
-    } finally {
-      rmSync(webDir, { recursive: true, force: true });
-    }
+    });
   });
 
   test("counts requests under their route template and gives each an id", async () => {

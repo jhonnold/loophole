@@ -242,6 +242,15 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
+                /** @description Too many hints from this address; `Retry-After` says when to try again. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -321,7 +330,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description This player or address already has as many generations waiting or running as allowed. */
+                /** @description This player or address already has as many generations waiting or running as allowed, or the address asked for too many in the last hour (then with `Retry-After`). */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3067,6 +3076,7 @@ export interface components {
              */
             finishedAt: string | null;
         };
+        /** @description The puzzle to make: at most 720 cells, such as 20×36. */
         GenerateRequest: {
             width: number;
             height: number;

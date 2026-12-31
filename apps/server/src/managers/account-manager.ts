@@ -75,14 +75,14 @@ export interface SignUpRequest {
   /** Already checked for length and characters. */
   readonly username: string;
   readonly password: string;
-  /** What rate limits count the client by (`rateLimitKey`). */
+  /** What rate limits count the client by (`clientKey`). */
   readonly address: string;
 }
 
 export interface LogInRequest {
   readonly username: string;
   readonly password: string;
-  /** What rate limits count the client by (`rateLimitKey`). */
+  /** What rate limits count the client by (`clientKey`). */
   readonly address: string;
   /** The session cookie sent with the request, whose session the new one replaces. */
   readonly previousToken: string | null;

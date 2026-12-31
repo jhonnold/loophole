@@ -1,4 +1,6 @@
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
+import type { RateLimiter, RateRule } from "../ports.ts";
+import { tooManyRequests } from "./problem.ts";
 
 /** What `Bun.serve` passes to `fetch` as the second argument, which Hono exposes as `c.env`. */
 interface BunServer {
@@ -10,7 +12,7 @@ interface BunServer {
  * reverse proxy the last X-Forwarded-For entry (the one that proxy added). "unknown" when there
  * is neither, as in tests through `app.request`.
  */
-export function clientAddress(c: Context, trustProxy: boolean): string {
+function clientAddress(c: Context, trustProxy: boolean): string {
   if (trustProxy) {
     const last = c.req.header("X-Forwarded-For")?.split(",").at(-1)?.trim();
     if (last) return last;
@@ -36,4 +38,21 @@ export function rateLimitKey(address: string): string {
   const prefix = groups.slice(0, 4).map((g) => Number.parseInt(g, 16));
   prefix[3] &= 0xff00;
   return `${prefix.map((g) => g.toString(16)).join(":")}::/56`;
+}
+
+/** What rate limits count the client of a request by. */
+export function clientKey(c: Context, trustProxy: boolean): string {
+  return rateLimitKey(clientAddress(c, trustProxy));
+}
+
+/**
+ * Makes middleware that counts requests per client address in `limiter`, under a name of its own,
+ * and answers 429 past the rule. Refused requests count too.
+ */
+export function addressLimits(limiter: RateLimiter, trustProxy: boolean) {
+  return (name: string, rule: RateRule): MiddlewareHandler =>
+    async (c, next) => {
+      const decision = limiter.hit(`${name}:${clientKey(c, trustProxy)}`, rule);
+      return decision.allowed ? next() : tooManyRequests(c, decision.retryAfterMs);
+    };
 }

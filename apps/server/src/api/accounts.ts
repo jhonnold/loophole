@@ -1,5 +1,5 @@
 import { createRoute, type OpenAPIHono } from "@hono/zod-openapi";
-import type { Context, MiddlewareHandler } from "hono";
+import type { Context } from "hono";
 import type { UserRecord } from "../domain.ts";
 import type { AccountManager } from "../managers/account-manager.ts";
 import { PHOTO_MAX_CELLS, type PhotoImportManager } from "../managers/photo-import-manager.ts";
@@ -14,8 +14,8 @@ import {
   SignUpRequestSchema,
   UserSchema,
 } from "./account-schemas.ts";
-import { clientAddress, rateLimitKey } from "./client-address.ts";
-import { problem, problemResponse, tooManyRequests } from "./problem.ts";
+import { addressLimits, clientKey } from "./client-address.ts";
+import { problem, problemResponse } from "./problem.ts";
 import {
   clearSessionCookie,
   currentUser,
@@ -28,7 +28,7 @@ export interface AccountRouteDeps {
   readonly accounts: AccountManager;
   readonly sessions: SessionManager;
   readonly limiter: RateLimiter;
-  /** Take the client's address from X-Forwarded-For (see `clientAddress`). */
+  /** Take the client's address from X-Forwarded-For (see `clientKey`). */
   readonly trustProxy: boolean;
   /** Reading puzzles from photos, when it is set up. */
   readonly photoImport?: PhotoImportManager;
@@ -159,16 +159,9 @@ export function registerAccountRoutes(app: OpenAPIHono, deps: AccountRouteDeps):
     name: SESSION_COOKIE,
   });
 
-  /** What rate limits count the client by. */
-  const address = (c: Context) => rateLimitKey(clientAddress(c, trustProxy));
-
-  /** Middleware that applies the limit `name` to the client's address. */
-  const byAddress =
-    (name: keyof typeof ADDRESS_LIMITS): MiddlewareHandler =>
-    async (c, next) => {
-      const decision = limiter.hit(`${name}:${address(c)}`, ADDRESS_LIMITS[name]);
-      return decision.allowed ? next() : tooManyRequests(c, decision.retryAfterMs);
-    };
+  const address = (c: Context) => clientKey(c, trustProxy);
+  const limitAddress = addressLimits(limiter, trustProxy);
+  const byAddress = (name: keyof typeof ADDRESS_LIMITS) => limitAddress(name, ADDRESS_LIMITS[name]);
 
   app.use("/api/auth/signup", byAddress("signup"));
   app.use("/api/auth/login", byAddress("login"));

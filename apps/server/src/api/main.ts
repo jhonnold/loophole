@@ -161,6 +161,7 @@ const app = createApp({
   accounts,
   sessions,
   limiter,
+  trafficLimiter: new MemoryRateLimiter(systemClock, () => metrics.rateLimitEviction()),
   trustProxy: config.trustProxy,
   photoImport,
   webDir: config.webDir,

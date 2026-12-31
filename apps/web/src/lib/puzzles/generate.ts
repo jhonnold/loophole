@@ -1,6 +1,7 @@
 import type { ApiClient, Schemas } from "@loophole/api-client";
 import type { Level } from "@loophole/core";
 import { failureMessage } from "../auth/auth.ts";
+import { waitText } from "../wait-text.ts";
 
 export type Job = Schemas["Job"];
 
@@ -28,12 +29,17 @@ const STOPPED = "Stopped waiting for the puzzle.";
 const POLL_RETRIES = 2;
 
 /**
- * Why a request was refused. The server's own words first: its 429 here says how many puzzles the
- * player already has on the way, which the generic "too many attempts" would not.
+ * Why a request was refused. A 429 with a wait is the limit per hour. Otherwise the server's own
+ * words first: its other 429 here says how many puzzles the player already has on the way, which the
+ * generic "too many attempts" would not.
  */
-function refusal(status: number, problem: unknown): string {
+function refusal(response: Response, problem: unknown): string {
+  const wait = Number(response.headers.get("Retry-After") ?? 0);
+  if (response.status === 429 && wait > 0) {
+    return `Too many new puzzles from your connection. Try again ${waitText(wait)}.`;
+  }
   const detail = (problem as { detail?: unknown } | undefined)?.detail;
-  return typeof detail === "string" ? detail : failureMessage(status, problem);
+  return typeof detail === "string" ? detail : failureMessage(response.status, problem);
 }
 
 /** What a job's progress line says: waiting in the queue, or how far generation has got. */
@@ -44,23 +50,25 @@ export function jobStatusText(job: Job): string {
 
 /** New practice puzzles from the server's worker (PRD FR-7, FR-11), over the generated client. */
 export function createPuzzleGenerator(client: ApiClient) {
-  async function readOnce(id: string): Promise<Job | string> {
+  async function readOnce(last: Job): Promise<Job | string> {
     try {
       const { data, error, response } = await client.GET("/api/jobs/{id}", {
-        params: { path: { id } },
+        params: { path: { id: last.id } },
       });
-      return data ?? refusal(response.status, error);
+      // Too many requests from this address just now: the job carries on, so keep waiting.
+      if (response.status === 429) return last;
+      return data ?? refusal(response, error);
     } catch {
       return OFFLINE;
     }
   }
 
   /** Looks at the job, trying again after a short wait when the look fails. */
-  async function read(id: string, wait: () => Promise<void>): Promise<Job | string> {
-    let job = await readOnce(id);
+  async function read(last: Job, wait: () => Promise<void>): Promise<Job | string> {
+    let job = await readOnce(last);
     for (let retry = 0; retry < POLL_RETRIES && typeof job === "string"; retry++) {
       await wait();
-      job = await readOnce(id);
+      job = await readOnce(last);
     }
     return job;
   }
@@ -83,7 +91,7 @@ export function createPuzzleGenerator(client: ApiClient) {
         const { data, error, response } = await client.POST("/api/jobs/generate", {
           body: { width, height, level },
         });
-        job = data ?? refusal(response.status, error);
+        job = data ?? refusal(response, error);
       } catch {
         job = OFFLINE;
       }
@@ -98,7 +106,7 @@ export function createPuzzleGenerator(client: ApiClient) {
         }
         await sleep(interval);
         if (options.signal?.aborted) return { ok: false, message: STOPPED };
-        job = await read(job.id, () => sleep(interval));
+        job = await read(job, () => sleep(interval));
       }
     },
   };

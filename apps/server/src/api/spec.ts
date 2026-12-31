@@ -89,6 +89,7 @@ export function openApiDocument() {
     }),
     sessions,
     limiter,
+    trafficLimiter: limiter,
     trustProxy: false,
     puzzles,
     hints: new HintManager({ puzzles, attempts }),
@@ -128,7 +129,7 @@ export function openApiDocument() {
       title: "Loophole API",
       version: "0.1.0",
       description:
-        "Puzzles, background jobs, accounts, saved progress, submitted puzzles and reports, daily puzzles, ranked attempts, leaderboards and health checks. Errors are RFC 9457 problem details. State-changing requests from other sites are refused (403).",
+        "Puzzles, background jobs, accounts, saved progress, submitted puzzles and reports, daily puzzles, ranked attempts, leaderboards and health checks. Errors are RFC 9457 problem details. State-changing requests from other sites are refused (403). Every route counts towards a limit per client address: over it the answer is 429, with `Retry-After`.",
     },
   });
   db.close();

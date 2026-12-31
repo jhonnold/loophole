@@ -64,16 +64,23 @@ export interface WaitOptions {
 
 /** Submitting puzzles and following them (PRD FR-27), over the generated API client. */
 export function createSubmissions(client: ApiClient) {
-  async function get(id: string): Promise<SubmitResult> {
+  /** The submission, or "limited" when this address has sent too many requests just now. */
+  async function read(id: string): Promise<SubmitResult | "limited"> {
     try {
       const { data, error, response } = await client.GET("/api/submissions/{id}", {
         params: { path: { id } },
       });
+      if (response.status === 429) return "limited";
       if (data === undefined) return { ok: false, message: failureMessage(response.status, error) };
       return { ok: true, submission: data };
     } catch {
       return { ok: false, message: OFFLINE };
     }
+  }
+
+  async function get(id: string): Promise<SubmitResult> {
+    const result = await read(id);
+    return result === "limited" ? { ok: false, message: failureMessage(429, undefined) } : result;
   }
 
   return {
@@ -102,7 +109,8 @@ export function createSubmissions(client: ApiClient) {
       for (let waited = 0; waited < (options.timeoutMs ?? 90_000); waited += interval) {
         await sleep(interval);
         if (options.signal?.aborted) break;
-        const result = await get(id);
+        const result = await read(id);
+        if (result === "limited") continue;
         if (!result.ok || result.submission.status !== "pending") return result;
       }
       return { ok: false, message: STILL_CHECKING };

@@ -82,7 +82,9 @@ curl -s localhost:3000/api/puzzles/<puzzle id>  # clues only, and the level
 curl -s -X POST localhost:3000/api/puzzles/<puzzle id>/hint -H 'content-type: application/json' -d '{"edges":"<edge string>"}'
 ```
 
-The worker claims verifications first, then daily puzzles, then players' generations, oldest first in each, and runs verifications in a second lane of their own, so a submission's check never waits for a long generation (a 100×100 takes minutes). Each player, or each address for guests, may have 3 generations waiting or running at once (`MAX_PENDING_GENERATIONS`); more are refused with 429.
+The worker claims verifications first, then daily puzzles, then players' generations, oldest first in each, and runs verifications in a second lane of their own, so a submission's check never waits for a long generation. Each player, or each address for guests, may have 3 generations waiting or running at once (`MAX_PENDING_GENERATIONS`); more are refused with 429. A player's puzzle has at most 720 cells, such as 20×36.
+
+The API also limits each address (an IPv6 one by its /56): 600 requests a minute in all, 30 hints a minute and 30 generations an hour, besides the limits on signing up and logging in. Over a limit it answers 429 with `Retry-After`. The counts are in memory, so restarting the API clears them.
 
 The hint takes the player's board in the edge-state encoding (docs/FORMAT.md) and answers with a wrong mark, the next line the rules reach and the crosses before it that it rests on, a line from the solution when no rule applies, or "solved". The API is described in [`openapi.yaml`](openapi.yaml). To serve the built web app from the API as in production, build it (`bun run --cwd apps/web build`) and set `WEB_DIR=apps/web/build` in `.env`.
 
