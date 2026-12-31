@@ -6,7 +6,7 @@ import type { PageStatus } from "./view.ts";
 // Moving through the book of dailies on Today (PRD FR-22). The open day is kept in the address as
 // `?day=`; without it the book is open at today, and moves on at 00:00 UTC.
 
-/** Home, open at a day. */
+/** Today, open at a day. */
 export function bookPath(day: string, today: string): string {
   return day === today ? "/" : `/?day=${day}`;
 }

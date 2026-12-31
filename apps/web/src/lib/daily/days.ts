@@ -44,13 +44,8 @@ export function utcDay(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-/** Milliseconds from `ms` to the next 00:00 UTC, when new daily puzzles come out. */
-export function msToNextDay(ms: number): number {
-  return DAY_MS - (((ms % DAY_MS) + DAY_MS) % DAY_MS);
-}
-
 /**
- * Whether Home should ask for today's daily set again (at most every 30 s): the server couldn't be
+ * Whether Today should ask for today's daily set again (at most every 30 s): the server couldn't be
  * reached (`null`), this device's clock says the next day has started, or a size class isn't ready
  * yet (a slow or failed generation). `undefined` means the first answer hasn't come back.
  */

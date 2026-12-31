@@ -7,7 +7,6 @@ import {
   dailyPath,
   dailyRefreshDue,
   dailySubtitle,
-  msToNextDay,
   shortDay,
   sizeName,
   standingsPath,
@@ -36,14 +35,12 @@ describe("daily names and dates", () => {
   test("counts down to the next 00:00 UTC", () => {
     const midnight = Date.UTC(2026, 9, 26);
     expect(utcDay(midnight - 1)).toBe("2026-10-25");
-    expect(msToNextDay(midnight - 1)).toBe(1);
-    expect(msToNextDay(midnight)).toBe(24 * 60 * 60 * 1000);
     expect(countdown((5 * 60 + 12) * 60_000 + 30_000)).toBe("5h 12m");
     expect(countdown(12 * 60_000 + 5_000)).toBe("12m 05s");
     expect(countdown(-5)).toBe("0m 00s");
   });
 
-  test("Home asks again when the server was down, the day is over, or a size isn't ready", () => {
+  test("Today asks again when the server was down, the day is over, or a size isn't ready", () => {
     const nextAt = "2026-10-26T00:00:00.000Z";
     const before = Date.UTC(2026, 9, 25, 23);
     const ready = { nextAt, puzzles: [{ puzzleId: "a" }, { puzzleId: "b" }] };

@@ -976,3 +976,13 @@ Entry format:
 - **Question:** The artboard has the blank square and five or eleven puzzles on the first page, and the same book is one page wide on a phone and two on a desktop. What does `page` in the address mean, and what do the old addresses open?
 - **Decision:** A page is always six squares, counted with the blank one, and a wide book shows the pair that holds `page`. A page past the end opens the last one. A kind or status tag hides the blank square, since a new puzzle would match neither. `/in-progress` redirects to the tag. `?source=submitted` opens Player-made; Built-in and Generated are no longer filters. Between 900 and 1200 px a page is two squares across instead of three.
 - **Reason:** A link then opens at the same puzzles on every screen. Three across below 1200 px leaves the blank square's buttons narrower than a fingertip.
+
+## 2026-12-31 · WT34 `layout-one` · Turning the pages of the book of dailies
+- **Question:** The artboards show one week. Where does the arrow on Monday lead, what does the address hold, and what does a day that isn't in the book open?
+- **Decision:** Monday turns back into last week's Sunday, and the tabs then show that week (Jay). The open day is `?day=`, which replaces the history entry instead of adding one, and today has no `?day=`, so a page left open moves on at 00:00 UTC. The arrows stop at the first day that had dailies. A day before it, a day to come or a bad one opens today.
+- **Reason:** Every past daily stays within reach before the month calendar exists. The back button leaves the book instead of leafing through it.
+
+## 2026-12-31 · WT34 `layout-one` · What a daily's page says
+- **Question:** The artboards don't draw every state: a guest's boards, a solve after the day, a hinted solve, a board that is saved but not ranked, a puzzle that isn't there.
+- **Decision:** `pageStatus` has them all. A finished ranked attempt gets the red seal whenever it was finished, as it counts for the streak; a hinted one says "unranked". A solve without one gets the grey seal and "Solved later". A guest's seals are always red, their untouched past dailies are "Yours to play any time", and their tabs have no marks. A player's own save on today's daily doesn't show before the ranked try, since starting it clears the board. "Solved it" counts ranked solves. This device's board wins over the account's.
+- **Reason:** A guest's saves hold no date and can't be missed or ranked, so nothing should say they were. The number of solves then matches Standings.
