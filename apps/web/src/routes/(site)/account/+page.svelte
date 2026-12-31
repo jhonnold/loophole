@@ -64,7 +64,8 @@
     <p><button class="primary" type="button" onclick={() => logOut(user.id)}>Log out</button></p>
     {#if logOutError}<p class="error" role="alert">{logOutError}</p>{/if}
     <p><a href="/settings">Settings: theme, crosses and mistakes</a></p>
-    {#if user.isAdmin}<p><a href="/admin">Admin: new players, reset links, system health and reports</a></p>{/if}
+    <!-- A full page load: the public address refuses /admin, and says so better than a page whose requests all fail. -->
+    {#if user.isAdmin}<p><a href="/admin" data-sveltekit-reload>Admin: new players, reset links, system health and reports</a></p>{/if}
 
     <section class="part" aria-labelledby="mine-h">
       <h2 id="mine-h">Your puzzles</h2>

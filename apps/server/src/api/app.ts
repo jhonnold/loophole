@@ -11,7 +11,7 @@ import {
   type Step,
   serializePuzzle,
 } from "@loophole/core";
-import type { Env } from "hono";
+import type { Context, Env } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { serveStatic } from "hono/bun";
 import { HTTPException } from "hono/http-exception";
@@ -121,6 +121,16 @@ const API_LIMIT: RateRule = { limit: 600, windowMs: MINUTE };
 const HINT_LIMIT: RateRule = { limit: 30, windowMs: MINUTE };
 /** Every puzzle made stays in the library. */
 const GENERATE_LIMIT: RateRule = { limit: 30, windowMs: 60 * MINUTE };
+
+/**
+ * A path that asks for a file: a name with an extension, or a dot file. None of the web app's pages
+ * has one, so if the file isn't there the answer is 404. The proxy's CrowdSec knows vulnerability
+ * scanners by the 404s they collect.
+ */
+const FILE_PATH = /\/\.|\.[^/]*$/;
+
+/** Vite names these files by their content, so a browser never has to ask for one again. */
+const HASHED_FILES = "/_app/immutable/";
 
 const healthRoute = createRoute({
   method: "get",
@@ -313,7 +323,8 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   app.all("/api/*", (c) => problem(c, 404, "Not found"));
 
   if (deps.webDir !== undefined) {
-    app.use("*", serveStatic({ root: deps.webDir }));
+    app.use("*", serveStatic({ root: deps.webDir, onFound: cacheHashedFiles }));
+    app.get("*", (c, next) => (FILE_PATH.test(c.req.path) ? c.notFound() : next()));
     app.get("*", serveStatic({ root: deps.webDir, path: "index.html" }));
   }
 
@@ -378,6 +389,12 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   });
 
   return app;
+}
+
+function cacheHashedFiles(_path: string, c: Context): void {
+  if (c.req.path.startsWith(HASHED_FILES)) {
+    c.header("Cache-Control", "public, max-age=31536000, immutable");
+  }
 }
 
 function iso(ms: number): string {

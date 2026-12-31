@@ -675,4 +675,34 @@ describe("other paths", () => {
       await expectProblem(await app.request("/api/nothing"), 404);
     });
   });
+
+  test("a file that isn't there is a 404, not the web app", async () => {
+    await withWebDir(async (webDir) => {
+      const { app } = setup({ webDir });
+      const missing = [
+        "/.env",
+        "/.git/config",
+        "/wp-login.php",
+        "/api.json",
+        "/play/abc.js",
+        "/%2eenv",
+        "/_app/immutable/gone.js",
+      ];
+      for (const path of missing) await expectProblem(await app.request(path), 404);
+    });
+  });
+
+  test("browsers keep the files named by their content, and ask again for the page", async () => {
+    await withWebDir(async (webDir) => {
+      const { app } = setup({ webDir });
+      const cacheControl = async (path: string) =>
+        (await app.request(path)).headers.get("Cache-Control");
+      expect(await cacheControl("/_app/immutable/start.B2xq.js")).toBe(
+        "public, max-age=31536000, immutable",
+      );
+      for (const path of ["/", "/play/abc", "/robots.txt", "/_app/immutable/gone.js"]) {
+        expect(await cacheControl(path)).toBeNull();
+      }
+    });
+  });
 });
