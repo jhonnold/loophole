@@ -36,7 +36,7 @@
       },
       "devDependencies": {
         "@axe-core/playwright": "4.13.0",
-        "@fontsource/zen-kaku-gothic-new": "5.3.1",
+        "@fontsource/zen-kaku-gothic-new": "6.0.0",
         "@fontsource/zen-maru-gothic": "5.3.1",
         "@playwright/test": "1.62.1",
         "@sveltejs/adapter-static": "3.0.11",
@@ -100,7 +100,7 @@
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@2.2.0", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw=="],
 
-    "@fontsource/zen-kaku-gothic-new": ["@fontsource/zen-kaku-gothic-new@5.3.1", "", {}, "sha512-L69mE6bkzeVK3UdTenxOmCIWvTwMxohJRNm1dAj+W+UiCULQ91b7M77ENVw+pjGmFL6zKPFYFeH3g8x2ugAJNw=="],
+    "@fontsource/zen-kaku-gothic-new": ["@fontsource/zen-kaku-gothic-new@6.0.0", "", {}, "sha512-roFcuKiA5TS4jVYlshj+I9TiaMm6M8hHqcBKfUN94OpLI/PhLKoDQmSfbjkW643s0rLyVWFayQaXkJvOrzfNkA=="],
 
     "@fontsource/zen-maru-gothic": ["@fontsource/zen-maru-gothic@5.3.1", "", {}, "sha512-DtDKg44WTu44VuUWIJq8oAdCMHkkKrlpUaYHPbBQQkr8eZUNUjdWtzTJM3QIVlYYqdUPZN0Oy2a20EbxPJnF/g=="],
 
