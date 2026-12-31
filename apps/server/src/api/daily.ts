@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import type { LeaderboardEntry } from "../domain.ts";
 import type { AttemptManager, AttemptView } from "../managers/attempt-manager.ts";
 import type { DailyManager } from "../managers/daily-manager.ts";
+import type { DailyWeekManager } from "../managers/daily-week-manager.ts";
 import type { Leaderboard, LeaderboardManager } from "../managers/leaderboard-manager.ts";
 import type { SessionManager } from "../managers/session-manager.ts";
 import type { RateLimiter, RateRule } from "../ports.ts";
@@ -14,6 +15,7 @@ import {
   DailyQuerySchema,
   DailySetSchema,
   DailySummarySchema,
+  DailyWeekSchema,
   FinishAttemptRequestSchema,
   LeaderboardQuerySchema,
   LeaderboardSchema,
@@ -29,6 +31,7 @@ export interface DailyRouteDeps {
   readonly dailies: DailyManager;
   readonly attempts: AttemptManager;
   readonly leaderboards: LeaderboardManager;
+  readonly week: DailyWeekManager;
   readonly sessions: SessionManager;
   readonly limiter: RateLimiter;
 }
@@ -52,6 +55,23 @@ const dailyRoute = createRoute({
     200: {
       description: "The puzzles.",
       content: { "application/json": { schema: DailySetSchema } },
+    },
+    400: problemResponse("Invalid day."),
+    404: problemResponse("A day still to come."),
+  },
+});
+
+const weekRoute = createRoute({
+  method: "get",
+  path: "/api/daily/week",
+  summary: "The week of daily puzzles, Monday to Sunday, that a day is in (today by default)",
+  description:
+    "Each puzzle comes with its solves and, for a logged-in player, their attempt and saved board. Today's clues and board are left out until the player has started their attempt.",
+  request: { query: DailyQuerySchema },
+  responses: {
+    200: {
+      description: "The week.",
+      content: { "application/json": { schema: DailyWeekSchema } },
     },
     400: problemResponse("Invalid day."),
     404: problemResponse("A day still to come."),
@@ -181,7 +201,7 @@ const bucketBoardRoute = createRoute({
 
 /** Daily puzzles, ranked attempts and leaderboards (PRD FR-17, FR-22 to FR-25). */
 export function registerDailyRoutes(app: OpenAPIHono, deps: DailyRouteDeps): void {
-  const { dailies, attempts, leaderboards, sessions, limiter } = deps;
+  const { dailies, attempts, leaderboards, week, sessions, limiter } = deps;
 
   const owner = (c: Context, userId: string) =>
     pathUser(c, { sessions, limiter }, userId, "daily", PLAYER_LIMIT);
@@ -189,6 +209,16 @@ export function registerDailyRoutes(app: OpenAPIHono, deps: DailyRouteDeps): voi
   app.openapi(dailyRoute, (c) => {
     const set = dailies.forDay(c.req.valid("query").day);
     return c.json({ ...set, nextAt: iso(set.nextAt), puzzles: [...set.puzzles] }, 200);
+  });
+
+  app.openapi(weekRoute, async (c) => {
+    const viewer = await currentUser(c, sessions);
+    const w = week.forDay(c.req.valid("query").day, viewer?.id ?? null);
+    const days = w.days.map((d) => ({
+      ...d,
+      puzzles: d.puzzles.map((p) => ({ ...p, attempt: p.attempt && toAttemptDto(p.attempt) })),
+    }));
+    return c.json({ ...w, nextAt: iso(w.nextAt), days }, 200);
   });
 
   app.openapi(summaryRoute, async (c) => {

@@ -27,6 +27,7 @@ import { loadConfig } from "../config.ts";
 import { AccountManager } from "../managers/account-manager.ts";
 import { AttemptManager } from "../managers/attempt-manager.ts";
 import { DailyManager } from "../managers/daily-manager.ts";
+import { DailyWeekManager } from "../managers/daily-week-manager.ts";
 import { HealthManager } from "../managers/health-manager.ts";
 import { HintManager } from "../managers/hint-manager.ts";
 import { JobManager } from "../managers/job-manager.ts";
@@ -107,6 +108,7 @@ const progress = new ProgressManager({
   puzzles,
   clock: systemClock,
 });
+const week = new DailyWeekManager({ dailies, attempts, leaderboards, progress, puzzles });
 const submissions = new SubmissionManager({
   submissions: new SqliteSubmissionRepository(db),
   puzzles,
@@ -155,6 +157,7 @@ const app = createApp({
   dailies,
   attempts,
   leaderboards,
+  week,
   accounts,
   sessions,
   limiter,

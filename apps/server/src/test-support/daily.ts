@@ -5,11 +5,13 @@ import { SqliteDailyRepository } from "../adapters/db/daily-repository.ts";
 import type { GeneratedPuzzle } from "../domain.ts";
 import { AttemptManager } from "../managers/attempt-manager.ts";
 import { DailyManager } from "../managers/daily-manager.ts";
+import { DailyWeekManager } from "../managers/daily-week-manager.ts";
 import { dayStart } from "../managers/days.ts";
 import { HintManager } from "../managers/hint-manager.ts";
 import { LeaderboardManager } from "../managers/leaderboard-manager.ts";
 import type { PuzzleManager } from "../managers/puzzle-manager.ts";
 import type { Clock, DailyRepository } from "../ports.ts";
+import { sqliteProgress } from "./progress.ts";
 
 /** 2×2 all 2s, as a generation job makes it; its only loop runs around the outside. */
 export const SMALL_DAILY: GeneratedPuzzle = {
@@ -52,11 +54,14 @@ export function dailyDeps(db: Database, clock: Clock, puzzles: PuzzleManager) {
   const attemptRepo = new SqliteAttemptRepository(db);
   const dailies = new DailyManager({ dailies: dailyRepo, puzzles, clock });
   const attempts = new AttemptManager({ attempts: attemptRepo, dailies, puzzles, clock });
+  const leaderboards = new LeaderboardManager({ attempts: attemptRepo, dailies, puzzles });
+  const progress = sqliteProgress(db, puzzles, clock);
   return {
     dailyRepo,
     dailies,
     attempts,
     hints: new HintManager({ puzzles, attempts }),
-    leaderboards: new LeaderboardManager({ attempts: attemptRepo, dailies, puzzles }),
+    leaderboards,
+    week: new DailyWeekManager({ dailies, attempts, leaderboards, progress, puzzles }),
   };
 }

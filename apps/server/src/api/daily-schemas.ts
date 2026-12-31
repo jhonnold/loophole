@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { LEVELS } from "@loophole/core";
 import { isDay } from "../managers/days.ts";
-import { EdgesSchema, LevelSchema } from "./schemas.ts";
+import { EdgesSchema, LevelSchema, PuzzleProgressSchema } from "./schemas.ts";
 
 // Request and response bodies of the daily puzzle, ranked attempt and leaderboard routes (daily.ts).
 
@@ -74,6 +74,37 @@ export const AttemptSchema = z
     }),
   })
   .openapi("Attempt", { description: "A player's one ranked attempt at a daily puzzle." });
+
+const WeekPuzzleSchema = z
+  .object({
+    size: z.int().min(1).max(100).openapi({ description: "The puzzle is size × size." }),
+    level: LevelSchema,
+    puzzleId: z.union([Id, z.null()]).openapi({ description: "Null while it isn't ready." }),
+    solvers: z.int().min(0).openapi({ description: "How many ranked solves it has." }),
+    fastestMs: z.union([Ms, z.null()]).openapi({ description: "The fastest ranked solve." }),
+    clues: z.union([z.string(), z.null()]).openapi({
+      description:
+        "Clue string (docs/FORMAT.md). Null for today's puzzle until the player has started their attempt, and always for a guest.",
+    }),
+    attempt: z.union([AttemptSchema, z.null()]).openapi({
+      description: "The logged-in player's ranked attempt.",
+    }),
+    progress: z.union([PuzzleProgressSchema, z.null()]).openapi({
+      description: "The logged-in player's saved board; for today's puzzle only with an attempt.",
+    }),
+  })
+  .openapi("WeekPuzzle");
+
+export const DailyWeekSchema = z
+  .object({
+    today: Day,
+    nextAt: Timestamp.openapi({ description: "When the next day's puzzles come out (00:00 UTC)." }),
+    firstDay: Day.openapi({ description: "The first day that had daily puzzles." }),
+    days: z
+      .array(z.object({ day: Day, level: LevelSchema, puzzles: z.array(WeekPuzzleSchema) }))
+      .openapi({ description: "Monday to Sunday. A day to come has a level and no puzzles." }),
+  })
+  .openapi("DailyWeek", { description: "A week of daily puzzles, as the viewer stands." });
 
 export const AttemptResultSchema = z
   .object({ attempt: z.union([AttemptSchema, z.null()]) })

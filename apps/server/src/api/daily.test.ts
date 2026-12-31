@@ -14,10 +14,16 @@ import { expectProblem, sender, sessionCookie } from "../test-support/http.ts";
 import { sqliteProgress } from "../test-support/progress.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
 import { createApp } from "./app.ts";
-import type { DailySetSchema, DailySummarySchema, LeaderboardSchema } from "./daily-schemas.ts";
+import type {
+  DailySetSchema,
+  DailySummarySchema,
+  DailyWeekSchema,
+  LeaderboardSchema,
+} from "./daily-schemas.ts";
 import type { PuzzleSchema } from "./schemas.ts";
 
 type DailySet = z.infer<typeof DailySetSchema>;
+type DailyWeek = z.infer<typeof DailyWeekSchema>;
 type DailySummary = z.infer<typeof DailySummarySchema>;
 type Leaderboard = z.infer<typeof LeaderboardSchema>;
 type Puzzle = z.infer<typeof PuzzleSchema>;
@@ -133,6 +139,73 @@ describe("GET /api/daily (FR-22)", () => {
     });
     clock.time = MIDNIGHT;
     expect((await send("GET", "/api/puzzles/d26")).status).toBe(200);
+  });
+});
+
+describe("GET /api/daily/week (FR-22)", () => {
+  // 2026-10-25 is a Sunday, so d24 and d25 end a week and d26 starts the next.
+  const week = async (
+    { send }: Pick<Awaited<ReturnType<typeof setup>>, "send">,
+    query = "",
+    cookie?: string,
+  ) => {
+    const res = await send("GET", `/api/daily/week${query}`, undefined, { cookie });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as DailyWeek;
+    const of = (day: string) => body.days.find((d) => d.day === `2026-10-${day}`);
+    return { body, of, small: (day: string) => of(day)?.puzzles[0] };
+  };
+
+  test("is seven days from Monday, and keeps today's clues back from a guest", async () => {
+    const app = await setup();
+    const { body, of, small } = await week(app);
+    expect(body).toMatchObject({
+      today: "2026-10-25",
+      nextAt: "2026-10-26T00:00:00.000Z",
+      firstDay: "2026-10-24",
+    });
+    expect(body.days.map((d) => d.day.slice(8))).toEqual([
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+    ]);
+    const empty = { solvers: 0, fastestMs: null, clues: null, attempt: null, progress: null };
+    expect(of("25")).toEqual({
+      day: "2026-10-25",
+      level: "hard",
+      puzzles: [
+        { size: 5, level: "hard", puzzleId: "d25", ...empty },
+        { size: 10, level: "hard", puzzleId: null, ...empty },
+      ],
+    });
+    expect(small("24")).toMatchObject({ puzzleId: "d24", clues: "2222" });
+    // At midnight Monday opens a new week, whose other days have only their level.
+    app.clock.time = MIDNIGHT;
+    const next = await week(app);
+    expect(next.small("26")).toMatchObject({ puzzleId: "d26", clues: null });
+    expect(next.of("28")).toEqual({ day: "2026-10-28", level: "medium", puzzles: [] });
+    expect((await week(app, "?day=2026-10-24")).small("25")?.clues).toBe("2222");
+    await expectProblem(await app.send("GET", "/api/daily/week?day=2026-10-27"), 404);
+    await expectProblem(await app.send("GET", "/api/daily/week?day=2026-02-30"), 400);
+  });
+
+  test("carries a logged-in player's attempt, and with it today's clues", async () => {
+    const app = await setup();
+    const ann = await app.player("ann");
+    await app.solve(ann, 90_000);
+    const { small } = await week(app, "", ann.cookie);
+    expect(small("25")).toMatchObject({
+      solvers: 1,
+      fastestMs: 90_000,
+      clues: "2222",
+      attempt: { status: "finished", ranked: true, rank: 1, elapsedMs: 90_000 },
+    });
+    expect(small("25")?.attempt).not.toHaveProperty("userId");
+    expect((await week(app)).small("25")).toMatchObject({ clues: null, attempt: null });
   });
 });
 
