@@ -35,7 +35,7 @@ test.describe("desktop", () => {
     await page.getByRole("button", { name: "3", exact: true }).click();
     await clickCell(page, 5, 4);
     await expect(current(page)).toHaveText(/unique/);
-    await expect(page.getByText("Exactly one answer")).toBeVisible();
+    await expect(page.getByText("Exactly one answer", { exact: true })).toBeVisible();
     await expect(page.getByText(/^Rated (Easy|Medium|Hard)\.$/)).toBeVisible();
     await expect(page.getByText("Answer A", { exact: true })).toHaveCount(0);
     // Guests are sent to log in before publishing (FR-27).

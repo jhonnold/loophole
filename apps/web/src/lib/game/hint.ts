@@ -161,7 +161,7 @@ export function hintView(
         pages: [
           {
             title: "No rule applies here",
-            text: "None of the rules decides the next move from what is on the board, so here is one line of the solution.",
+            text: "No rule decides the next move on this board. Here is one line of the solution.",
             rule: null,
             marks: { cells: [], dots: edgeDots(grid, hint.edge), ghosts: [move] },
           },
@@ -187,7 +187,7 @@ function probePages(grid: Grid, probe: Probe, moves: readonly EdgeChange[]): Hin
   const pages: HintPage[] = [
     {
       title: line ? "Suppose it's a line" : "Suppose it's crossed",
-      text: `Nothing simpler settles this edge, so suppose it were ${line ? "a line" : "crossed"} and follow what that forces.`,
+      text: `No simpler rule decides this edge. Suppose it is ${line ? "a line" : "crossed"}, and follow what that forces.`,
       rule: "lookahead",
       marks: { cells: [], dots: edgeDots(grid, edge), ghosts, whatIf: [...whatIf] },
     },

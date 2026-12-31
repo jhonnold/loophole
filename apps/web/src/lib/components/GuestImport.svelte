@@ -57,9 +57,9 @@
     {:else}
       <h2 id="offer-h">Progress from before you logged in</h2>
       <p>
-        This browser has progress on {plural(count)} you played without an account. Add it to
-        <b>{user.username}</b>? Where your account already has progress on a puzzle, it keeps its own unless
-        this browser's is solved.
+        This browser has progress on {plural(count)} you played without an account. Do you want to add
+        it to <b>{user.username}</b>? If your account already has progress on a puzzle, the account keeps its
+        own, unless you solved the puzzle in this browser.
       </p>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="actions">

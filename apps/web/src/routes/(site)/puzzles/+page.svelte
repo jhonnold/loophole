@@ -113,7 +113,7 @@
     {:else if shown}
       {@const { first, count } = shown.spread}
       {#if i === 0 && shown.total === 0 && tagged}
-        <p>No puzzle has all of these tags. Take one off to see more.</p>
+        <p>No puzzle has all of these tags. Remove a tag to see more.</p>
       {/if}
       <ul aria-label="Page {first + i + 1}">
         {#each squaresOn(shown.items, shown.spread, shown.sizes.length > 0, i) as p (p?.id ?? "new")}

@@ -54,9 +54,9 @@ for (const [width, height] of [
 
       await fixGap(page);
       await expect(marks(page)).toHaveCount(0);
-      await expect(page.getByText("Exactly one answer")).toBeVisible();
+      await expect(page.getByText("Exactly one answer", { exact: true })).toBeVisible();
       await expect(page.getByText(/^Rated (Easy|Medium|Hard)\.$/)).toBeVisible();
-      const publish = page.getByRole("button", { name: "Publish — check the photo first" });
+      const publish = page.getByRole("button", { name: "Publish (check the photo first)" });
       await expect(publish).toBeDisabled();
       expect(await savedClues(page)).toBe(DRAFT.clues);
 
@@ -218,7 +218,7 @@ test("a file that isn't a picture and a grid that is too large are caught before
   await page.getByLabel("Height").blur();
   await choosePhoto(page);
   await expect(page.getByRole("button", { name: "Read as 21×20" })).toBeDisabled();
-  await expect(page.getByText("Photos are read up to 400 cells")).toBeVisible();
+  await expect(page.getByText("Loophole reads photos of up to 400 cells")).toBeVisible();
   expect(sent).toHaveLength(0);
 });
 

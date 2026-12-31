@@ -181,7 +181,7 @@
     class="surface"
     style:height="{port.height}px"
     role="application"
-    aria-label="Puzzle grid, {grid.width} by {grid.height}. Arrow keys move between cells; type 0 to 3 to place a clue, Backspace to erase."
+    aria-label="Puzzle grid, {grid.width} by {grid.height}. Arrow keys move between cells. Type 0 to 3 to place a clue. Backspace erases it."
     aria-describedby="editor-cursor"
     tabindex={0}
     data-cell={layout.cell}

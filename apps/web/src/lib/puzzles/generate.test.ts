@@ -64,7 +64,7 @@ describe("puzzle generator", () => {
 
   test("a refusal comes back with the server's words, the per-player cap included", async () => {
     const detail =
-      "You already have 3 puzzles being generated. Wait for one to finish, then try again.";
+      "The server is already making 3 puzzles for you. Wait until one is finished, then try again.";
     const { client } = clientFor([
       [429, { title: "Too many generations in progress", status: 429, detail }],
       [503, { title: "Queue full", status: 503 }],

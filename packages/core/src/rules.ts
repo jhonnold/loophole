@@ -82,7 +82,7 @@ export const RULE_TEXT: Readonly<Record<RuleId, string>> = {
   "premature-loop":
     "This edge would close a loop while other lines or numbers still need it, so it is crossed.",
   "loop-complete":
-    "The loop is closed and every number is satisfied, so all other edges are crossed.",
+    "The loop is closed and every number has its lines, so all other edges are crossed.",
   "line-into-1":
     "The 1's one line is at this corner, so the loop comes in from outside there and the 1's other sides are crossed.",
   "line-into-3":
@@ -90,38 +90,37 @@ export const RULE_TEXT: Readonly<Record<RuleId, string>> = {
   "two-passes-on":
     "The loop passes through both or neither of two opposite corners of a 2, so what holds at one carries across.",
   "two-in-corner":
-    "A 2 in the board's corner has both sides there or neither, so either way the loop leaves it along the border.",
+    "A 2 in the board's corner uses both sides there or neither. Either way, the loop leaves it along the border.",
   "ones-side-by-side":
-    "The loop can't go straight on past the 1s' shared side, so a line there would give a 1 two lines: it is crossed.",
+    "The loop can't go straight on past the 1s' shared side. A line there gives a 1 two lines, so it is crossed.",
   "three-diagonal-one":
     "The loop passes through the corner the 3 and the 1 share, so the 3's far sides are lines, the 1's crossed.",
   "corner-chain":
-    "Working out which corners of the highlighted clues the loop passes through leaves one way for the marked edges.",
+    "Work out which corners of the highlighted clues the loop uses. Only one way is left for the marked edges.",
   parity:
-    "Known edges show whether these two cells are on the same side of the loop, which decides the edge between them.",
+    "Known edges show if these two cells are on the same side of the loop. That decides the edge between them.",
   "colour-1":
-    "Just one cell beside a 1 is on the other side of the loop (off the board is outside), which settles this edge.",
+    "Just one cell beside a 1 is on the other side of the loop. Off the board is outside. That decides this edge.",
   "colour-2":
-    "Two cells beside a 2 are on its side of the loop, two are not (off the board is outside), which settles this edge.",
+    "Two cells beside a 2 are on its side of the loop. Two are not. Off the board is outside. That decides this edge.",
   "colour-3":
-    "Just one cell beside a 3 is on the same side of the loop as it (off the board is outside), which settles this edge.",
+    "Just one cell beside a 3 is on its side of the loop. Off the board is outside. That decides this edge.",
   "colour-chain":
-    "Working out which side of the loop the cells beside the highlighted clues are on leaves one way for this edge.",
+    "Work out the side of the loop for each cell beside the highlighted clues. Only one way is left for this edge.",
   unreachable:
-    "No path of open edges leads from the loop's lines to these edges, so the loop can't use them: they are crossed.",
+    "No path of open edges leads from the loop's lines to these edges. The loop can't use them, so they are crossed.",
   "cut-off":
-    "The loop could get to these edges only through this dot, and it can't pass through a dot twice, so they're crossed.",
+    "The loop can only get to these edges through this dot. It can't use a dot twice, so they are crossed.",
   "two-exits":
-    "The loop must get from one side of these edges to the other, and uses all of them or none, so it uses them all.",
-  lookahead:
-    "Trying the other choice for this edge quickly leads to a contradiction, so it must be this way.",
+    "The loop must get from one side of these edges to the other. It uses all of them or none, so all are lines.",
+  lookahead: "The other choice for this edge quickly breaks a rule, so it must be this way.",
 };
 
 /** A short name for each rule, shown as the hint card's title. */
 export const RULE_TITLE: Readonly<Record<RuleId, string>> = {
   "clue-zero": "A zero",
   "clue-satisfied": "Clue complete",
-  "clue-needs-all": "Clue saturated",
+  "clue-needs-all": "All sides needed",
   "dot-full": "Dot full",
   "dot-continue": "Line goes on",
   "dot-dead-end": "Dead end",

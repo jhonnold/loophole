@@ -72,7 +72,7 @@ test.describe("on a phone", () => {
     await expect(page).toHaveURL(/\/puzzles\?status=solved&size=8-15&level=hard$/);
     await expect(page.getByRole("heading", { name: /^New/ })).toHaveCount(0);
     await expect(
-      page.getByText("No puzzle has all of these tags. Take one off to see more."),
+      page.getByText("No puzzle has all of these tags. Remove a tag to see more."),
     ).toBeVisible();
     expect(queries.at(-1)).toBe("?status=solved&size=8-15&level=hard&offset=0&limit=6");
 

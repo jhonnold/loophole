@@ -8,21 +8,21 @@ import type { PageLoad } from "./$types";
 export const load: PageLoad = async ({ params }) => {
   const size = Number(params.size);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(params.day) || !Number.isInteger(size)) {
-    error(404, "No such daily puzzle");
+    error(404, "Daily puzzle not found");
   }
   const result = await daily.dayResult(params.day);
   // A day to come (404) or a day that doesn't exist (400) has no daily puzzle.
   if (!result.ok && result.status === 0) {
-    error(503, "Daily puzzles need the server, which can't be reached right now.");
+    error(503, "Couldn't reach the server. Daily puzzles need it, so try again later.");
   }
-  if (!result.ok) error(404, "No such daily puzzle");
+  if (!result.ok) error(404, "Daily puzzle not found");
   const set = result.value;
   const puzzleId = set.puzzles.find((p) => p.size === size)?.puzzleId;
-  if (puzzleId === undefined) error(404, "No such daily puzzle");
+  if (puzzleId === undefined) error(404, "Daily puzzle not found");
   let entry: PuzzleEntry | null = null;
   if (puzzleId !== null) {
     const found = await puzzleSource.get(puzzleId);
-    if (found === null) error(404, "No such daily puzzle");
+    if (found === null) error(404, "Daily puzzle not found");
     // Named for its size class, not as a practice puzzle (Solved artboard header).
     entry = { ...found, name: sizeName(size), subtitle: dailySubtitle(set.day, set.live) };
   }

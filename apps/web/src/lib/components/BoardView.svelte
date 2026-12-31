@@ -319,8 +319,8 @@
     style:height="{port.height}px"
     role="application"
     aria-label="Puzzle board, {grid.width} by {grid.height}. {shading
-      ? 'Arrow keys move the cell cursor; Space cycles inside, outside, not shaded.'
-      : 'Arrow keys move the edge cursor; Space cycles line, cross, empty.'}"
+      ? 'Arrow keys move the cell cursor. Space changes the cell: inside, outside, not shaded.'
+      : 'Arrow keys move the edge cursor. Space changes the edge: line, cross, empty.'}"
     aria-describedby="board-cursor"
     tabindex={locked ? -1 : 0}
     data-cell={layout.cell}

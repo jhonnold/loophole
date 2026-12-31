@@ -64,7 +64,7 @@ describe("side proofs on the board", () => {
     const step = p10Step();
     const view = hintView(p10.grid, { kind: "step", step, before: [] }, p10Board, p10.clues);
     expect(view?.pages.map((pg) => pg.text)).toEqual([
-      "Off the board is outside; a × keeps the side, a line switches it. The 2 above is inside, the cell to the right outside.",
+      "Off the board is outside. A × keeps the side, a line changes it. The 2 above is inside, the cell to the right outside.",
       "A 3 has one neighbour on its side, so the cell to the left is on the other side: its left side is a line.",
     ]);
     for (const pg of view?.pages ?? []) {
@@ -97,16 +97,16 @@ describe("side words", () => {
 
   test("parity: in or out from the board's edge", () => {
     expect(sideTexts(grid, clues, parity([true, true], 0, EdgeState.Cross))).toEqual([
-      "Off the board is outside; a × keeps the side, a line switches it. Both cells by the marked edge are inside: crossed.",
+      "Off the board is outside. A × keeps the side, a line changes it. Both cells by the marked edge are inside: crossed.",
     ]);
     expect(sideTexts(grid, clues, parity([true, false], 0, EdgeState.Line))).toEqual([
-      "Off the board is outside; a × keeps the side, a line switches it. One cell by the marked edge is inside, one outside: a line.",
+      "Off the board is outside. A × keeps the side, a line changes it. One cell by the marked edge is inside, one outside: a line.",
     ]);
   });
 
   test("parity: only relative when the chain doesn't reach the edge", () => {
     expect(sideTexts(grid, clues, parity([false, true], 1, EdgeState.Line))).toEqual([
-      "A × keeps the side, a line switches it, so the cells by the marked edge are on opposite sides: a line.",
+      "A × keeps the side, a line changes it, so the cells by the marked edge are on opposite sides: a line.",
     ]);
   });
 
@@ -120,7 +120,7 @@ describe("side words", () => {
       sides: { cells: [{ cell: 0, group: 0, flip: true }], edges: [], known: [], forced: [] },
     };
     expect(sideTexts(grid, clues, step)).toEqual([
-      "Off the board is outside; a × keeps the side, a line switches it. The cell by the marked edge is inside: a line.",
+      "Off the board is outside. A × keeps the side, a line changes it. The cell by the marked edge is inside: a line.",
     ]);
   });
 
@@ -153,7 +153,7 @@ describe("side words", () => {
       sides,
     };
     expect(sideTexts(grid, c, step)).toEqual([
-      "A × keeps the side, a line switches it. The 2 above and the cell to the left are on this 1's side.",
+      "A × keeps the side, a line changes it. The 2 above and the cell to the left are on this 1's side.",
       "A 1 has one neighbour on the other side, so the cell to the right is on the other side: its right side is a line.",
     ]);
     // The same clue on the border, its relation to off the board: the cell is inside.

@@ -20,7 +20,7 @@ test.describe("daily play", () => {
     await expect(page.getByRole("heading", { name: "Small · 5×5" })).toBeVisible();
     await expect(page.getByText(/^Daily · .* · Hard$/).first()).toBeVisible();
     await expect(board(page)).toBeVisible();
-    await expect(page.getByText("Playing unranked.")).toBeVisible();
+    await expect(page.getByText("This solve isn't ranked.")).toBeVisible();
   });
 
   test("a ranked solve: start, solve, the server's rank on the Solved screen (FR-17, FR-25)", async ({
@@ -41,7 +41,7 @@ test.describe("daily play", () => {
     await page.goto(`/daily/${TODAY}/5`);
     await expect(page.getByRole("heading", { name: "Ranked solve" })).toBeVisible();
     await expect(board(page)).toHaveCount(0);
-    await expect(page.getByText("Starting clears any unranked progress")).toBeVisible();
+    await expect(page.getByText("Loophole clears your unranked progress")).toBeVisible();
     await page.getByRole("button", { name: "Start" }).click();
     await expect(board(page)).toBeVisible();
     await expect(lines(page)).toHaveCount(0);

@@ -33,9 +33,9 @@
   const nextSize = $derived(DAILY_SIZES.find((s) => s > size));
   const note = $derived(
     attempt.assisted
-      ? "A hint was used, so this solve isn't on the leaderboard."
+      ? "You used a hint, so this solve isn't on the leaderboard."
       : !attempt.ranked
-        ? "This solve was faster than the loop can be drawn, so it isn't ranked."
+        ? "This solve was faster than anyone can draw the loop, so it isn't ranked."
         : board
           ? `Ranked among ${board.total} ${board.total === 1 ? "solver" : "solvers"} of this puzzle.`
           : "Ranked on this puzzle's leaderboard.",
