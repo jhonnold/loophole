@@ -8,6 +8,8 @@ import {
   dailyNote,
   nextDaily,
   ordinal,
+  type PageInput,
+  pageStatus,
   rowName,
   shareText,
   standing,
@@ -138,6 +140,94 @@ describe("leaderboard rows", () => {
       "111th",
       "213th",
     ]);
+  });
+});
+
+describe("a daily's page in the book", () => {
+  const PUZZLE = { puzzleId: "d1", solvers: 480, fastestMs: 19_000, attempt: null };
+  const saved = { edges: "", elapsedMs: 200_000, solved: false };
+  const done = { ...saved, solved: true, elapsedMs: 310_000 };
+  /** The page for a player on the puzzle's day, with `changes`. */
+  const page = (changes: Partial<PageInput>) =>
+    pageStatus({ puzzle: PUZZLE, live: true, guest: false, saved: null, ...changes });
+  const words = (changes: Partial<PageInput>) => {
+    const { kind, band, line, button } = page(changes);
+    return [kind, band, line, button?.short ?? null];
+  };
+
+  test("today's stays covered until it is opened", () => {
+    expect(words({})).toEqual(["new", "One ranked try", "480 solved it. Fastest 00:19.", "Open"]);
+    expect(words({ guest: true })[1]).toBe("Same for everyone");
+    expect(page({ puzzle: { ...PUZZLE, solvers: 0, fastestMs: null } }).line).toBe(
+      "No ranked solves yet.",
+    );
+    // A board saved before the ranked try doesn't count for a player; it is all a guest has.
+    expect(page({ saved }).kind).toBe("new");
+    expect(words({ guest: true, saved })).toEqual([
+      "playing",
+      null,
+      "In progress, 03:20.",
+      "Carry on",
+    ]);
+  });
+
+  test("a running attempt's clock goes on, on a later day too", () => {
+    const puzzle = { ...PUZZLE, attempt: { ...PLAYING, elapsedMs: 250_000 } };
+    expect(page({ puzzle, sinceMs: 2_000 })).toEqual({
+      kind: "playing",
+      band: null,
+      line: "Started. The clock is still running.",
+      button: { short: "Carry on", long: "Carry on from 04:12" },
+    });
+    expect(page({ puzzle, live: false }).kind).toBe("playing");
+  });
+
+  test("a finished attempt has its rank, or none after a hint", () => {
+    const attempt = { ...FINISHED, elapsedMs: 29_000, rank: 71 };
+    const puzzle = { ...PUZZLE, solvers: 495, attempt };
+    expect(page({ puzzle, live: false })).toEqual({
+      kind: "solved",
+      band: null,
+      line: "Solved in 00:29, 71st of 495.",
+      button: { short: "See it", long: "See your solve" },
+    });
+    expect(page({ puzzle: { ...puzzle, attempt: { ...attempt, rank: null } } }).line).toBe(
+      "Solved in 00:29, unranked.",
+    );
+  });
+
+  test("an earlier day's can still be played, unranked", () => {
+    const live = false;
+    expect(words({ live })).toEqual([
+      "missed",
+      null,
+      "Missed on the day. It no longer counts for rank or streak.",
+      "Play it",
+    ]);
+    expect(words({ live, saved })).toEqual(["playing", null, "In progress, 03:20.", "Carry on"]);
+    expect(words({ live, saved: done })).toEqual([
+      "late",
+      null,
+      "Solved later, in 05:10.",
+      "See it",
+    ]);
+  });
+
+  test("a guest's are never missed or late", () => {
+    const guest = { live: false, guest: true };
+    expect(words(guest)).toEqual(["missed", null, "Yours to play any time.", "Play it"]);
+    expect(words({ ...guest, saved: done })).toEqual([
+      "solved",
+      null,
+      "Solved in 05:10.",
+      "See it",
+    ]);
+  });
+
+  test("one that isn't there has no button", () => {
+    const puzzle = { ...PUZZLE, puzzleId: null };
+    expect(words({ puzzle })).toEqual(["missing", "Being made", "Not ready yet.", null]);
+    expect(words({ puzzle, live: false })[2]).toBe("This one isn't available.");
   });
 });
 

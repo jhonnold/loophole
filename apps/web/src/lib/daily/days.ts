@@ -86,6 +86,28 @@ export function dayHeading(day: string): string {
   return `${JP_WEEKDAYS[d.getUTCDay()]} · ${weekday} ${rest}`;
 }
 
+/** "Wednesday 30", or "Wed 30" when short, with the month if asked: "Wednesday 30 December". */
+export function weekdayDate(day: string, short: boolean, month = false): string {
+  const d = date(day);
+  const words = `${weekday(day, short)} ${d.getUTCDate()}`;
+  return month
+    ? `${words} ${d.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" })}`
+    : words;
+}
+
+/** "Thursday", or "Thu" when short. */
+export function weekday(day: string, short = false): string {
+  return date(day).toLocaleDateString("en-GB", {
+    weekday: short ? "short" : "long",
+    timeZone: "UTC",
+  });
+}
+
+/** The UTC day `n` days after `day`; before it when negative. */
+export function addDays(day: string, n: number): string {
+  return utcDay(date(day).getTime() + n * DAY_MS);
+}
+
 /** "25 Oct". */
 export function shortDay(day: string): string {
   return date(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });

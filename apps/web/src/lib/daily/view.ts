@@ -1,6 +1,6 @@
 import type { AuthState } from "../auth/auth.ts";
 import { formatClock } from "../game/timer.ts";
-import type { Attempt, Leaderboard, LeaderboardEntry } from "./api.ts";
+import type { Attempt, Leaderboard, LeaderboardEntry, WeekPuzzle } from "./api.ts";
 
 /**
  * What a daily puzzle's page shows:
@@ -74,6 +74,110 @@ export function standing(
   if (board.me !== null) return { rank: board.me.rank, text: `of ${board.total}` };
   if (board.total === 0) return { rank: null, text: "No ranked solves yet" };
   return { rank: null, text: `${board.total} solved${loggedIn ? ", not you yet" : ""}` };
+}
+
+/** A saved board, from this device or the account. */
+export interface SavedBoard {
+  readonly edges: string;
+  readonly elapsedMs: number;
+  readonly solved: boolean;
+}
+
+/**
+ * Where a daily puzzle stands for the player, as its page in the book and its mark on the day's
+ * tab show it:
+ * - `new`: today's, not opened yet, so its clues stay hidden.
+ * - `playing`: started, ranked or not.
+ * - `solved`: solved, with the red seal.
+ * - `late`: solved unranked after its day, with the grey seal.
+ * - `missed`: an earlier day's, never started.
+ * - `missing`: there is no puzzle (yet).
+ */
+export interface PageStatus {
+  readonly kind: "new" | "playing" | "solved" | "late" | "missed" | "missing";
+  /** The words on the band over a board that shows no clues; null when it shows them. */
+  readonly band: string | null;
+  readonly line: string;
+  /** The button's words on a phone and on a wide screen; null for no button. */
+  readonly button: { readonly short: string; readonly long: string } | null;
+}
+
+export interface PageInput {
+  readonly puzzle: Pick<WeekPuzzle, "puzzleId" | "solvers" | "fastestMs" | "attempt">;
+  /** The puzzle is today's. */
+  readonly live: boolean;
+  readonly guest: boolean;
+  readonly saved: SavedBoard | null;
+  /** How long ago the server measured the attempt, for a clock that still runs. */
+  readonly sinceMs?: number;
+}
+
+const button = (short: string, long = short) => ({ short, long });
+
+/** What a daily puzzle's page in the book says (Today artboards; the table in `34-layout-one.md`). */
+export function pageStatus({ puzzle, live, guest, saved, sinceMs = 0 }: PageInput): PageStatus {
+  const { attempt, solvers, fastestMs } = puzzle;
+  if (puzzle.puzzleId === null) {
+    // An earlier day's puzzle can be gone for good: taken down, or never made.
+    return live
+      ? { kind: "missing", band: "Being made", line: "Not ready yet.", button: null }
+      : { kind: "missing", band: "No puzzle", line: "This one isn't available.", button: null };
+  }
+  if (attempt?.status === "playing") {
+    return {
+      kind: "playing",
+      band: null,
+      line: "Started. The clock is still running.",
+      button: button("Carry on", `Carry on from ${formatClock(attempt.elapsedMs + sinceMs)}`),
+    };
+  }
+  if (attempt?.status === "finished") {
+    const place = attempt.rank === null ? "unranked" : `${ordinal(attempt.rank)} of ${solvers}`;
+    return {
+      kind: "solved",
+      band: null,
+      line: `Solved in ${formatClock(attempt.elapsedMs)}, ${place}.`,
+      button: button("See it", "See your solve"),
+    };
+  }
+  // A ranked try starts from an empty board, so what a player saved before it doesn't count.
+  if (live && (saved === null || !guest)) {
+    return {
+      kind: "new",
+      band: guest ? "Same for everyone" : "One ranked try",
+      line:
+        fastestMs === null
+          ? "No ranked solves yet."
+          : `${solvers} solved it. Fastest ${formatClock(fastestMs)}.`,
+      button: button("Open"),
+    };
+  }
+  if (saved === null) {
+    return {
+      kind: "missed",
+      band: null,
+      line: guest
+        ? "Yours to play any time."
+        : "Missed on the day. It no longer counts for rank or streak.",
+      button: button("Play it"),
+    };
+  }
+  const time = formatClock(saved.elapsedMs);
+  if (!saved.solved) {
+    return {
+      kind: "playing",
+      band: null,
+      line: `In progress, ${time}.`,
+      button: button("Carry on"),
+    };
+  }
+  // A guest's saves hold no date, so theirs are never called late.
+  return {
+    kind: guest ? "solved" : "late",
+    band: null,
+    line: guest ? `Solved in ${time}.` : `Solved later, in ${time}.`,
+    button: button("See it", "See your solve"),
+  };
 }
 
 /** A daily cover's status line (Home artboard). */

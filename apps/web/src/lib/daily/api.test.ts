@@ -32,6 +32,15 @@ const json = (status: number, body: unknown) =>
   });
 
 describe("createDailyApi", () => {
+  test("reads the week a day is in, or says why it can't", async () => {
+    const { api, sent } = apiFor((req) =>
+      req.url.includes("day=") ? json(404, { title: "Not found", status: 404 }) : json(200, SET),
+    );
+    expect((await api.week()).ok).toBe(true);
+    expect(await api.week("2027-01-01")).toMatchObject({ ok: false, status: 404 });
+    expect(sent.map((s) => s.url)).toEqual(["/api/daily/week", "/api/daily/week?day=2027-01-01"]);
+  });
+
   test("reads a day's puzzles, and null when the server can't be reached", async () => {
     const { api, sent } = apiFor(() => json(200, SET));
     expect(await api.day()).toEqual(SET);
