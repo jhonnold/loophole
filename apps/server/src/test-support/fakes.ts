@@ -1,4 +1,4 @@
-import type { Level, Puzzle } from "@loophole/core";
+import { type Level, type Puzzle, serializePuzzle } from "@loophole/core";
 import {
   type AttemptRecord,
   type DailyRecord,
@@ -65,6 +65,10 @@ export function sequentialIds(prefix = "id"): () => string {
   return () => `${prefix}-${++n}`;
 }
 
+/** When the library starts to list a puzzle, as the database computes it. */
+const listedAt = (r: PuzzleRecord) =>
+  r.releaseAt === null ? r.createdAt : r.releaseAt + 86_400_000;
+
 export class FakePuzzleRepository implements PuzzleRepository {
   readonly records = new Map<string, PuzzleRecord>();
 
@@ -77,13 +81,11 @@ export class FakePuzzleRepository implements PuzzleRepository {
   }
 
   /**
-   * Filters by kind, size, level and source like the SQL. It knows no users, dailies or progress:
+   * Filters by kind, size and level like the SQL. It knows no users, dailies or progress:
    * entries have no creator's name, day or progress, so every puzzle counts as not started.
    */
   listLibrary(query: LibraryQuery): LibraryPage {
     const bucket = query.size === undefined ? null : SIZE_BUCKETS[query.size];
-    const listedAt = (r: PuzzleRecord) =>
-      r.releaseAt === null ? r.createdAt : r.releaseAt + 86_400_000;
     const kinds = {
       daily: (r: PuzzleRecord) => r.releaseAt !== null,
       players: (r: PuzzleRecord) => r.origin === "submitted",
@@ -96,7 +98,6 @@ export class FakePuzzleRepository implements PuzzleRepository {
         const side = Math.max(r.puzzle.grid.width, r.puzzle.grid.height);
         return bucket === null || (side >= bucket.minSide && side <= bucket.maxSide);
       })
-      .filter((r) => query.source === undefined || puzzleSource(r) === query.source)
       .filter((_) => query.status === undefined || query.status === "not-started")
       .sort((a, b) => listedAt(b) - listedAt(a) || (a.id < b.id ? -1 : 1));
     const at = (level: Level) => anyLevel.filter((r) => r.level === level).length;
@@ -502,9 +503,10 @@ export class FakeProgressRepository implements ProgressRepository {
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .flatMap((record) => {
         const p = this.puzzles.get(record.puzzleId);
-        if (p?.status !== "published" || (p.releaseAt !== null && p.releaseAt > now)) return [];
-        const { width, height } = p.puzzle.grid;
-        return [{ record, width, height, source: puzzleSource(p), level: p.level, daily: null }];
+        if (p?.status !== "published" || listedAt(p) > now) return [];
+        const { width, height, clues } = serializePuzzle(p.puzzle);
+        const source = puzzleSource(p);
+        return [{ record, width, height, clues, source, level: p.level, daily: null }];
       });
     return { items: items.slice(page.offset, page.offset + page.limit), total: items.length };
   }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createPuzzle } from "@loophole/core";
+import { createPuzzle, NO_CLUE } from "@loophole/core";
 import type { ProgressRecord } from "../../domain.ts";
 import { testUser } from "../../test-support/fakes.ts";
 import { openDatabase } from "./database.ts";
@@ -81,11 +81,11 @@ describe("SqliteProgressRepository", () => {
     expect(ids(1, 1)).toEqual({ ids: ["p1"], total: 2 });
   });
 
-  test("listUnsolved says each puzzle's size, source, level and daily day, and skips puzzles players can't see", () => {
+  test("listUnsolved says each puzzle's size, clues, source, level and daily day, and skips those not in the library", () => {
     const { db, repo } = setup();
     const puzzles = new SqlitePuzzleRepository(db);
     const base = {
-      puzzle: createPuzzle(3, 2),
+      puzzle: createPuzzle(3, 2, [3, NO_CLUE, NO_CLUE, NO_CLUE, NO_CLUE, 0]),
       origin: "generated" as const,
       builtin: false,
       status: "published" as const,
@@ -108,24 +108,26 @@ describe("SqliteProgressRepository", () => {
     for (const puzzleId of ["small-7", "made", "daily-old", "daily-new", "pulled"]) {
       repo.put(record({ puzzleId, edges, updatedAt: ++at }));
     }
-    const page = repo.listUnsolved("u1", { offset: 0, limit: 10 }, 4000);
+    // A daily's day lasts 24 hours from its release.
+    const DAY = 86_400_000;
+    const page = repo.listUnsolved("u1", { offset: 0, limit: 10 }, 4000 + DAY);
+    const board = { width: 3, height: 2, clues: "3....0" };
     expect(page.total).toBe(3);
     expect(
       page.items.map(({ record, ...rest }) => ({ puzzleId: record.puzzleId, ...rest })),
     ).toEqual([
       {
         puzzleId: "daily-old",
-        width: 3,
-        height: 2,
+        ...board,
         source: "generated",
         level: "easy",
         daily: { day: "2026-11-28", size: 7 },
       },
-      { puzzleId: "made", width: 3, height: 2, source: "submitted", level: "hard", daily: null },
-      { puzzleId: "small-7", width: 3, height: 2, source: "builtin", level: "easy", daily: null },
+      { puzzleId: "made", ...board, source: "submitted", level: "hard", daily: null },
+      { puzzleId: "small-7", ...board, source: "builtin", level: "easy", daily: null },
     ]);
-    // Once today's daily is out, it is listed too.
-    expect(repo.listUnsolved("u1", { offset: 0, limit: 1 }, 5000)).toMatchObject({
+    // Once the newer daily's day is over too, it is listed.
+    expect(repo.listUnsolved("u1", { offset: 0, limit: 1 }, 5000 + DAY)).toMatchObject({
       total: 4,
       items: [{ record: { puzzleId: "daily-new" } }],
     });

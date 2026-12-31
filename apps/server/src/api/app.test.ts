@@ -172,7 +172,6 @@ describe("puzzles", () => {
       ["size=31%2B", "size"],
       ["size=4-6", "size"],
       ["level=expert", "level"],
-      ["source=mine", "source"],
       ["kind=builtin", "kind"],
       ["status=done", "status"],
     ]) {
@@ -181,7 +180,7 @@ describe("puzzles", () => {
     }
   });
 
-  test("GET /api/puzzles filters by size, level and source, and lists built-ins as their own source", async () => {
+  test("GET /api/puzzles filters by size and level, and names each puzzle's source", async () => {
     const { app, db, puzzles, clock } = setup();
     await puzzles.seedBuiltins(BUILTIN_PUZZLES);
     const wire = (w: number, h: number, level?: string) =>
@@ -199,34 +198,31 @@ describe("puzzles", () => {
       };
       return { ids: body.items.map((p) => p.id), total: body.total };
     };
-    expect(await list("source=builtin")).toEqual({
+    expect(await list("offset=1")).toEqual({
       ids: BUILTIN_PUZZLES.map((b) => b.id),
-      total: BUILTIN_PUZZLES.length,
+      total: BUILTIN_PUZZLES.length + 1,
     });
-    const builtin = (await (await app.request("/api/puzzles?source=builtin&limit=1")).json()) as {
+    const first = (await (await app.request("/api/puzzles?limit=2")).json()) as {
       items: unknown[];
     };
-    expect(builtin.items[0]).toMatchObject({
-      id: "tiny-5",
-      source: "builtin",
-      origin: "generated",
-    });
-    expect(await list("source=generated")).toEqual({ ids: ["easy-12"], total: 1 });
-    expect(await list("source=submitted")).toEqual({ ids: [], total: 0 });
+    expect(first.items).toMatchObject([
+      { id: "easy-12", source: "generated", origin: "generated" },
+      { id: "tiny-5", source: "builtin", origin: "generated" },
+    ]);
     expect(await list("size=8-15")).toEqual({ ids: ["easy-12", "medium-10"], total: 2 });
     expect(await list("size=31-100")).toEqual({ ids: ["huge-40", "giant-100"], total: 2 });
     expect(await list("size=8-15&level=easy")).toEqual({ ids: ["easy-12"], total: 1 });
     // Storing them again, as every start of the API does, changes nothing.
     expect(await puzzles.seedBuiltins(BUILTIN_PUZZLES)).toEqual([]);
-    expect((await list("source=builtin")).total).toBe(BUILTIN_PUZZLES.length);
+    expect((await list("")).total).toBe(BUILTIN_PUZZLES.length + 1);
     // Each built-in has its graded level, and a start puts it back on a database that stored them
     // all as hard, before they were graded.
-    const easy = { ids: ["large-20", "big-30", "huge-40", "giant-100"], total: 4 };
-    expect(await list("source=builtin&level=easy")).toEqual(easy);
+    const easy = { ids: ["easy-12", "large-20", "big-30", "huge-40", "giant-100"], total: 5 };
+    expect(await list("level=easy")).toEqual(easy);
     db.run("UPDATE puzzles SET level = 'hard' WHERE builtin = 1");
-    expect((await list("source=builtin&level=easy")).total).toBe(0);
+    expect((await list("level=easy")).ids).toEqual(["easy-12"]);
     expect(await puzzles.seedBuiltins(BUILTIN_PUZZLES)).toEqual([]);
-    expect(await list("source=builtin&level=easy")).toEqual(easy);
+    expect(await list("level=easy")).toEqual(easy);
   });
 
   test("GET /api/puzzles names each creator and, for a logged-in player, their progress", async () => {

@@ -137,9 +137,9 @@ export class ProgressManager {
   }
 
   /**
-   * One page of the user's unsolved records on puzzles players can see (as `PuzzleManager.get`
-   * decides), most recently saved first, with what a "continue" list shows about each puzzle, and
-   * how many there are in all.
+   * One page of the user's unsolved records on puzzles in the library, most recently saved first,
+   * with what a list of them shows about each puzzle, and how many there are in all. Today's dailies
+   * aren't in it: the week has them (`DailyWeekManager`).
    */
   listInProgress(userId: string, page: { offset: number; limit: number }): InProgressPage {
     return this.#deps.progress.listUnsolved(userId, page, this.#deps.clock.now());

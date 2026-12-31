@@ -198,17 +198,13 @@ describe("SqlitePuzzleRepository", () => {
     expect(library(repo).total).toBe(8);
   });
 
-  test("filters by level and by source: built-in, generated or player-made", () => {
+  test("filters by level, alone and with a kind", () => {
     const repo = new SqlitePuzzleRepository(openDatabase(":memory:"));
-    repo.insert({ ...record("builtin", 4), builtin: true });
     repo.insert({ ...record("easy", 3), level: "easy" });
     repo.insert({ ...record("made", 2), origin: "submitted" });
     repo.insert({ ...record("made-easy", 1), origin: "submitted", level: "easy" });
-    expect(library(repo, { source: "builtin" }).ids).toEqual(["builtin"]);
-    expect(library(repo, { source: "generated" }).ids).toEqual(["easy"]);
-    expect(library(repo, { source: "submitted" }).ids).toEqual(["made", "made-easy"]);
     expect(library(repo, { level: "easy" })).toEqual({ ids: ["easy", "made-easy"], total: 2 });
-    expect(library(repo, { level: "easy", source: "submitted" }).ids).toEqual(["made-easy"]);
+    expect(library(repo, { level: "easy", kind: "players" }).ids).toEqual(["made-easy"]);
     expect(library(repo, { level: "medium" })).toEqual({ ids: [], total: 0 });
   });
 

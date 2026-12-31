@@ -112,6 +112,8 @@ describe("saved progress routes", () => {
           puzzleId: "p1",
           width: 2,
           height: 2,
+          clues: "2222",
+          edges: ONE_LINE,
           source: "generated",
           level: "hard",
           daily: null,
