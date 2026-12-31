@@ -226,6 +226,19 @@ describe("rate limits", () => {
     expect((await logIn("hunter22", "203.0.113.2")).status).toBe(200);
   });
 
+  test("a made-up username doesn't use up another player's or address's logins", async () => {
+    const { send, addAccount } = setupAccounts();
+    addAccount("ann");
+    const logIn = (username: string, password: string, address: string) =>
+      send("POST", "/api/auth/login", { username, password }, { address });
+    for (const name of ["ann:203.0.113.5", "203.0.113.5", "203.0.113.5:ann"]) {
+      for (const address of ["198.51.100.1", "198.51.100.2", "198.51.100.3"]) {
+        for (let i = 0; i < 6; i++) await logIn(name, "nope-nope", address);
+      }
+    }
+    expect((await logIn("ann", "hunter22", "203.0.113.5")).status).toBe(200);
+  });
+
   /** A sign-up that is refused, so only the limit on attempts counts it. */
   const attempt = (send: ReturnType<typeof setupAccounts>["send"], forwarded: string) =>
     send(

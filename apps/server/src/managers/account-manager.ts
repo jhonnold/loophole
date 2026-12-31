@@ -168,11 +168,13 @@ export class AccountManager {
   async logIn(request: LogInRequest): Promise<{ user: UserRecord; session: NewSession }> {
     const { users, sessions, limiter } = this.#deps;
     const name = request.username.toLowerCase();
-    const ownAddress = `own:${name}:${request.address}`;
-    this.#limit(`login:${name}:${request.address}`, LOGIN_PER_ADDRESS);
+    const ownAddress = `own:${request.address}:${name}`;
+    // The name comes last and each count has its own prefix: a made-up name such as "ann:192.0.2.1"
+    // must not add to another count.
+    this.#limit(`login-here:${request.address}:${name}`, LOGIN_PER_ADDRESS);
     // Still "allowed" means that nobody has logged in to this account from here.
     if (limiter.peek(ownAddress, OWN_ADDRESS).allowed) {
-      this.#limit(`login:${name}`, LOGIN_PER_ACCOUNT);
+      this.#limit(`login-anywhere:${name}`, LOGIN_PER_ACCOUNT);
     }
     this.#deleteOldRequests();
     const user = users.getByUsername(request.username);
