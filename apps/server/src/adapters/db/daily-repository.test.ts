@@ -47,6 +47,14 @@ describe("SqliteDailyRepository", () => {
     expect(repo.listDay("2026-10-24")).toEqual([]);
   });
 
+  test("firstDay is the earliest day that has its puzzle", () => {
+    const repo = setup();
+    expect(repo.firstDay()).toBeNull();
+    repo.insert(row({ day: "2026-10-24" }));
+    repo.insert(row({ puzzleId: "j-1" }));
+    expect(repo.firstDay()).toBe("2026-10-25");
+  });
+
   test("retry moves to the next attempt only from the attempt named", () => {
     const repo = setup();
     repo.insert(row());

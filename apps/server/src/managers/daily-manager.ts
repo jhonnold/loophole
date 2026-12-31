@@ -69,6 +69,13 @@ export class DailyManager {
     return utcDay(this.#deps.clock.now());
   }
 
+  /** The first day that has a daily puzzle players can see; today when none has. */
+  firstDay(): string {
+    const today = this.today();
+    const first = this.#deps.dailies.firstDay();
+    return first === null || first > today ? today : first;
+  }
+
   /** The daily puzzles of `day` (today by default). Throws `DailyNotFoundError` for a day to come. */
   forDay(day = this.today()): DailySet {
     const { dailies, puzzles } = this.#deps;
