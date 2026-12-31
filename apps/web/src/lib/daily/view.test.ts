@@ -1,14 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import type { AuthState, User } from "../auth/auth.ts";
-import type { Attempt, LeaderboardEntry } from "./api.ts";
+import type { Attempt, Leaderboard, LeaderboardEntry } from "./api.ts";
 import {
   boardRows,
   coverStatus,
   dailyMode,
   dailyNote,
   nextDaily,
+  ordinal,
   rowName,
   shareText,
+  standing,
 } from "./view.ts";
 
 const USER: User = {
@@ -104,6 +106,38 @@ describe("leaderboard rows", () => {
   test("name the viewer You and everyone else by their username", () => {
     expect(rowName(entry(1))).toBe("tsuru");
     expect(rowName(entry(1, true, "kuroneko"))).toBe("You");
+  });
+
+  test("say where the player stands", () => {
+    const board = (total: number, me: LeaderboardEntry | null = null): Leaderboard => ({
+      area: 25,
+      level: "easy",
+      total,
+      entries: [],
+      me,
+    });
+    expect(standing(board(480, entry(214, true)), true)).toEqual({ rank: 214, text: "of 480" });
+    expect(standing(board(311), true)).toEqual({ rank: null, text: "311 solved, not you yet" });
+    expect(standing(board(311), false).text).toBe("311 solved");
+    expect(standing(board(0), true).text).toBe("No ranked solves yet");
+  });
+
+  test("ranks are ordinals", () => {
+    expect([1, 2, 3, 4, 10, 11, 12, 13, 21, 22, 103, 111, 213].map(ordinal)).toEqual([
+      "1st",
+      "2nd",
+      "3rd",
+      "4th",
+      "10th",
+      "11th",
+      "12th",
+      "13th",
+      "21st",
+      "22nd",
+      "103rd",
+      "111th",
+      "213th",
+    ]);
   });
 });
 

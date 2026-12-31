@@ -165,6 +165,7 @@
       {#if next !== null}
         <a class="cta" href={dailyPath(day, next.size)}>{next.verb} {sizeName(next.size)} · {next.size}×{next.size}{@render chevron()}</a>
       {/if}
+      <a class="all" href="/leaderboard">Leaderboards</a>
     {/if}
   </section>
 {/snippet}
