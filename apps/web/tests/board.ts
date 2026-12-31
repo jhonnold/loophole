@@ -91,6 +91,18 @@ export async function savedLines(page: Page, id: string): Promise<number> {
   return edges.split("").filter((ch) => ch === "1").length;
 }
 
+/** Saves a guest's board of puzzle `id` on this device before the page loads. */
+export async function seedProgress(
+  page: Page,
+  id: string,
+  board: { edges: string; elapsedMs: number; solved: boolean },
+): Promise<void> {
+  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
+    `loophole:progress:${id}`,
+    JSON.stringify({ v: 1, ...board }),
+  ] as const);
+}
+
 type TouchPoint = { x: number; y: number };
 
 /** A real touch drag through Chromium's input pipeline (Playwright's touchscreen only taps). */

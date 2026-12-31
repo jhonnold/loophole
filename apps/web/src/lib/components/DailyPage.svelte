@@ -1,9 +1,10 @@
 <script lang="ts">
-  import type { WeekPuzzle } from "../daily/api.ts";
+  import type { SavedBoard, WeekPuzzle } from "../daily/api.ts";
   import { addDays, countdown, dailyPath, weekday, weekdayDate } from "../daily/days.ts";
-  import type { PageStatus, SavedBoard } from "../daily/view.ts";
+  import type { PageStatus } from "../daily/view.ts";
   import { bookPath } from "../daily/week.ts";
   import DailyPuzzle from "./DailyPuzzle.svelte";
+  import PageTurn from "./PageTurn.svelte";
 
   interface Props {
     day: string;
@@ -30,11 +31,14 @@
 </script>
 
 {#snippet turn(to: string, forward: boolean)}
-  <a class="turn" href={bookPath(to, today)} data-sveltekit-replacestate data-sveltekit-keepfocus data-sveltekit-noscroll>
-    {#if forward}{to === today ? "Today" : weekdayDate(to, !wide)}{/if}
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={forward ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7"} /></svg>
-    {#if !forward}{weekdayDate(to, !wide)}{/if}
-  </a>
+  <PageTurn
+    href={bookPath(to, today)}
+    {forward}
+    words={to === today ? "Today" : weekdayDate(to, !wide)}
+    data-sveltekit-replacestate
+    data-sveltekit-keepfocus
+    data-sveltekit-noscroll
+  />
 {/snippet}
 
 <!-- A day in the book of dailies (Today artboards): its date and level, its puzzles, and the links
@@ -111,15 +115,6 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-  }
-
-  .turn {
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 15px;
-    font-weight: 700;
   }
 
   .next {

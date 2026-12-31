@@ -29,8 +29,7 @@ export function sizeName(size: number): string {
 
 /**
  * Pale cover tint per size class (design kit, Colour): Sakura, Kinari, Sora, Wakaba. The same in
- * both themes; text on covers is always ink. Other sizes (the puzzle library's) take the tint of
- * the class they fall in by their larger side: up to 7, 15, 20 and above (Puzzles artboard).
+ * both themes; text on covers is always ink.
  */
 export function coverTint(width: number): string {
   if (width <= 7) return "#F2C4CE";
@@ -42,20 +41,6 @@ export function coverTint(width: number): string {
 /** The UTC day that contains `ms`. */
 export function utcDay(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
-}
-
-/**
- * Whether Today should ask for today's daily set again (at most every 30 s): the server couldn't be
- * reached (`null`), this device's clock says the next day has started, or a size class isn't ready
- * yet (a slow or failed generation). `undefined` means the first answer hasn't come back.
- */
-export function dailyRefreshDue(
-  set: { nextAt: string; puzzles: readonly { puzzleId: string | null }[] } | null | undefined,
-  now: number,
-): boolean {
-  if (set === undefined) return false;
-  if (set === null) return true;
-  return now >= Date.parse(set.nextAt) || set.puzzles.some((p) => p.puzzleId === null);
 }
 
 /** "5h 12m" from an hour up, "12m 05s" below. */

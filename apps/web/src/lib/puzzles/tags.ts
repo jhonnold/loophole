@@ -125,6 +125,17 @@ export function spreadAt(page: number, wide: boolean, blank: boolean): Spread {
   return { first, count, offset, limit: from + count * PAGE_SQUARES - offset };
 }
 
+/** What is on the `i`-th page lying open, given the spread's puzzles: null is the blank square. */
+export function squaresOn<T>(
+  items: readonly T[],
+  { first }: Pick<Spread, "first">,
+  blank: boolean,
+  i: number,
+): (T | null)[] {
+  const places = blank && first === 0 ? [null, ...items] : items;
+  return places.slice(i * PAGE_SQUARES, (i + 1) * PAGE_SQUARES);
+}
+
 /** How many pages the book has. An empty one still has its first page. */
 export function pageCount(total: number, blank: boolean): number {
   return Math.max(1, Math.ceil((total + (blank ? 1 : 0)) / PAGE_SQUARES));

@@ -13,14 +13,14 @@
   import GuestImport from "$lib/components/GuestImport.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import StreakLine from "$lib/components/StreakLine.svelte";
-  import type { DailySummary, DailyWeek } from "$lib/daily/api.ts";
+  import type { DailySummary, DailyWeek, SavedBoard } from "$lib/daily/api.ts";
   import { type BoardSources, withBoards } from "$lib/daily/boards.ts";
-  import { dailyRefreshDue, weekday, weekdayDate } from "$lib/daily/days.ts";
+  import { weekday, weekdayDate } from "$lib/daily/days.ts";
   import { daily } from "$lib/daily/index.ts";
-  import { pageStatus, type SavedBoard } from "$lib/daily/view.ts";
-  import { bookPath, dayToOpen, hasPage, neighbours, tabLabel, todaysPuzzles } from "$lib/daily/week.ts";
+  import { pageStatus } from "$lib/daily/view.ts";
+  import { bookPath, dailyRefreshDue, dayToOpen, hasPage, neighbours, tabLabel } from "$lib/daily/week.ts";
   import { levelName, puzzleSource } from "$lib/puzzles/index.ts";
-  import { dropProgress, inProgress, localProgress, type ProgressPage } from "$lib/sync/index.ts";
+  import { dropProgress, inProgress, localBoard, type ProgressPage } from "$lib/sync/index.ts";
 
   /** How many unsolved puzzles lie on the desk; the rest are on Puzzles. */
   const DESK_PUZZLES = 7;
@@ -47,7 +47,7 @@
   let loadedAt = $state(0);
 
   const sources: BoardSources = {
-    local: localProgress,
+    local: localBoard,
     clues: async (id) => {
       const entry = await puzzleSource.get(id);
       return entry && serializePuzzle(entry.puzzle).clues;
@@ -89,7 +89,7 @@
   }
 
   async function refreshDesk() {
-    desk = await inProgress(0, DESK_PUZZLES);
+    desk = await inProgress(DESK_PUZZLES);
   }
 
   async function putAway(puzzleId: string) {
@@ -114,8 +114,7 @@
     // puzzles isn't ready yet.
     const tick = setInterval(() => {
       now = Date.now();
-      const set = week && { nextAt: week.nextAt, puzzles: todaysPuzzles(week) };
-      if (dailyRefreshDue(set, now) && now - askedAt >= 30_000) void load(asked);
+      if (dailyRefreshDue(week, now) && now - askedAt >= 30_000) void load(asked);
     }, 1000);
     return () => clearInterval(tick);
   });
@@ -184,8 +183,6 @@
     {/if}
   </div>
 {/snippet}
-{#snippet left()}{@render sheet(0)}{/snippet}
-{#snippet right()}{@render sheet(1)}{/snippet}
 
 <SiteHeader broad />
 
@@ -213,7 +210,7 @@
   <div aria-busy={loading}>
     <Book
       label="Book of dailies"
-      pages={wide.current ? [left, right] : [left]}
+      {sheet}
       {tabs}
       tabsLabel="Days this week"
       {open}

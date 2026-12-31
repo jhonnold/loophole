@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { FIXTURE_SOLUTIONS } from "../src/lib/test-support/solutions.ts";
-import { scrollsSideways } from "./board.ts";
+import { scrollsSideways, seedProgress } from "./board.ts";
 import { mockDailyApi } from "./daily-mocks.ts";
 import { mockLibraryApi } from "./library-mocks.ts";
 
@@ -105,18 +105,11 @@ test.describe("on a phone", () => {
   test("a guest has no status tags, and sees this device's boards", async ({ page }) => {
     await mockDailyApi(page);
     const queries = await mockLibraryApi(page);
-    await page.addInitScript(
-      ([key, value]) => localStorage.setItem(key, value),
-      [
-        "loophole:progress:small-7",
-        JSON.stringify({
-          v: 1,
-          edges: FIXTURE_SOLUTIONS["small-7"],
-          elapsedMs: 12_000,
-          solved: true,
-        }),
-      ],
-    );
+    await seedProgress(page, "small-7", {
+      edges: FIXTURE_SOLUTIONS["small-7"],
+      elapsedMs: 12_000,
+      solved: true,
+    });
     // What needs an account is left out of the request.
     await page.goto("/puzzles?kind=mine&status=solved&size=5-7&page=2");
     await expect(squares(page).filter({ hasText: "7×7" })).toContainText("7×7 Hard, solved");

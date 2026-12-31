@@ -1,6 +1,6 @@
 import type { AuthState } from "../auth/auth.ts";
 import { formatClock } from "../game/timer.ts";
-import type { Attempt, Leaderboard, LeaderboardEntry, WeekPuzzle } from "./api.ts";
+import type { Attempt, Leaderboard, LeaderboardEntry, SavedBoard, WeekPuzzle } from "./api.ts";
 
 /**
  * What a daily puzzle's page shows:
@@ -74,13 +74,6 @@ export function standing(
   if (board.me !== null) return { rank: board.me.rank, text: `of ${board.total}` };
   if (board.total === 0) return { rank: null, text: "No ranked solves yet" };
   return { rank: null, text: `${board.total} solved${loggedIn ? ", not you yet" : ""}` };
-}
-
-/** A saved board, from this device or the account. */
-export interface SavedBoard {
-  readonly edges: string;
-  readonly elapsedMs: number;
-  readonly solved: boolean;
 }
 
 /**

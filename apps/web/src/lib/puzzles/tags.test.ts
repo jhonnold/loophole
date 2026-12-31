@@ -6,6 +6,7 @@ import {
   guestChoice,
   pageCount,
   spreadAt,
+  squaresOn,
   tagsFor,
   toggleTag,
 } from "./tags.ts";
@@ -94,6 +95,14 @@ describe("pages", () => {
     expect(spreadAt(1, true, true)).toEqual({ first: 0, count: 2, offset: 0, limit: 11 });
     expect(spreadAt(3, true, true)).toEqual({ first: 2, count: 2, offset: 11, limit: 12 });
     expect(spreadAt(2, true, false)).toEqual({ first: 2, count: 2, offset: 12, limit: 12 });
+  });
+
+  test("the blank square takes the first place, so only the first page has a puzzle fewer", () => {
+    const items = Array.from({ length: 12 }, (_, n) => n);
+    expect(squaresOn(items.slice(0, 11), { first: 0 }, true, 0)).toEqual([null, 0, 1, 2, 3, 4]);
+    expect(squaresOn(items.slice(0, 11), { first: 0 }, true, 1)).toEqual([5, 6, 7, 8, 9, 10]);
+    expect(squaresOn(items, { first: 2 }, true, 1)).toEqual([6, 7, 8, 9, 10, 11]);
+    expect(squaresOn(items, { first: 0 }, false, 0)).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
   test("are counted with the blank square", () => {

@@ -238,10 +238,10 @@ export interface ProgressSync {
   /** Saves a guest's board into the account; the server keeps whichever board wins. */
   importGuest(puzzleId: string, saved: SavedBoard): Promise<ImportOutcome>;
   /**
-   * A page of the account's unsolved puzzles, most recent first, and how many there are in all;
+   * The account's `limit` most recent unsolved puzzles, and how many there are in all;
    * null when the server can't be reached.
    */
-  list(offset: number, limit: number): Promise<ProgressPage | null>;
+  list(limit: number): Promise<ProgressPage | null>;
   /** Stops timers; later saves stay on the device until this account syncs again. */
   close(): void;
 }
@@ -589,10 +589,10 @@ export function createProgressSync(deps: ProgressSyncDeps): ProgressSync {
       }
     },
 
-    async list(offset, limit) {
+    async list(limit) {
       try {
         const { data } = await client.GET("/api/users/{userId}/progress", {
-          params: { path: { userId }, query: { offset, limit } },
+          params: { path: { userId }, query: { limit } },
           signal: timeout(),
         });
         return data ?? null;

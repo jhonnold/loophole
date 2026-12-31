@@ -1,8 +1,7 @@
 import type { Schemas } from "@loophole/api-client";
-import { encodeEdges } from "@loophole/core";
 import { expect, type Page, test } from "@playwright/test";
 import { FIXTURE_SOLUTIONS } from "../src/lib/test-support/solutions.ts";
-import { scrollsSideways } from "./board.ts";
+import { scrollsSideways, seedProgress } from "./board.ts";
 import { attempt, DAILY_ID, inProgressList, mockDailyApi } from "./daily-mocks.ts";
 
 // Today: the book of dailies (PhoneToday, PhoneGuest and WideToday artboards; PRD FR-21, FR-22,
@@ -134,11 +133,11 @@ test.describe("on a phone", () => {
 
   test("a guest's board is this device's, on today's puzzle too", async ({ page }) => {
     await mockDailyApi(page, { day: { current: WEDNESDAY } });
-    const save = { v: 1, edges: encodeEdges(new Uint8Array(60)), elapsedMs: 65_000, solved: false };
-    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
-      `loophole:progress:${DAILY_ID}`,
-      JSON.stringify(save),
-    ] as const);
+    await seedProgress(page, DAILY_ID, {
+      edges: "0".repeat(60),
+      elapsedMs: 65_000,
+      solved: false,
+    });
     await page.goto("/");
     await expect(small(page)).toContainText("In progress, 01:05.");
     await expect(small(page).locator("svg text")).toHaveCount(1);

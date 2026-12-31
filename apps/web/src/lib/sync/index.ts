@@ -1,8 +1,8 @@
-import { createApiClient } from "@loophole/api-client";
-import type { Grid } from "@loophole/core";
+import { createApiClient, type Schemas } from "@loophole/api-client";
+import { createGrid, encodeEdges, type Grid } from "@loophole/core";
 import type { AuthState } from "../auth/auth.ts";
 import { auth } from "../auth/index.ts";
-import { browserStorage, createProgressStore, type Progress } from "../game/progress.ts";
+import { browserStorage, createProgressStore } from "../game/progress.ts";
 import { guestSaves, type ImportSummary, importGuestSaves } from "./guest.ts";
 import { openSaves as open, type PuzzleSaves, settled } from "./saves.ts";
 import {
@@ -77,21 +77,28 @@ export function openSaves(puzzleId: string, grid: Grid, onremote: RemoteListener
   return open({ account, guest }, puzzleId, grid, onremote);
 }
 
-/** The progress on this device for a puzzle list: the account's copy, or the guest's. */
-export async function localProgress(puzzleId: string, grid: Grid): Promise<Progress | null> {
+/** A puzzle's saved board on this device, for a list: the account's copy, or the guest's. */
+export async function localBoard(
+  puzzleId: string,
+  width: number,
+  height: number,
+): Promise<Schemas["SavedBoard"] | null> {
+  const grid = createGrid(width, height);
   const sync = await account();
-  return sync === null ? guest.load(puzzleId, grid) : sync.peek(puzzleId, grid);
+  const saved = sync === null ? guest.load(puzzleId, grid) : sync.peek(puzzleId, grid);
+  if (saved === null) return null;
+  return { edges: encodeEdges(saved.edges), elapsedMs: saved.elapsedMs, solved: saved.solved };
 }
 
 /**
- * A page of the logged-in account's unsolved puzzles from the server, most recent first, with how
- * many there are in all; null for a guest or when the server can't be reached.
+ * The logged-in account's `limit` most recent unsolved puzzles from the server, with how many there
+ * are in all; null for a guest or when the server can't be reached.
  */
-export async function inProgress(offset = 0, limit = 20): Promise<ProgressPage | null> {
-  return (await account())?.list(offset, limit) ?? null;
+export async function inProgress(limit: number): Promise<ProgressPage | null> {
+  return (await account())?.list(limit) ?? null;
 }
 
-/** Forgets a puzzle's saved board on this device and on the account ("×" in Continue). */
+/** Forgets a puzzle's saved board on this device and on the account (Put away on the desk). */
 export async function dropProgress(puzzleId: string): Promise<void> {
   (await account())?.clear(puzzleId);
 }
