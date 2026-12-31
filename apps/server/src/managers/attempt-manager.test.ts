@@ -268,13 +268,11 @@ describe("AttemptManager.summary (FR-24)", () => {
       false,
     ]);
     expect(today.week.at(-1)?.day).toBe("2026-10-25");
-    expect(today.attempts).toEqual([]);
     expect(today.bests).toEqual([]);
 
     await solveAt(clock, manager, "d25", T0);
     const both = manager.summary("u1");
     expect(both.streak).toBe(2);
-    expect(both.attempts.map((a) => a.attempt.puzzleId)).toEqual(["d25"]);
     expect(both.bests).toEqual([{ area: 4, level: "hard", timeMs: 60_000 }]);
 
     // Two days later without playing, the streak is gone.
@@ -286,6 +284,6 @@ describe("AttemptManager.summary (FR-24)", () => {
     const { clock, manager } = await setup();
     clock.time = T0;
     manager.start("u1", "d25");
-    expect(manager.summary("u1")).toMatchObject({ streak: 0, attempts: [{ rank: null }] });
+    expect(manager.summary("u1")).toMatchObject({ streak: 0, bests: [] });
   });
 });

@@ -81,7 +81,7 @@ const weekRoute = createRoute({
 const summaryRoute = createRoute({
   method: "get",
   path: "/api/users/{userId}/daily",
-  summary: "The logged-in player's streak, last week, today's attempts and best times",
+  summary: "The logged-in player's streak, last week and best times",
   security: [{ session: [] }],
   request: { params: UserParamSchema },
   responses: {
@@ -230,7 +230,6 @@ export function registerDailyRoutes(app: OpenAPIHono, deps: DailyRouteDeps): voi
         day: s.day,
         streak: s.streak,
         week: [...s.week],
-        attempts: s.attempts.map(toAttemptDto),
         bests: [...s.bests],
       },
       200,

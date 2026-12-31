@@ -14,7 +14,6 @@ import { accountDeps } from "../test-support/accounts.ts";
 import { dailyDeps } from "../test-support/daily.ts";
 import { noDailies, testUser } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
-import { sqliteProgress } from "../test-support/progress.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
 
 // The whole path in one process: the API queues a generation or a submission's check, the
@@ -59,7 +58,6 @@ function setup(verifyTimeoutMs = 10_000) {
       puzzles,
       jobs,
       ...dailyDeps(db, systemClock, puzzles),
-      progress: sqliteProgress(db, puzzles, systemClock),
       health: healthManager(db, systemClock),
       submissions,
       reports,

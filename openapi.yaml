@@ -148,6 +148,17 @@ components:
         may use and how many clues stay, easiest first. Hints use the puzzle's
         level. Submitted puzzles count as hard."
     PuzzleProgress:
+      allOf:
+        - $ref: "#/components/schemas/SavedBoard"
+        - type: object
+          properties:
+            late:
+              type: boolean
+              description: A daily puzzle solved with no finished ranked attempt.
+          required:
+            - late
+      description: The logged-in player's saved board, in short.
+    SavedBoard:
       type: object
       properties:
         solved:
@@ -159,14 +170,10 @@ components:
         edges:
           type: string
           description: Edge states (docs/FORMAT.md).
-        late:
-          type: boolean
-          description: A daily puzzle solved with no finished ranked attempt.
       required:
         - solved
         - elapsedMs
         - edges
-        - late
       description: The logged-in player's saved board, in short.
     Problem:
       type: object
@@ -984,10 +991,6 @@ components:
         edges:
           type: string
           description: Edge states (docs/FORMAT.md).
-        source:
-          $ref: "#/components/schemas/PuzzleSource"
-        level:
-          $ref: "#/components/schemas/Level"
         daily:
           type:
             - object
@@ -1021,8 +1024,6 @@ components:
         - height
         - clues
         - edges
-        - source
-        - level
         - daily
         - elapsedMs
         - assisted
@@ -1449,7 +1450,7 @@ components:
           description: The logged-in player's ranked attempt.
         progress:
           anyOf:
-            - $ref: "#/components/schemas/PuzzleProgress"
+            - $ref: "#/components/schemas/SavedBoard"
             - type: "null"
           description: The logged-in player's saved board; for today's puzzle only with an
             attempt.
@@ -1552,11 +1553,6 @@ components:
               - day
               - finished
           description: The last seven days, oldest first.
-        attempts:
-          type: array
-          items:
-            $ref: "#/components/schemas/Attempt"
-          description: Today's attempts.
         bests:
           type: array
           items:
@@ -1579,7 +1575,6 @@ components:
         - day
         - streak
         - week
-        - attempts
         - bests
     AttemptResult:
       type: object
@@ -3194,7 +3189,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
   /api/users/{userId}/daily:
     get:
-      summary: The logged-in player's streak, last week, today's attempts and best times
+      summary: The logged-in player's streak, last week and best times
       security:
         - session: []
       parameters:

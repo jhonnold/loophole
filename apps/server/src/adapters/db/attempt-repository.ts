@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import type { Level } from "@loophole/core";
-import type { AttemptRecord, LeaderboardSlice } from "../../domain.ts";
+import type { AttemptRecord, LeaderboardSlice, PuzzleStats } from "../../domain.ts";
 import type { AttemptRepository } from "../../ports.ts";
 
 // A type alias, not an interface, so it satisfies bun:sqlite's binding type.
@@ -46,9 +46,10 @@ export class SqliteAttemptRepository implements AttemptRepository {
   readonly #insert;
   readonly #markAssisted;
   readonly #finish;
-  readonly #listForDay;
   readonly #finishedDays;
   readonly #bests;
+  readonly #puzzleStats;
+  readonly #rank;
   readonly #puzzleBoard;
   readonly #bucketBoard;
 
@@ -70,15 +71,24 @@ export class SqliteAttemptRepository implements AttemptRepository {
       `UPDATE attempts SET finished_at = $at, time_ms = $time, ranked = $ranked
        WHERE user_id = $user AND puzzle_id = $puzzle AND finished_at IS NULL`,
     );
-    this.#listForDay = db.query<AttemptRow, { user: string; day: string }>(
-      `SELECT ${COLUMNS} FROM attempts WHERE user_id = $user AND day = $day ORDER BY area`,
-    );
     this.#finishedDays = db.query<{ day: string }, { user: string }>(
       "SELECT DISTINCT day FROM attempts WHERE user_id = $user AND finished_at IS NOT NULL",
     );
     this.#bests = db.query<{ area: number; level: Level; time_ms: number }, { user: string }>(
       `SELECT area, level, MIN(time_ms) AS time_ms FROM attempts
        WHERE user_id = $user AND ranked = 1 GROUP BY area, level ORDER BY area, level`,
+    );
+    this.#puzzleStats = db.query<PuzzleStats, { puzzle: string }>(
+      "SELECT count(*) AS solvers, min(time_ms) AS fastestMs FROM attempts WHERE puzzle_id = $puzzle AND ranked = 1",
+    );
+    // The order of `#puzzleBoard`, without ranking the whole board. The first comparison of times
+    // looks redundant, but it is the one that the index can use.
+    this.#rank = db.query<{ rank: number }, { user: string; puzzle: string }>(
+      `SELECT 1 + count(*) AS rank
+       FROM attempts me JOIN attempts a ON a.puzzle_id = me.puzzle_id AND a.ranked = 1
+        AND a.time_ms <= me.time_ms
+        AND (a.time_ms, a.finished_at, a.user_id) < (me.time_ms, me.finished_at, me.user_id)
+       WHERE me.user_id = $user AND me.puzzle_id = $puzzle`,
     );
     this.#puzzleBoard = db.query<
       BoardRow,
@@ -148,10 +158,6 @@ export class SqliteAttemptRepository implements AttemptRepository {
     return changes === 1;
   }
 
-  listForDay(userId: string, day: string): AttemptRecord[] {
-    return this.#listForDay.all({ user: userId, day }).map(fromRow);
-  }
-
   finishedDays(userId: string): string[] {
     return this.#finishedDays.all({ user: userId }).map((r) => r.day);
   }
@@ -160,6 +166,14 @@ export class SqliteAttemptRepository implements AttemptRepository {
     return this.#bests
       .all({ user: userId })
       .map((r) => ({ area: r.area, level: r.level, timeMs: r.time_ms }));
+  }
+
+  puzzleStats(puzzleId: string): PuzzleStats {
+    return this.#puzzleStats.get({ puzzle: puzzleId }) ?? { solvers: 0, fastestMs: null };
+  }
+
+  rank(userId: string, puzzleId: string): number {
+    return this.#rank.get({ user: userId, puzzle: puzzleId })?.rank ?? 1;
   }
 
   puzzleBoard(puzzleId: string, viewerId: string | null, limit: number): LeaderboardSlice {

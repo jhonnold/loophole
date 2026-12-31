@@ -129,14 +129,12 @@ export function registerProgressRoutes(app: OpenAPIHono, deps: ProgressRouteDeps
     const page = progress.listInProgress(user.id, c.req.valid("query"));
     return c.json(
       {
-        items: page.items.map(({ record, width, height, clues, source, level, daily }) => ({
+        items: page.items.map(({ record, width, height, clues, daily }) => ({
           puzzleId: record.puzzleId,
           width,
           height,
           clues,
           edges: record.edges,
-          source,
-          level,
           daily,
           elapsedMs: record.elapsedMs,
           assisted: record.assisted,

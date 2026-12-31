@@ -69,7 +69,7 @@ describe("DailyWeekManager (FR-22)", () => {
     expect(small("25", "ann")).toMatchObject({
       clues: "2222",
       attempt: { attempt: { finishedAt: null }, rank: null },
-      progress: { edges: ONE_LINE, elapsedMs: 4200, solved: false, late: false },
+      progress: { edges: ONE_LINE, elapsedMs: 4200, solved: false },
     });
     // Everyone else still sees it closed, until its day is over.
     expect(small("25", "bob")?.clues).toBeNull();
@@ -78,7 +78,7 @@ describe("DailyWeekManager (FR-22)", () => {
     expect(small("25")?.clues).toBe("2222");
   });
 
-  test("counts the ranked solves, and marks a board solved without one as late", async () => {
+  test("counts the ranked solves, and shows a board solved without one", async () => {
     const { save, solve, small } = await setup();
     await solve("bob", 60_000);
     await solve("ann", 90_000);
@@ -88,13 +88,13 @@ describe("DailyWeekManager (FR-22)", () => {
       solvers: 2,
       fastestMs: 60_000,
       attempt: { rank: 2, elapsedMs: 90_000 },
-      progress: { solved: true, late: false },
+      progress: { solved: true },
     });
     expect(small("24", "ann")).toMatchObject({
       solvers: 0,
       fastestMs: null,
       attempt: null,
-      progress: { solved: true, late: true },
+      progress: { solved: true },
     });
   });
 

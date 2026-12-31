@@ -86,21 +86,18 @@ export class DailyWeekManager {
     if (puzzleId === null || puzzle === null) {
       return { solvers: 0, fastestMs: null, clues: null, attempt: null, progress: null };
     }
-    const board = leaderboards.forPuzzle(puzzleId, null, 1);
     const attempt = viewerId === null ? null : attempts.get(viewerId, puzzleId);
     // The clock starts with the clues, so today's stay back until the player starts it.
     const open = !live || attempt !== null;
     const saved = viewerId === null || !open ? null : progress.get(viewerId, puzzleId);
     return {
-      solvers: board.total,
-      fastestMs: board.entries[0]?.timeMs ?? null,
+      ...leaderboards.stats(puzzleId),
       clues: open ? serializePuzzle(puzzle.puzzle).clues : null,
       attempt,
       progress: saved && {
         solved: saved.solved,
         elapsedMs: saved.elapsedMs,
         edges: saved.edges,
-        late: saved.solved && !attempt?.attempt.finishedAt,
       },
     };
   }

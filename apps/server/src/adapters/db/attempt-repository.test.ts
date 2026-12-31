@@ -84,12 +84,11 @@ describe("SqliteAttemptRepository", () => {
     expect(repo.get("u1", "p2")?.assisted).toBe(false);
   });
 
-  test("lists a day's attempts, the days with a finished attempt and the best ranked times", () => {
+  test("lists the days with a finished attempt and the best ranked times", () => {
     const { repo } = setup();
     repo.insert(solved("u1", 9000, { puzzleId: "p1", day: "2026-10-24" }));
     repo.insert(solved("u1", 7000, { puzzleId: "p2", day: "2026-10-25" }));
     repo.insert(attempt({ puzzleId: "p3", day: "2026-10-26", area: 100 }));
-    expect(repo.listForDay("u1", "2026-10-25").map((a) => a.puzzleId)).toEqual(["p2"]);
     expect(repo.finishedDays("u1").sort()).toEqual(["2026-10-24", "2026-10-25"]);
     expect(repo.bests("u1")).toEqual([{ area: 49, level: "hard", timeMs: 7000 }]);
     expect(repo.bests("u2")).toEqual([]);
@@ -113,6 +112,21 @@ describe("SqliteAttemptRepository", () => {
       ],
     });
     expect(repo.puzzleBoard("p2", "u1", 10)).toEqual({ total: 0, entries: [] });
+  });
+
+  test("a puzzle's stats and a player's rank agree with its board, ties included", () => {
+    const { repo } = setup();
+    repo.insert(solved("u1", 4000, { finishedAt: 9000 }));
+    repo.insert(solved("u2", 4000, { finishedAt: 9000 }));
+    repo.insert(solved("u3", 4000, { finishedAt: 8000 }));
+    repo.insert(solved("u4", 5000, { finishedAt: 7000 }));
+    repo.insert(solved("u5", 1000, { ranked: false }));
+    repo.insert(solved("u6", 3000, { puzzleId: "p2" }));
+    const { entries } = repo.puzzleBoard("p1", null, 10);
+    expect(entries.map((e) => e.userId)).toEqual(["u3", "u1", "u2", "u4"]);
+    expect(entries.map((e) => repo.rank(e.userId, "p1"))).toEqual([1, 2, 3, 4]);
+    expect(repo.puzzleStats("p1")).toEqual({ solvers: 4, fastestMs: 4000 });
+    expect(repo.puzzleStats("p3")).toEqual({ solvers: 0, fastestMs: null });
   });
 
   test("a slice holds the top rows and the viewer's neighbours, even outside the top", () => {

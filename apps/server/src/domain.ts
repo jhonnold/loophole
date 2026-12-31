@@ -52,24 +52,31 @@ export interface LibraryQuery {
   readonly limit: number;
 }
 
-/** A player's standing on a puzzle, as the library shows it. */
+/** The day and size class of a daily puzzle. */
+export interface DailyKey {
+  readonly day: string;
+  readonly size: number;
+}
+
+/** A player's saved board on a puzzle, in short. */
 export interface PlayProgress {
   readonly solved: boolean;
   readonly elapsedMs: number;
   /** The saved board, in the wire format's edge-state encoding. */
   readonly edges: string;
-  /** A daily solved without finishing a ranked attempt: after its day, or unranked. */
-  readonly late: boolean;
 }
 
 export interface LibraryEntry {
   readonly record: PuzzleRecord;
   /** The creator's username; null without a creator, such as one who deleted their account. */
   readonly creatorName: string | null;
-  /** The day and size class of a daily puzzle; null for any other. */
-  readonly daily: { readonly day: string; readonly size: number } | null;
-  /** The viewer's saved progress; null for a guest or when they have none. */
-  readonly progress: PlayProgress | null;
+  /** Null when it isn't a daily puzzle. */
+  readonly daily: DailyKey | null;
+  /**
+   * The viewer's saved progress; null for a guest or when they have none. `late` is a daily solved
+   * without finishing a ranked attempt: after its day, or unranked.
+   */
+  readonly progress: (PlayProgress & { readonly late: boolean }) | null;
 }
 
 /** One page of the library, and how many puzzles match in all. */
@@ -256,10 +263,8 @@ export interface InProgressEntry {
   readonly height: number;
   /** The clue string (docs/FORMAT.md). */
   readonly clues: string;
-  readonly source: PuzzleSource;
-  readonly level: Level;
-  /** The day and size class when the puzzle is a daily puzzle; null otherwise. */
-  readonly daily: { readonly day: string; readonly size: number } | null;
+  /** Null when it isn't a daily puzzle. */
+  readonly daily: DailyKey | null;
 }
 
 /** One page of a player's unsolved boards, and how many there are in all. */
@@ -392,6 +397,12 @@ export interface LeaderboardEntry {
   /** The player's username. */
   readonly name: string;
   readonly timeMs: number;
+}
+
+/** How many ranked solves a puzzle has, and the fastest one's time. */
+export interface PuzzleStats {
+  readonly solvers: number;
+  readonly fastestMs: number | null;
 }
 
 /** A slice of a leaderboard: the top rows, and the viewer's row with its neighbours. */

@@ -11,8 +11,8 @@ import {
   type LibraryQuery,
   type ProgressRecord,
   type PuzzleRecord,
+  type PuzzleStats,
   type PuzzleStatus,
-  puzzleSource,
   type ReportRecord,
   type ResetTokenRecord,
   type SessionRecord,
@@ -505,8 +505,7 @@ export class FakeProgressRepository implements ProgressRepository {
         const p = this.puzzles.get(record.puzzleId);
         if (p?.status !== "published" || listedAt(p) > now) return [];
         const { width, height, clues } = serializePuzzle(p.puzzle);
-        const source = puzzleSource(p);
-        return [{ record, width, height, clues, source, level: p.level, daily: null }];
+        return [{ record, width, height, clues, daily: null }];
       });
     return { items: items.slice(page.offset, page.offset + page.limit), total: items.length };
   }
@@ -596,10 +595,6 @@ export class FakeAttemptRepository implements AttemptRepository {
     return true;
   }
 
-  listForDay(userId: string, day: string): AttemptRecord[] {
-    return this.#all().filter((a) => a.userId === userId && a.day === day);
-  }
-
   finishedDays(userId: string): string[] {
     const days = this.#all().filter((a) => a.userId === userId && a.finishedAt !== null);
     return [...new Set(days.map((a) => a.day))];
@@ -615,6 +610,16 @@ export class FakeAttemptRepository implements AttemptRepository {
       }
     }
     return [...best.values()];
+  }
+
+  puzzleStats(puzzleId: string): PuzzleStats {
+    const { total, entries } = this.puzzleBoard(puzzleId, null, 1);
+    return { solvers: total, fastestMs: entries[0]?.timeMs ?? null };
+  }
+
+  rank(userId: string, puzzleId: string): number {
+    const { entries } = this.puzzleBoard(puzzleId, userId, 0);
+    return entries.find((e) => e.userId === userId)?.rank ?? 1;
   }
 
   puzzleBoard(puzzleId: string, viewerId: string | null, limit: number): LeaderboardSlice {

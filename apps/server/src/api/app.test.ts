@@ -21,7 +21,6 @@ import { dailyDeps, storeDaily } from "../test-support/daily.ts";
 import { FakeClock, sequentialIds, testUser } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
 import { expectProblem } from "../test-support/http.ts";
-import { sqliteProgress } from "../test-support/progress.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
 import { createApp } from "./app.ts";
 import { SESSION_COOKIE } from "./session-cookie.ts";
@@ -52,7 +51,6 @@ function setup(options: { webDir?: string; maxQueued?: number; maxPending?: numb
     jobs,
     ...accounts,
     ...daily,
-    progress: sqliteProgress(db, puzzles, clock),
     health: healthManager(db, clock),
     ...submissionDeps(db, clock, puzzles, jobs),
     webDir: options.webDir,
