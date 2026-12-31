@@ -7,10 +7,10 @@ import {
   dailyRefreshDue,
   dailySubtitle,
   dayHeading,
-  leaderboardPath,
   msToNextDay,
   shortDay,
   sizeName,
+  standingsPath,
   utcDay,
   weekdayLetter,
 } from "./days.ts";
@@ -65,10 +65,10 @@ describe("daily names and dates", () => {
     expect(dailyPath("2026-10-25", 7)).toBe("/daily/2026-10-25/7");
   });
 
-  test("leaderboards link to today's board, or to all time at a level", () => {
-    expect(leaderboardPath(5)).toBe("/leaderboard?size=5");
-    expect(leaderboardPath(10, "today", "hard")).toBe("/leaderboard?size=10");
-    expect(leaderboardPath(10, "all")).toBe("/leaderboard?size=10&scope=all");
-    expect(leaderboardPath(10, "all", "easy")).toBe("/leaderboard?size=10&scope=all&level=easy");
+  test("standings link to today's boards, or to all time at a level", () => {
+    expect(standingsPath(5)).toBe("/standings?size=5");
+    expect(standingsPath(10, "today", "hard")).toBe("/standings?size=10");
+    expect(standingsPath(10, "all")).toBe("/standings?size=10&scope=all");
+    expect(standingsPath(10, "all", "easy")).toBe("/standings?size=10&scope=all&level=easy");
   });
 });

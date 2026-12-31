@@ -91,7 +91,7 @@ Priority: **P0** = required for launch, **P1** = soon after.
 
 ### 7.6 Daily puzzle and leaderboards
 - FR-22 (P0). A 5×5 and a 10×10 daily puzzle, the same for everyone, switching at 00:00 UTC (sizes and levels updated 2026-12-30). The UTC weekday sets the level of both: Monday and Tuesday easy, Wednesday to Friday medium, Saturday and Sunday hard. A daily can't be solved with an easier level's techniques alone. Home shows today's puzzles as covers with a button that resumes the first one in progress or starts the first one not solved, a logged-in player's newest unsolved puzzles (Continue, each with × to drop it, and every one of them on an In progress page; FR-21), a new practice puzzle (FR-7), and links to the puzzle library (FR-32) and the techniques (FR-31); a guest gets an invitation to sign up and to the techniques instead of Continue (updated 2026-12-02).
-- FR-23 (P0). Leaderboards are bucketed by area (W×H, so 10×15 and 5×30 share a bucket) and level. Rank is by solve time. Hint-assisted solves are excluded.
+- FR-23 (P0). Leaderboards are bucketed by area (W×H, so 10×15 and 5×30 share a bucket) and level. Rank is by solve time. Hint-assisted solves are excluded. The Standings page shows both daily sizes at once (a tab each on phones), for today or for all time at a level, and says where the player stands on each; it is reached from Today, not from the menu (updated 2026-12-31).
 - FR-24 (P1). Streaks and personal bests.
 - FR-25 (P0). For ranked puzzles the server does not send the solution; it validates a submitted solution and sanity-checks timing.
 

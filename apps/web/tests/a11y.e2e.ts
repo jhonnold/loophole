@@ -139,10 +139,10 @@ const SCREENS: Screen[] = [
     mock: (p) =>
       mockDailyApi(p, { user: true, attempt: FINISHED, progress: FIXTURE_SOLUTIONS["tiny-5"] }),
   },
-  { name: "leaderboard", path: "/leaderboard", mock: (p) => mockDailyApi(p, { user: true }) },
+  { name: "standings", path: "/standings", mock: (p) => mockDailyApi(p, { user: true }) },
   {
-    name: "leaderboard, all time",
-    path: "/leaderboard?scope=all",
+    name: "standings, all time",
+    path: "/standings?scope=all",
     mock: (p) => mockDailyApi(p, { user: true }),
   },
   { name: "account", path: "/account", mock: (p) => mockDailyApi(p, { user: true }) },

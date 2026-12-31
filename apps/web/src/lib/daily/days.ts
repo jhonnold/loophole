@@ -101,14 +101,14 @@ export function dailyPath(day: string, size: number): string {
   return `/daily/${day}/${size}`;
 }
 
-/** The leaderboard of a size: today's, or of all time at `level` (null for today's level). */
-export function leaderboardPath(
+/** Standings open at a size: today's, or of all time at `level` (null for today's level). */
+export function standingsPath(
   size: number,
   scope: "today" | "all" = "today",
   level: Level | null = null,
 ): string {
   const all = level === null ? "&scope=all" : `&scope=all&level=${level}`;
-  return `/leaderboard?size=${size}${scope === "all" ? all : ""}`;
+  return `/standings?size=${size}${scope === "all" ? all : ""}`;
 }
 
 /** The second header line of a daily: "Daily · 25 Oct · 今日の問題" on its day. */
