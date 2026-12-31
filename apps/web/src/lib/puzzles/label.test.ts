@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Schemas } from "@loophole/api-client";
-import { libraryStatus, progressLabel, puzzleHref, sourceLine } from "./label.ts";
+import { libraryStatus, progressLabel, puzzleHref, sourceLine, squareLine } from "./label.ts";
 
 const saved = (changes: Partial<Schemas["ProgressSummary"]> = {}): Schemas["ProgressSummary"] => ({
   puzzleId: "p1",
@@ -69,6 +69,19 @@ test("sourceLine names where a library puzzle comes from (Puzzles artboard)", ()
   );
   const daily = { day: "2026-11-29", size: 5 };
   expect(sourceLine(entry({ source: "generated", daily }))).toBe("Daily · 29 Nov");
+});
+
+test("squareLine says who made a puzzle, and the time while it is in progress", () => {
+  const playing = { solved: false, elapsedMs: 750_000 };
+  const made = entry({ creatorName: "tsuru" });
+  expect(squareLine(made, null, "ann")).toBe("by tsuru");
+  expect(squareLine(made, playing, "tsuru")).toBe("by you, 12:30");
+  expect(squareLine(entry({ creatorName: null }), null, null)).toBe("Anonymous");
+  const plain = entry({ source: "generated", creatorName: null });
+  expect(squareLine(plain, null, null)).toBe("");
+  expect(squareLine(plain, playing, null)).toBe("12:30");
+  const daily = { ...plain, daily: { day: "2026-12-29", size: 5 } };
+  expect(squareLine(daily, { solved: true, elapsedMs: 29_000 }, null)).toBe("Daily, 29 Dec");
 });
 
 test("libraryStatus: solved, in progress, or new, with big boards flagged", () => {

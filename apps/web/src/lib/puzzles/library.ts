@@ -1,14 +1,13 @@
 import type { ApiClient, Schemas } from "@loophole/api-client";
 import type { Level } from "@loophole/core";
+import type { SizeRange, Status } from "./tags.ts";
 
 // The puzzle library (Puzzles artboard): its filters, how they live in the page's URL, and pages
 // of puzzles from `GET /api/puzzles`.
 
 export type LibraryEntry = Schemas["PuzzleSummary"];
 
-export type SizeRange = "5-7" | "8-15" | "16-30" | "31-100";
 export type Source = Schemas["PuzzleSource"];
-export type Status = "not-started" | "in-progress" | "solved";
 
 /** The filters a player has picked; one left out is "Any". */
 export interface Filters {
