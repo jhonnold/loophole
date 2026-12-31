@@ -3,7 +3,7 @@ name: loophole
 
 services:
   garage:
-    image: dxflrs/garage:v2.5.0
+    image: dxflrs/garage:v2.6.0
     restart: unless-stopped
     ports:
       - "127.0.0.1:3900:3900" # S3 API
