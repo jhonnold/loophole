@@ -47,4 +47,5 @@ The minor ones that stay open are in DECISIONS.
 | Uploads that never finish | 3,290 at once from six addresses: the API peaked at 301 MB and kept answering |
 | CrowdSec | A quick player with 5 wrong passwords and 48 puzzles in a row isn't banned. A scanner is, after 11 missing pages, and so was the AWS host after three admin paths |
 | Browser | A guest's visit to every page, a hint and a sign-up on the public name, with no error but the expected refusal to log in |
+| Player | An approved account on the public name: a photo of a 7×7 read with 49 of 49 cells right in 2.6 s, today's 5×5 ranked, a reset link that names the public site and ends the old session, and the account deleted with its times |
 | Rollback | One version back and forward again, with a request a second from AWS: all 150 answered |
