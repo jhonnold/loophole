@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { createPuzzle } from "@loophole/core";
 import type { AttemptRecord } from "../../domain.ts";
+import { testUser } from "../../test-support/fakes.ts";
 import { SqliteAttemptRepository } from "./attempt-repository.ts";
 import { openDatabase } from "./database.ts";
-import { SqliteDisplayNameRepository } from "./display-name-repository.ts";
 import { SqlitePuzzleRepository } from "./puzzle-repository.ts";
 import { SqliteUserRepository } from "./user-repository.ts";
 
@@ -13,15 +13,7 @@ function setup() {
   const db = openDatabase(":memory:");
   const users = new SqliteUserRepository(db);
   for (const id of USERS) {
-    users.insert({
-      id,
-      email: `${id}@example.com`,
-      passwordHash: "h",
-      hasPassword: true,
-      emailVerifiedAt: 1,
-      isAdmin: false,
-      createdAt: 0,
-    });
+    users.insert(testUser(id));
   }
   const puzzles = new SqlitePuzzleRepository(db);
   for (const id of ["p1", "p2", "p3"]) {
@@ -42,7 +34,6 @@ function setup() {
   return {
     db,
     users,
-    names: new SqliteDisplayNameRepository(db),
     repo: new SqliteAttemptRepository(db),
   };
 }
@@ -105,21 +96,20 @@ describe("SqliteAttemptRepository", () => {
   });
 
   test("a puzzle's board ranks ranked solves by time, then by who finished first (FR-23)", () => {
-    const { repo, names } = setup();
+    const { repo } = setup();
     repo.insert(solved("u1", 5000));
     repo.insert(solved("u2", 3000));
     repo.insert(solved("u3", 4000, { finishedAt: 9000 }));
     repo.insert(solved("u4", 4000, { finishedAt: 8000 }));
     repo.insert(solved("u5", 1000, { ranked: false, assisted: true }));
     repo.insert(attempt({ userId: "u6" }));
-    names.set("u2", "tsuru", 0);
     expect(repo.puzzleBoard("p1", null, 10)).toEqual({
       total: 4,
       entries: [
-        { rank: 1, userId: "u2", name: "tsuru", timeMs: 3000 },
-        { rank: 2, userId: "u4", name: null, timeMs: 4000 },
-        { rank: 3, userId: "u3", name: null, timeMs: 4000 },
-        { rank: 4, userId: "u1", name: null, timeMs: 5000 },
+        { rank: 1, userId: "u2", name: "player-u2", timeMs: 3000 },
+        { rank: 2, userId: "u4", name: "player-u4", timeMs: 4000 },
+        { rank: 3, userId: "u3", name: "player-u3", timeMs: 4000 },
+        { rank: 4, userId: "u1", name: "player-u1", timeMs: 5000 },
       ],
     });
     expect(repo.puzzleBoard("p2", "u1", 10)).toEqual({ total: 0, entries: [] });
@@ -149,8 +139,8 @@ describe("SqliteAttemptRepository", () => {
     expect(repo.bucketBoard(49, "hard", "u2", 10)).toEqual({
       total: 2,
       entries: [
-        { rank: 1, userId: "u1", name: null, timeMs: 2000 },
-        { rank: 2, userId: "u2", name: null, timeMs: 3000 },
+        { rank: 1, userId: "u1", name: "player-u1", timeMs: 2000 },
+        { rank: 2, userId: "u2", name: "player-u2", timeMs: 3000 },
       ],
     });
     expect(repo.bucketBoard(49, "easy", null, 10).total).toBe(0);

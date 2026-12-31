@@ -49,16 +49,13 @@ describe("submissions client", () => {
 
   test("a refusal comes back with the server's explanation", async () => {
     const { client } = clientFor([
-      [
-        403,
-        { title: "Email not confirmed", detail: "Confirm your email address first.", status: 403 },
-      ],
+      [400, { title: "Invalid size", detail: "At most 100 cells a side.", status: 400 }],
       [429, { title: "Too many requests", status: 429 }],
     ]);
     const s = createSubmissions(client);
     expect(await s.submit(createPuzzle(1, 1))).toEqual({
       ok: false,
-      message: "Confirm your email address first.",
+      message: "At most 100 cells a side.",
     });
     expect((await s.submit(createPuzzle(1, 1))).ok).toBe(false);
   });

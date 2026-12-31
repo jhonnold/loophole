@@ -1,25 +1,10 @@
 import type { ApiClient, Schemas } from "@loophole/api-client";
-import { type AuthResult, failureMessage } from "../auth/auth.ts";
+import { run } from "../auth/auth.ts";
 
 export type ReportedPuzzle = Schemas["ReportedPuzzle"];
 
-const OFFLINE = "Couldn't reach the server. Check your connection and try again.";
-
 /** Reporting puzzles, and the admins' side of reports (PRD FR-28). */
 export function createReports(client: ApiClient) {
-  async function run(
-    request: () => Promise<{ response: Response; error?: unknown }>,
-  ): Promise<AuthResult> {
-    try {
-      const { response, error } = await request();
-      return response.ok
-        ? { ok: true }
-        : { ok: false, message: failureMessage(response.status, error) };
-    } catch {
-      return { ok: false, message: OFFLINE };
-    }
-  }
-
   return {
     report: (puzzleId: string, reason: string) =>
       run(() =>

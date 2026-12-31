@@ -18,12 +18,12 @@ import { JobManager } from "../managers/job-manager.ts";
 import { PuzzleManager } from "../managers/puzzle-manager.ts";
 import { accountDeps } from "../test-support/accounts.ts";
 import { dailyDeps } from "../test-support/daily.ts";
-import { FakeClock, sequentialIds } from "../test-support/fakes.ts";
+import { FakeClock, sequentialIds, testUser } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
+import { expectProblem } from "../test-support/http.ts";
 import { sqliteProgress } from "../test-support/progress.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
 import { createApp } from "./app.ts";
-import type { Problem } from "./problem.ts";
 import { SESSION_COOKIE } from "./session-cookie.ts";
 
 const SOLUTION = "112211121121";
@@ -67,15 +67,7 @@ function setup(options: { webDir?: string; maxQueued?: number; maxPending?: numb
     });
   /** A logged-in user's session cookie. */
   const logIn = async (id: string) => {
-    accounts.users.insert({
-      id,
-      email: `${id}@example.com`,
-      passwordHash: "h",
-      hasPassword: true,
-      emailVerifiedAt: null,
-      isAdmin: false,
-      createdAt: clock.now(),
-    });
+    accounts.users.insert(testUser(id));
     return `${SESSION_COOKIE}=${(await accounts.sessions.create(id)).token}`;
   };
   return { app, db, repo, queue, clock, puzzles, savePuzzle, logIn };
@@ -86,14 +78,6 @@ const postJson = (body: unknown) => ({
   headers: { "Content-Type": "application/json" },
   body: typeof body === "string" ? body : JSON.stringify(body),
 });
-
-async function expectProblem(res: Response, status: number): Promise<Problem> {
-  expect(res.status).toBe(status);
-  expect(res.headers.get("Content-Type")).toStartWith("application/problem+json");
-  const body = (await res.json()) as Problem;
-  expect(body).toMatchObject({ type: "about:blank", status });
-  return body;
-}
 
 describe("GET /api/health", () => {
   test("answers ok", async () => {
@@ -244,7 +228,6 @@ describe("puzzles", () => {
     const { app, db, clock, puzzles, logIn } = setup();
     const ann = await logIn("ann");
     await logIn("bob");
-    db.run("INSERT INTO display_names (user_id, name, updated_at) VALUES ('bob', 'tsuru', 0)");
     const puzzle = createPuzzle(2, 2, [2, 2, 2, 2]);
     await puzzles.saveSubmitted("made", puzzle, "hard", SOLUTION, [], "bob");
     clock.advance(1000);
@@ -262,8 +245,8 @@ describe("puzzles", () => {
     const guest = await (await app.request("/api/puzzles")).json();
     expect(guest).toMatchObject({
       items: [
-        { id: "anon", source: "submitted", creatorName: null, progress: null },
-        { id: "made", source: "submitted", creatorName: "tsuru", progress: null },
+        { id: "anon", source: "submitted", creatorName: "player-ann", progress: null },
+        { id: "made", source: "submitted", creatorName: "player-bob", progress: null },
       ],
     });
     const mine = await (await app.request("/api/puzzles", { headers: { Cookie: ann } })).json();

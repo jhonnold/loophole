@@ -10,7 +10,7 @@ export const PHOTO_CLUES = "..2..1.3.222...1.1..3.....2.110..0.....3...0.3.0.";
 const PHOTO_GAP = 39;
 
 export interface PhotoMockOptions {
-  /** Who is logged in; default a confirmed player. */
+  /** Who is logged in; default a player. */
   readonly user?: Schemas["User"] | null;
   /** Whether the site reads photos; default yes. */
   readonly on?: boolean;
@@ -28,7 +28,6 @@ export async function mockPhotoApi(page: Page, options: PhotoMockOptions = {}) {
   await page.route("**/api/auth/config", (route) =>
     route.fulfill({
       json: {
-        turnstileSiteKey: "1x00000000000000000000AA",
         photoImport: (options.on ?? true) ? { maxCells: 400 } : null,
       },
     }),

@@ -1,15 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { createPuzzle } from "@loophole/core";
+import { testUser } from "../../test-support/fakes.ts";
 import { openDatabase } from "./database.ts";
 import { SqlitePuzzleRepository } from "./puzzle-repository.ts";
 import { SqliteReportRepository } from "./report-repository.ts";
+import { SqliteUserRepository } from "./user-repository.ts";
 
 function setup() {
   const db = openDatabase(":memory:");
+  const users = new SqliteUserRepository(db);
   for (const id of ["u1", "u2"]) {
-    db.query(
-      "INSERT INTO users (id, email, password_hash, created_at) VALUES ($id, $email, 'h', 0)",
-    ).run({ id, email: `${id}@example.com` });
+    users.insert(testUser(id));
   }
   const puzzles = new SqlitePuzzleRepository(db);
   for (const [id, clues] of [

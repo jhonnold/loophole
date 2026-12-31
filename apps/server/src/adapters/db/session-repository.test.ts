@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { testUser } from "../../test-support/fakes.ts";
 import { openDatabase } from "./database.ts";
 import { SqliteSessionRepository } from "./session-repository.ts";
 import { SqliteUserRepository } from "./user-repository.ts";
@@ -7,15 +8,7 @@ function setup() {
   const db = openDatabase(":memory:");
   const users = new SqliteUserRepository(db);
   for (const id of ["u1", "u2"]) {
-    users.insert({
-      id,
-      email: `${id}@example.com`,
-      passwordHash: "h",
-      hasPassword: true,
-      emailVerifiedAt: null,
-      isAdmin: false,
-      createdAt: 0,
-    });
+    users.insert(testUser(id));
   }
   return new SqliteSessionRepository(db);
 }

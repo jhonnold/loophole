@@ -1,37 +1,21 @@
 import { EdgeState, parsePuzzle, verify } from "@loophole/core";
 import { expect, test } from "@playwright/test";
+import { garageRuns, logInApi, NEEDS_GARAGE, newPlayer } from "./accounts.ts";
 import { board, edgePoint } from "./board.ts";
-import { canSignUp, mailedLink, reachable } from "./mailpit.ts";
 
 // Today's daily puzzles from the real worker and a ranked solve validated by the real API (PRD
 // FR-17, FR-22, FR-23, FR-25), with the stack playwright.auth.config.ts starts.
 
-const PASSWORD = "hunter22-e2e";
-
 test.beforeAll(async () => {
-  // Ranked play needs a confirmed email (Mailpit) and the worker's puzzles (Garage).
-  test.skip(
-    !(await canSignUp()) || !(await reachable("http://localhost:3903/health")),
-    "needs Mailpit and Garage (docker compose up -d) and access to challenges.cloudflare.com",
-  );
+  test.skip(!(await garageRuns()), NEEDS_GARAGE);
 });
 
 test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
 
-test("a confirmed player solves today's 5×5 ranked and sees their rank", async ({ page }) => {
+test("a player solves today's 5×5 ranked and sees their rank", async ({ page }) => {
   test.setTimeout(90_000);
-  // Sign up, confirm and log in through the API; the account test covers those pages.
-  const email = `e2e-${crypto.randomUUID()}@loophole.test`;
-  const signUp = await page.request.post("/api/auth/signup", {
-    data: { email, password: PASSWORD, captchaToken: "XXXX.DUMMY.TOKEN.XXXX" },
-  });
-  expect(signUp.status()).toBe(204);
-  const token = new URLSearchParams((await mailedLink(email)).split("#")[1]).get("token");
-  expect((await page.request.post("/api/auth/verify-email", { data: { token } })).status()).toBe(
-    204,
-  );
-  const login = await page.request.post("/api/auth/login", { data: { email, password: PASSWORD } });
-  expect(login.status()).toBe(200);
+  // Sign up and log in through the API; the account test covers those pages.
+  await logInApi(page.request, await newPlayer(page.request));
 
   // The worker generates today's puzzles when it starts.
   let puzzleId = "";

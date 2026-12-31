@@ -10,11 +10,10 @@ import { accountDeps } from "../test-support/accounts.ts";
 import { dailyDeps } from "../test-support/daily.ts";
 import { FakeClock, sequentialIds } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
+import { expectProblem, sender, sessionCookie } from "../test-support/http.ts";
 import { sqliteProgress } from "../test-support/progress.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
 import { createApp } from "./app.ts";
-import type { Problem } from "./problem.ts";
-import { SESSION_COOKIE } from "./session-cookie.ts";
 
 // 2×2 all 2s; its only loop runs around the outside.
 const SOLVED = "112211121121";
@@ -53,48 +52,18 @@ async function setup() {
     ...deps,
   });
 
-  /** A request as the web app sends it: JSON, same origin, with an optional session cookie. */
-  const send = (
-    method: string,
-    path: string,
-    body?: unknown,
-    options: { cookie?: string; headers?: Record<string, string> } = {},
-  ) => {
-    const headers: Record<string, string> = { "Sec-Fetch-Site": "same-origin", ...options.headers };
-    if (body !== undefined) headers["Content-Type"] ??= "application/json";
-    if (options.cookie !== undefined) headers.Cookie = `${SESSION_COOKIE}=${options.cookie}`;
-    const env = { requestIP: () => ({ address: "198.51.100.7" }) };
-    return app.request(
-      path,
-      { method, headers, body: body === undefined ? undefined : JSON.stringify(body) },
-      env,
-    );
-  };
+  const send = sender(app);
 
-  /** Signs up and logs in `email`; returns its user id and session cookie. */
-  const account = async (email: string) => {
-    await send("POST", "/api/auth/signup", { email, password: "hunter22", captchaToken: "cap" });
-    const res = await send("POST", "/api/auth/login", { email, password: "hunter22" });
+  /** Adds an account and logs it in; returns its user id and session cookie. */
+  const account = async (username: string) => {
+    deps.addAccount(username);
+    const res = await send("POST", "/api/auth/login", { username, password: "hunter22" });
     expect(res.status).toBe(200);
     const { id } = (await res.json()) as { id: string };
-    const cookie = res.headers
-      .getSetCookie()
-      .find((c) => c.startsWith(`${SESSION_COOKIE}=`))
-      ?.split(";")[0]
-      .slice(SESSION_COOKIE.length + 1);
-    if (cookie === undefined) throw new Error("no session cookie");
-    return { id, cookie };
+    return { id, cookie: sessionCookie(res) };
   };
 
   return { db, clock, send, account };
-}
-
-async function expectProblem(res: Response, status: number, title?: string): Promise<Problem> {
-  expect(res.status).toBe(status);
-  expect(res.headers.get("Content-Type")).toStartWith("application/problem+json");
-  const body = (await res.json()) as Problem;
-  if (title !== undefined) expect(body.title).toBe(title);
-  return body;
 }
 
 const save = (
@@ -112,7 +81,7 @@ const save = (
 describe("saved progress routes", () => {
   test("save, read back, list and delete (FR-21)", async () => {
     const { send, account, clock } = await setup();
-    const { id, cookie } = await account("ann@example.com");
+    const { id, cookie } = await account("ann");
     const path = `/api/users/${id}/progress/p1`;
 
     expect(await (await send("GET", path, undefined, { cookie })).json()).toEqual({
@@ -168,7 +137,7 @@ describe("saved progress routes", () => {
 
   test("conflicts between devices (DECISIONS, Progress conflicts)", async () => {
     const { send, account } = await setup();
-    const { id, cookie } = await account("ann@example.com");
+    const { id, cookie } = await account("ann");
     const path = `/api/users/${id}/progress/p1`;
     const phone = { device: "phone" };
     const laptop = { device: "laptop" };
@@ -222,8 +191,8 @@ describe("saved progress routes", () => {
 
   test("needs a login, and only the logged-in user's own path", async () => {
     const { send, account } = await setup();
-    const ann = await account("ann@example.com");
-    const bob = await account("bob@example.com");
+    const ann = await account("ann");
+    const bob = await account("bob");
     const annPath = `/api/users/${ann.id}/progress/p1`;
 
     await expectProblem(await send("GET", annPath), 401, "Not logged in");
@@ -250,7 +219,7 @@ describe("saved progress routes", () => {
 
   test("refuses cross-site writes (CSRF) and bodies that aren't JSON", async () => {
     const { send, account } = await setup();
-    const { id, cookie } = await account("ann@example.com");
+    const { id, cookie } = await account("ann");
     const path = `/api/users/${id}/progress/p1`;
     const crossSite = { "Sec-Fetch-Site": "cross-site" };
 
@@ -271,7 +240,7 @@ describe("saved progress routes", () => {
 
   test("validates the board and the body", async () => {
     const { send, account } = await setup();
-    const { id, cookie } = await account("ann@example.com");
+    const { id, cookie } = await account("ann");
     const path = `/api/users/${id}/progress/p1`;
 
     await expectProblem(await send("PUT", path, save("000", 1), { cookie }), 400, "Invalid board");
@@ -299,7 +268,7 @@ describe("saved progress routes", () => {
 
   test("limits each user to 120 progress requests a minute", async () => {
     const { send, account, clock } = await setup();
-    const { id, cookie } = await account("ann@example.com");
+    const { id, cookie } = await account("ann");
     const path = `/api/users/${id}/progress/p1`;
     for (let i = 0; i < 120; i++) {
       expect((await send("GET", path, undefined, { cookie })).status).toBe(200);
@@ -313,7 +282,7 @@ describe("saved progress routes", () => {
 
   test("deleting the account deletes its progress (NFR-6)", async () => {
     const { send, account, db } = await setup();
-    const { id, cookie } = await account("ann@example.com");
+    const { id, cookie } = await account("ann");
     await send("PUT", `/api/users/${id}/progress/p1`, save(ONE_LINE, 1), { cookie });
     const count = () => db.query("SELECT count(*) AS n FROM progress").get();
     expect(count()).toEqual({ n: 1 });

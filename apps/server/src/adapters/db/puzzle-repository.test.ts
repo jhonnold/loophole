@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { createPuzzle, serializePuzzle } from "@loophole/core";
 import type { LibraryQuery, PuzzleRecord } from "../../domain.ts";
+import { testUser } from "../../test-support/fakes.ts";
 import { openDatabase } from "./database.ts";
 import { SqlitePuzzleRepository } from "./puzzle-repository.ts";
+import { SqliteUserRepository } from "./user-repository.ts";
 
 /** The ids and total of a library page; filters off, the first 100, for a guest unless given. */
 function library(repo: SqlitePuzzleRepository, query: Partial<LibraryQuery> = {}) {
@@ -145,32 +147,30 @@ describe("SqlitePuzzleRepository", () => {
     expect(library(repo, { level: "medium" })).toEqual({ ids: [], total: 0 });
   });
 
-  test("each entry has its creator's display name, or null without one", () => {
+  test("each entry has its creator's username, or null without a creator", () => {
     const db = openDatabase(":memory:");
+    const users = new SqliteUserRepository(db);
     for (const id of ["u1", "u2"]) {
-      db.run(
-        `INSERT INTO users (id, email, password_hash, created_at) VALUES ('${id}', '${id}@example.com', 'h', 0)`,
-      );
+      users.insert(testUser(id));
     }
-    db.run("INSERT INTO display_names (user_id, name, updated_at) VALUES ('u1', 'tsuru', 0)");
     const repo = new SqlitePuzzleRepository(db);
-    repo.insert({ ...record("named", 3), origin: "submitted", creatorId: "u1" });
-    repo.insert({ ...record("nameless", 2), origin: "submitted", creatorId: "u2" });
+    repo.insert({ ...record("made", 3), origin: "submitted", creatorId: "u1" });
+    repo.insert({ ...record("orphan", 2), origin: "submitted", creatorId: "u2" });
+    users.delete("u2");
     repo.insert(record("generated", 1));
     const page = repo.listLibrary({ viewerId: null, offset: 0, limit: 10 });
     expect(page.items.map((e) => [e.record.id, e.creatorName])).toEqual([
-      ["named", "tsuru"],
-      ["nameless", null],
+      ["made", "player-u1"],
+      ["orphan", null],
       ["generated", null],
     ]);
   });
 
   test("the viewer's own progress marks each entry and drives the status filter", () => {
     const db = openDatabase(":memory:");
+    const users = new SqliteUserRepository(db);
     for (const id of ["u1", "u2"]) {
-      db.run(
-        `INSERT INTO users (id, email, password_hash, created_at) VALUES ('${id}', '${id}@example.com', 'h', 0)`,
-      );
+      users.insert(testUser(id));
     }
     const repo = new SqlitePuzzleRepository(db);
     for (const [id, at] of [
@@ -239,9 +239,7 @@ describe("SqlitePuzzleRepository", () => {
 
   test("a submitted puzzle keeps its creator", () => {
     const db = openDatabase(":memory:");
-    db.run(
-      "INSERT INTO users (id, email, password_hash, created_at) VALUES ('u1', 'a@example.com', 'h', 0)",
-    );
+    new SqliteUserRepository(db).insert(testUser("u1"));
     const repo = new SqlitePuzzleRepository(db);
     repo.insert({ ...record("s", 1), origin: "submitted", creatorId: "u1" });
     expect(repo.get("s")).toMatchObject({ origin: "submitted", creatorId: "u1" });

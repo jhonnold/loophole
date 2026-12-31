@@ -1,33 +1,40 @@
 import { z } from "@hono/zod-openapi";
 
-// Request and response bodies of the account and session routes (accounts.ts).
+// Request and response bodies of the account, session and admin account routes (accounts.ts,
+// admin-accounts.ts).
 
-const Email = z.email().max(254).openapi({ example: "player@example.com" });
+/**
+ * ASCII letters and digits, and _ . -, with at least one letter or digit; 3 to 20 characters once
+ * trimmed. ASCII only, so names that differ only in case, or look alike in another script, can't
+ * pass for each other (DECISIONS, WT33 "Accounts by username, approved by an admin").
+ */
+const NewUsername = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_.-]{3,20}$/, "Use 3 to 20 of A–Z, 0–9, _ . or -.")
+  .refine((name) => /[A-Za-z0-9]/.test(name), "Use at least one letter or digit.")
+  .openapi({
+    description:
+      "3 to 20 of A–Z, a–z, 0–9, _ . or -, with at least one letter or digit. Public, and unique ignoring case.",
+    example: "kuroneko",
+  });
+
+/** A username typed to find an account; one that can't exist just isn't found. */
+const Username = z.string().trim().min(1).max(64);
 
 /** Rules for a new password. Login takes any non-empty password up to the same length. */
 const NewPassword = z.string().min(8).max(128).openapi({ description: "8 to 128 characters." });
 
 const Password = z.string().min(1).max(128);
 
-const MailedToken = z
-  .string()
-  .min(1)
-  .max(128)
-  .openapi({ description: "The token from the link in the email (after `#token=`)." });
-
 export const UserSchema = z
   .object({
     id: z.string(),
-    email: z.string(),
-    emailVerified: z.boolean(),
-    hasPassword: z.boolean().openapi({
-      description:
-        "False for an account once made through single sign-on until a password reset sets one; it is deleted by typing its email instead.",
-    }),
+    username: z.string(),
     isAdmin: z.boolean(),
     createdAt: z.iso.datetime(),
   })
-  .openapi("User", { description: "The logged-in player. Only the email is personal data." });
+  .openapi("User", { description: "The logged-in player." });
 
 export const SessionSchema = z
   .object({ user: z.union([UserSchema, z.null()]) })
@@ -35,7 +42,6 @@ export const SessionSchema = z
 
 export const AuthConfigSchema = z
   .object({
-    turnstileSiteKey: z.string().openapi({ description: "Site key for the sign-up CAPTCHA." }),
     photoImport: z
       .union([
         z.object({
@@ -52,33 +58,56 @@ export const AuthConfigSchema = z
 
 export const SignUpRequestSchema = z
   .strictObject({
-    email: Email,
+    username: NewUsername,
     password: NewPassword,
-    captchaToken: z
-      .string()
-      .min(1)
-      .max(2048)
-      .openapi({ description: "The token from the Turnstile widget." }),
+    topic: z.string().max(1000).optional().openapi({
+      description:
+        "Leave it out. The form hides this field, so only a bot fills it in; such a sign-up gets the usual answer and is dropped.",
+    }),
   })
   .openapi("SignUpRequest");
 
 export const LogInRequestSchema = z
-  .strictObject({ email: Email, password: Password })
+  .strictObject({ username: Username, password: Password })
   .openapi("LogInRequest");
 
-export const EmailRequestSchema = z.strictObject({ email: Email }).openapi("EmailRequest");
-
-export const VerifyEmailRequestSchema = z
-  .strictObject({ token: MailedToken })
-  .openapi("VerifyEmailRequest");
-
 export const ResetPasswordRequestSchema = z
-  .strictObject({ token: MailedToken, password: NewPassword })
+  .strictObject({
+    token: z
+      .string()
+      .min(1)
+      .max(128)
+      .openapi({ description: "The token from the reset link (after `#token=`)." }),
+    password: NewPassword,
+  })
   .openapi("ResetPasswordRequest");
 
 export const DeleteAccountRequestSchema = z
-  .union([z.strictObject({ password: Password }), z.strictObject({ email: z.string().max(254) })])
-  .openapi("DeleteAccountRequest", {
-    description:
-      "The account's password or, for an account without one (`hasPassword` false), its email.",
-  });
+  .strictObject({ password: Password })
+  .openapi("DeleteAccountRequest");
+
+export const SignupListSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          id: z.string(),
+          username: z.string(),
+          createdAt: z.iso.datetime(),
+        })
+        .openapi("Signup"),
+    ),
+  })
+  .openapi("SignupList");
+
+export const CreateResetLinkRequestSchema = z
+  .strictObject({ username: Username })
+  .openapi("CreateResetLinkRequest");
+
+export const ResetLinkSchema = z
+  .object({
+    username: z.string(),
+    url: z.string().openapi({ description: "Opens the page that sets a new password." }),
+    expiresAt: z.iso.datetime(),
+  })
+  .openapi("ResetLink");

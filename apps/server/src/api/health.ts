@@ -1,13 +1,10 @@
 import { createRoute, type OpenAPIHono } from "@hono/zod-openapi";
 import type { HealthManager, HealthReport } from "../managers/health-manager.ts";
-import type { SessionManager } from "../managers/session-manager.ts";
 import { AdminHealthSchema, ReadinessSchema } from "./health-schemas.ts";
-import { problem, problemResponse } from "./problem.ts";
-import { currentUser } from "./session-cookie.ts";
+import { problemResponse } from "./problem.ts";
 
 export interface HealthRouteDeps {
   readonly health: HealthManager;
-  readonly sessions: SessionManager;
 }
 
 const readyRoute = createRoute({
@@ -42,7 +39,7 @@ const adminHealthRoute = createRoute({
 
 /** Readiness for orchestration, and the admins' health report. */
 export function registerHealthRoutes(app: OpenAPIHono, deps: HealthRouteDeps): void {
-  const { health, sessions } = deps;
+  const { health } = deps;
 
   app.openapi(readyRoute, async (c) => {
     const r = await health.readiness();
@@ -54,12 +51,7 @@ export function registerHealthRoutes(app: OpenAPIHono, deps: HealthRouteDeps): v
     return r.ok ? c.json(body, 200) : c.json(body, 503);
   });
 
-  app.openapi(adminHealthRoute, async (c) => {
-    const user = await currentUser(c, sessions);
-    if (user === null) return problem(c, 401, "Not logged in");
-    if (!user.isAdmin) return problem(c, 403, "Admins only");
-    return c.json(toAdminHealthDto(await health.report()), 200);
-  });
+  app.openapi(adminHealthRoute, async (c) => c.json(toAdminHealthDto(await health.report()), 200));
 }
 
 function iso(ms: number): string {

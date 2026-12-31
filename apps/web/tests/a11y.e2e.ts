@@ -113,7 +113,21 @@ const SCREENS: Screen[] = [
   { name: "settings", path: "/settings" },
   { name: "log in", path: "/login" },
   { name: "sign up", path: "/signup" },
-  { name: "forgot password", path: "/forgot-password" },
+  {
+    name: "sign up, waiting",
+    path: "/signup",
+    mock: async (p) => {
+      await p.route("**/api/auth/signup", (route) => route.fulfill({ status: 204 }));
+    },
+    act: async (p) => {
+      await p.getByLabel("Username").fill("tsuru");
+      await p.getByLabel("Password").fill("hunter22-e2e");
+      await p.getByLabel("Type it again").fill("hunter22-e2e");
+      await p.getByRole("button", { name: "Ask for an account" }).click();
+      await expect(p.getByRole("status")).toBeVisible();
+    },
+  },
+  { name: "reset password", path: "/reset-password#token=t" },
   {
     name: "daily, ranked start",
     path: `/daily/${TODAY}/5`,
@@ -132,7 +146,17 @@ const SCREENS: Screen[] = [
     mock: (p) => mockDailyApi(p, { user: true }),
   },
   { name: "account", path: "/account", mock: (p) => mockDailyApi(p, { user: true }) },
-  { name: "admin", path: "/admin", mock: mockAdminApi },
+  {
+    name: "admin",
+    path: "/admin",
+    mock: mockAdminApi,
+    act: async (p) => {
+      await expect(p.getByRole("button", { name: "Approve tsuru" })).toBeVisible();
+      await p.getByLabel("Username").fill("kuroneko");
+      await p.getByRole("button", { name: "Make a link" }).click();
+      await expect(p.getByLabel("Reset link")).toBeVisible();
+    },
+  },
 ];
 
 for (const theme of ["light", "dark"] as const) {

@@ -2,6 +2,7 @@
   import type { VerifyStatus } from "@loophole/core";
   import { onMount, tick } from "svelte";
   import { auth } from "../auth/index.ts";
+  import { copyText } from "../clipboard.ts";
   import { suggestClue } from "../editor/answers.ts";
   import { type CheckResult, LiveChecker } from "../editor/checker.ts";
   import {
@@ -124,15 +125,6 @@
     // An edit while waiting clears the card; the account page still lists the submission.
     if (draft === sent) outcome = r;
     publishing = false;
-  }
-
-  async function copy(url: string) {
-    try {
-      await navigator.clipboard.writeText(url);
-      copied = true;
-    } catch {
-      copied = false;
-    }
   }
 
   function update(next: Draft) {
@@ -359,8 +351,6 @@
 
         {#if $auth.status !== "user"}
           <a class="publish link" href="/login">Log in to publish</a>
-        {:else if !$auth.user.emailVerified}
-          <a class="publish link" href="/account">Confirm your email to publish</a>
         {:else}
           <button type="button" class="publish" disabled={!canPublish || publishing} onclick={publish}>
             {#if publishing}
@@ -390,7 +380,7 @@
                 {@const url = shareUrl(location.origin, id)}
                 <input class="share" readonly value={url} aria-label="Link to share" onfocus={(e) => e.currentTarget.select()} />
                 <div class="result-actions">
-                  <button type="button" class="outline small" onclick={() => copy(url)}>{copied ? "Copied" : "Copy link"}</button>
+                  <button type="button" class="outline small" onclick={async () => (copied = await copyText(url))}>{copied ? "Copied" : "Copy link"}</button>
                   <a class="outline small" href="/play/{id}">Play it</a>
                 </div>
               {/if}

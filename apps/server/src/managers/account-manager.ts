@@ -1,19 +1,21 @@
-import type { AccountTokenPurpose, UserRecord } from "../domain.ts";
+import type { UserRecord } from "../domain.ts";
 import type {
-  AccountTokenRepository,
-  CaptchaVerifier,
   Clock,
-  Mailer,
   PasswordHasher,
   RateLimiter,
   RateRule,
+  ResetTokenRepository,
   UserRepository,
 } from "../ports.ts";
+import { DAY_MS } from "./days.ts";
 import {
-  CaptchaFailedError,
+  AwaitingApprovalError,
   InvalidCredentialsError,
   InvalidTokenError,
   RateLimitedError,
+  UsernameNotAllowedError,
+  UsernameTakenError,
+  WaitingListFullError,
 } from "./errors.ts";
 import { hashToken } from "./hash-token.ts";
 import type { NewSession, SessionManager } from "./session-manager.ts";
@@ -22,55 +24,81 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
 /**
- * Login attempts per email, whoever makes them (also counts account deletion attempts). It stops
- * password guessing spread over many addresses, at a price: anyone who knows an email can keep
- * that account from logging in by sending 10 bad attempts every 15 minutes (DECISIONS).
+ * Login attempts at one account from one address, and at one account from anywhere. Usernames are
+ * public, so a strict limit for everyone together would let anyone lock a player out; the loose one
+ * still slows guessing spread over many addresses (DECISIONS, WT33 "Login limits").
  */
-const LOGIN_PER_EMAIL: RateRule = { limit: 10, windowMs: 15 * MINUTE };
-/** Mails per address; more are dropped silently, so nobody can flood an inbox. */
-const MAIL_PER_EMAIL: RateRule = { limit: 3, windowMs: HOUR };
-export const VERIFY_TOKEN_TTL_MS = 24 * HOUR;
-export const RESET_TOKEN_TTL_MS = HOUR;
+const LOGIN_PER_ADDRESS: RateRule = { limit: 10, windowMs: 15 * MINUTE };
+const LOGIN_PER_ACCOUNT: RateRule = { limit: 100, windowMs: 15 * MINUTE };
+/**
+ * One successful login marks an address as the player's own, which the limit from anywhere then
+ * leaves out, so other people's attempts can't lock the player out there.
+ */
+const OWN_ADDRESS: RateRule = { limit: 1, windowMs: 30 * DAY_MS };
+/** Attempts to delete one account. */
+const DELETE_PER_ACCOUNT: RateRule = { limit: 10, windowMs: 15 * MINUTE };
+/** Sign-ups put on the waiting list per address, so one client can't fill it. */
+export const REQUESTS_PER_ADDRESS: RateRule = { limit: 3, windowMs: DAY_MS };
+/** Sign-ups that may wait for an admin at once; more are refused. */
+export const MAX_WAITING = 50;
+/** A sign-up nobody answers is deleted after this long. */
+export const REQUEST_TTL_MS = 14 * DAY_MS;
+/** Longer than a mailed link would need: an admin passes it on by hand. */
+export const RESET_TOKEN_TTL_MS = 24 * HOUR;
+
+/** Names that would confuse a leaderboard ("You" marks the viewer's own row). */
+const RESERVED = new Set(["you", "anonymous"]);
+
+/** Parts that would let a name pass for staff, anywhere in it. */
+const RESERVED_PARTS = ["admin", "loophole", "moderator", "official"];
+
+function reserved(username: string): boolean {
+  const lower = username.toLowerCase();
+  return RESERVED.has(lower) || RESERVED_PARTS.some((part) => lower.includes(part));
+}
 
 export interface AccountManagerDeps {
   readonly users: UserRepository;
-  readonly tokens: AccountTokenRepository;
+  readonly tokens: ResetTokenRepository;
   readonly sessions: SessionManager;
   readonly passwords: PasswordHasher;
-  readonly captcha: CaptchaVerifier;
-  readonly mailer: Mailer;
   readonly limiter: RateLimiter;
   readonly clock: Clock;
   readonly newId: () => string;
   /** A new random token (256 bits). */
   readonly newToken: () => string;
-  /** Origin of the web app, without a trailing slash, for links in mail. */
+  /** Origin of the web app, without a trailing slash, for reset links. */
   readonly publicUrl: string;
 }
 
 export interface SignUpRequest {
-  readonly email: string;
+  /** Already checked for length and characters. */
+  readonly username: string;
   readonly password: string;
-  readonly captchaToken: string;
-  /** The client's address, passed on to the CAPTCHA check when known. */
-  readonly remoteIp: string | null;
+  /** What rate limits count the client by (`rateLimitKey`). */
+  readonly address: string;
 }
 
-/** What the player gave to confirm deleting their account: the password, or the email when it has none. */
-export interface DeleteConfirmation {
-  readonly password?: string;
-  readonly email?: string;
+export interface LogInRequest {
+  readonly username: string;
+  readonly password: string;
+  /** What rate limits count the client by (`rateLimitKey`). */
+  readonly address: string;
+  /** The session cookie sent with the request, whose session the new one replaces. */
+  readonly previousToken: string | null;
 }
 
-/** Emails are compared trimmed and lower-cased. */
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
+export interface ResetLink {
+  readonly username: string;
+  readonly url: string;
+  readonly expiresAt: number;
 }
 
 /**
- * Sign-up, login, email verification, password reset and account deletion (PRD FR-18 to FR-20,
- * NFR-6). Answers never reveal whether an email has an account: sign-up, resend and reset requests
- * all look the same from outside, and a wrong email fails login exactly like a wrong password.
+ * Sign-up, approval, login, password resets and account deletion (PRD FR-18 to FR-20, NFR-6). A
+ * sign-up is a user with no `approvedAt`. Sessions start only here and only for approved accounts,
+ * so a player who is waiting is a guest everywhere and no other code checks for approval.
+ * Usernames are public, so sign-up says when one is taken; login doesn't say what was wrong.
  */
 export class AccountManager {
   readonly #deps: AccountManagerDeps;
@@ -81,107 +109,138 @@ export class AccountManager {
   }
 
   /**
-   * Creates an unverified account and mails a verification link. When the email already has an
-   * account, mails that account a note instead. Throws `CaptchaFailedError`.
+   * Puts a sign-up on the waiting list. Throws `UsernameNotAllowedError`, `UsernameTakenError`,
+   * `WaitingListFullError` or `RateLimitedError`.
    */
-  async signUp(request: SignUpRequest): Promise<void> {
-    const { users, passwords, captcha, clock, newId } = this.#deps;
-    if (!(await captcha.verify(request.captchaToken, request.remoteIp))) {
-      throw new CaptchaFailedError();
-    }
-    const email = normalizeEmail(request.email);
-    // Hash before looking at the email, so both outcomes take the same time.
-    const passwordHash = await passwords.hash(request.password);
-    const user: UserRecord = {
+  async signUp({ username, password, address }: SignUpRequest): Promise<void> {
+    const { users, passwords, limiter, clock, newId } = this.#deps;
+    if (reserved(username)) throw new UsernameNotAllowedError(username);
+    // Before the costly hash, and again after it, when other sign-ups may have come in.
+    this.#checkRoom(username, address);
+    const passwordHash = await passwords.hash(password);
+    this.#checkRoom(username, address);
+    const stored = users.insert({
       id: newId(),
-      email,
+      username,
       passwordHash,
-      hasPassword: true,
-      emailVerifiedAt: null,
+      approvedAt: null,
       isAdmin: false,
       createdAt: clock.now(),
-    };
-    if (users.insert(user)) await this.#sendVerification(user);
-    else if (this.#mailAllowed(email)) {
-      await this.#deps.mailer.send({ to: email, ...alreadyRegisteredMail(this.#deps.publicUrl) });
-    }
+    });
+    if (!stored) throw new UsernameTakenError();
+    limiter.hit(`request:${address}`, REQUESTS_PER_ADDRESS);
+  }
+
+  #checkRoom(username: string, address: string): void {
+    const { users, limiter } = this.#deps;
+    const decision = limiter.peek(`request:${address}`, REQUESTS_PER_ADDRESS);
+    if (!decision.allowed) throw new RateLimitedError(decision.retryAfterMs);
+    this.#deleteOldRequests();
+    if (users.getByUsername(username) !== null) throw new UsernameTakenError();
+    if (users.countRequests() >= MAX_WAITING) throw new WaitingListFullError();
+  }
+
+  #deleteOldRequests(): void {
+    this.#deps.users.deleteRequestsBefore(this.#deps.clock.now() - REQUEST_TTL_MS);
+  }
+
+  /** The sign-ups waiting for an admin, oldest first. */
+  listRequests(): UserRecord[] {
+    this.#deleteOldRequests();
+    return this.#deps.users.listRequests();
+  }
+
+  /** Lets a waiting player in. False when no such sign-up is waiting. */
+  approve(userId: string): boolean {
+    return this.#deps.users.approve(userId, this.#deps.clock.now());
+  }
+
+  /** Deletes a waiting sign-up. False when none is waiting; an approved account is never deleted. */
+  decline(userId: string): boolean {
+    return this.#deps.users.deleteRequest(userId);
   }
 
   /**
-   * Checks the password and starts a new session, ending `previousToken`'s session if one was
-   * sent (a new token on every login). Throws `InvalidCredentialsError` or `RateLimitedError`.
+   * Checks the password and starts a new session, ending the one sent with the request (a new token
+   * on every login). Throws `InvalidCredentialsError`, `RateLimitedError`, or, once the password
+   * proved right, `AwaitingApprovalError`.
    */
-  async logIn(
-    emailInput: string,
-    password: string,
-    previousToken: string | null,
-  ): Promise<{ user: UserRecord; session: NewSession }> {
-    const { users, sessions } = this.#deps;
-    const email = normalizeEmail(emailInput);
-    this.#limit(`login:${email}`, LOGIN_PER_EMAIL);
-    const user = users.getByEmail(email);
-    if (!(await this.#checkPassword(user, password)) || user === null) {
+  async logIn(request: LogInRequest): Promise<{ user: UserRecord; session: NewSession }> {
+    const { users, sessions, limiter } = this.#deps;
+    const name = request.username.toLowerCase();
+    const ownAddress = `own:${name}:${request.address}`;
+    this.#limit(`login:${name}:${request.address}`, LOGIN_PER_ADDRESS);
+    // Still "allowed" means that nobody has logged in to this account from here.
+    if (limiter.peek(ownAddress, OWN_ADDRESS).allowed) {
+      this.#limit(`login:${name}`, LOGIN_PER_ACCOUNT);
+    }
+    this.#deleteOldRequests();
+    const user = users.getByUsername(request.username);
+    if (!(await this.#checkPassword(user, request.password)) || user === null) {
       throw new InvalidCredentialsError();
     }
-    if (previousToken !== null) await sessions.end(previousToken);
-    return { user, session: await sessions.create(user.id) };
-  }
-
-  /** Marks the email of the link's account verified. Throws `InvalidTokenError`. */
-  async verifyEmail(token: string): Promise<void> {
-    const userId = await this.#takeToken(token, "verify-email");
-    this.#deps.users.markEmailVerified(userId, this.#deps.clock.now());
-  }
-
-  /** Mails a new verification link if the email has an unverified account; otherwise nothing. */
-  async resendVerification(emailInput: string): Promise<void> {
-    const user = this.#deps.users.getByEmail(normalizeEmail(emailInput));
-    if (user !== null && user.emailVerifiedAt === null) await this.#sendVerification(user);
-  }
-
-  /** Mails a password reset link if the email has an account; otherwise nothing. */
-  async requestPasswordReset(emailInput: string): Promise<void> {
-    const user = this.#deps.users.getByEmail(normalizeEmail(emailInput));
-    // Over the mail cap, no token is issued either, so the last mailed link keeps working.
-    if (user === null || !this.#mailAllowed(user.email)) return;
-    const token = await this.#issueToken(user.id, "reset-password", RESET_TOKEN_TTL_MS);
-    await this.#deps.mailer.send({
-      to: user.email,
-      ...resetMail(`${this.#deps.publicUrl}/reset-password#token=${token}`),
-    });
+    if (user.approvedAt === null) throw new AwaitingApprovalError();
+    const session = await sessions.create(user.id);
+    // A reset that ran since the user was read may have ended the sessions before this one existed.
+    if (users.get(user.id)?.passwordHash !== user.passwordHash) {
+      await sessions.end(session.token);
+      throw new InvalidCredentialsError();
+    }
+    limiter.hit(ownAddress, OWN_ADDRESS);
+    if (request.previousToken !== null) await sessions.end(request.previousToken);
+    return { user, session };
   }
 
   /**
-   * Sets a new password from a reset link and ends every session of the account. The link proves
-   * the user reads that inbox, so the email counts as verified too. Throws `InvalidTokenError`.
+   * Makes a one-time link that sets a new password, for an admin to pass on; it replaces the
+   * account's earlier link. Null when no approved account has this username.
+   */
+  async createResetLink(username: string): Promise<ResetLink | null> {
+    const { users, tokens, clock, newToken, publicUrl } = this.#deps;
+    const user = users.getByUsername(username);
+    if (user === null || user.approvedAt === null) return null;
+    const now = clock.now();
+    tokens.deleteExpired(now);
+    const token = newToken();
+    const expiresAt = now + RESET_TOKEN_TTL_MS;
+    tokens.replace({
+      tokenHash: await hashToken(token),
+      userId: user.id,
+      expiresAt,
+    });
+    return {
+      username: user.username,
+      url: `${publicUrl}/reset-password#token=${token}`,
+      expiresAt,
+    };
+  }
+
+  /**
+   * Sets a new password from a reset link, which then stops working, and ends every session of the
+   * account. Throws `InvalidTokenError`.
    */
   async resetPassword(token: string, password: string): Promise<void> {
-    const { users, passwords, sessions, clock } = this.#deps;
-    const userId = await this.#takeToken(token, "reset-password");
-    users.setPasswordHash(userId, await passwords.hash(password));
-    users.markEmailVerified(userId, clock.now());
-    sessions.endAll(userId);
+    const { users, tokens, passwords, sessions, clock } = this.#deps;
+    const record = tokens.take(await hashToken(token));
+    if (record === null || record.expiresAt <= clock.now()) throw new InvalidTokenError();
+    users.setPasswordHash(record.userId, await passwords.hash(password));
+    sessions.endAll(record.userId);
   }
 
   /**
-   * Deletes the account and everything stored for it (NFR-6), after checking the password, or, for
-   * an account without one (once made through single sign-on), that the player typed its email.
-   * Throws `InvalidCredentialsError` or `RateLimitedError`.
+   * Deletes the account and everything stored for it (NFR-6), after checking the password. Throws
+   * `InvalidCredentialsError` or `RateLimitedError`.
    */
-  async deleteAccount(userId: string, confirmation: DeleteConfirmation): Promise<void> {
+  async deleteAccount(userId: string, password: string): Promise<void> {
     const { users } = this.#deps;
-    const user = users.get(userId);
-    if (user === null) throw new InvalidCredentialsError();
-    this.#limit(`login:${user.email}`, LOGIN_PER_EMAIL);
-    const confirmed = user.hasPassword
-      ? confirmation.password !== undefined &&
-        (await this.#checkPassword(user, confirmation.password))
-      : confirmation.email !== undefined && normalizeEmail(confirmation.email) === user.email;
-    if (!confirmed) throw new InvalidCredentialsError();
+    this.#limit(`delete:${userId}`, DELETE_PER_ACCOUNT);
+    if (!(await this.#checkPassword(users.get(userId), password))) {
+      throw new InvalidCredentialsError();
+    }
     users.delete(userId);
   }
 
-  /** Verifies against a throwaway hash when there is no user, so unknown emails take as long. */
+  /** Verifies against a throwaway hash when there is no user, so unknown usernames take as long. */
   async #checkPassword(user: UserRecord | null, password: string): Promise<boolean> {
     const { passwords } = this.#deps;
     if (user !== null) return passwords.verify(password, user.passwordHash);
@@ -190,66 +249,8 @@ export class AccountManager {
     return false;
   }
 
-  async #sendVerification(user: UserRecord): Promise<void> {
-    if (!this.#mailAllowed(user.email)) return;
-    const token = await this.#issueToken(user.id, "verify-email", VERIFY_TOKEN_TTL_MS);
-    await this.#deps.mailer.send({
-      to: user.email,
-      ...verifyMail(`${this.#deps.publicUrl}/verify-email#token=${token}`),
-    });
-  }
-
-  async #issueToken(userId: string, purpose: AccountTokenPurpose, ttlMs: number): Promise<string> {
-    const { tokens, clock, newToken } = this.#deps;
-    const now = clock.now();
-    tokens.deleteExpired(now);
-    const token = newToken();
-    tokens.replace({
-      tokenHash: await hashToken(token),
-      userId,
-      purpose,
-      createdAt: now,
-      expiresAt: now + ttlMs,
-    });
-    return token;
-  }
-
-  /** Uses up a token and returns its user's id. Throws `InvalidTokenError`. */
-  async #takeToken(token: string, purpose: AccountTokenPurpose): Promise<string> {
-    const { tokens, clock } = this.#deps;
-    const record = tokens.take(await hashToken(token), purpose);
-    if (record === null || record.expiresAt <= clock.now()) throw new InvalidTokenError();
-    return record.userId;
-  }
-
-  /** Counts one mail to `to` against its hourly cap. Callers check before issuing a token. */
-  #mailAllowed(to: string): boolean {
-    return this.#deps.limiter.hit(`mail:${to}`, MAIL_PER_EMAIL).allowed;
-  }
-
   #limit(key: string, rule: RateRule): void {
     const decision = this.#deps.limiter.hit(key, rule);
     if (!decision.allowed) throw new RateLimitedError(decision.retryAfterMs);
   }
-}
-
-function verifyMail(link: string) {
-  return {
-    subject: "Confirm your email for Loophole",
-    text: `Welcome to Loophole.\n\nOpen this link to confirm your email address. It works once and expires in 24 hours.\n\n${link}\n\nIf you didn't sign up, ignore this email.\n`,
-  };
-}
-
-function resetMail(link: string) {
-  return {
-    subject: "Reset your Loophole password",
-    text: `Someone asked to reset the password for this email address on Loophole.\n\nOpen this link to choose a new password. It works once and expires in 1 hour.\n\n${link}\n\nIf it wasn't you, ignore this email; your password stays as it is.\n`,
-  };
-}
-
-function alreadyRegisteredMail(publicUrl: string) {
-  return {
-    subject: "You already have a Loophole account",
-    text: `Someone tried to sign up for Loophole with this email address, but it already has an account.\n\nLog in: ${publicUrl}/login\nForgot your password? ${publicUrl}/forgot-password\n\nIf it wasn't you, ignore this email.\n`,
-  };
 }

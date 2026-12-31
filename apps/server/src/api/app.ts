@@ -18,13 +18,11 @@ import { HTTPException } from "hono/http-exception";
 import { type Job, type LibraryEntry, type PuzzleRecord, puzzleSource } from "../domain.ts";
 import {
   AttemptNotFoundError,
-  CaptchaFailedError,
+  AwaitingApprovalError,
   DailyEndedError,
   DailyNotFoundError,
-  DisplayNameTakenError,
   InvalidBoardError,
   InvalidCredentialsError,
-  InvalidDisplayNameError,
   InvalidTokenError,
   PhotoBusyError,
   PhotoCancelledError,
@@ -38,6 +36,9 @@ import {
   QueueFullError,
   RateLimitedError,
   TooManyPendingJobsError,
+  UsernameNotAllowedError,
+  UsernameTakenError,
+  WaitingListFullError,
   WrongSolutionError,
 } from "../managers/errors.ts";
 import type { HintManager } from "../managers/hint-manager.ts";
@@ -45,7 +46,9 @@ import type { JobManager } from "../managers/job-manager.ts";
 import type { ProgressManager } from "../managers/progress-manager.ts";
 import type { PuzzleManager } from "../managers/puzzle-manager.ts";
 import type { ApiMetrics } from "../ports.ts";
-import { type AccountRouteDeps, registerAccountRoutes, tooManyRequests } from "./accounts.ts";
+import { type AccountRouteDeps, registerAccountRoutes } from "./accounts.ts";
+import { registerAdminAccountRoutes } from "./admin-accounts.ts";
+import { adminsOnly } from "./admins-only.ts";
 import { clientAddress, rateLimitKey } from "./client-address.ts";
 import { sameOriginOnly } from "./csrf.ts";
 import { type DailyRouteDeps, registerDailyRoutes } from "./daily.ts";
@@ -58,7 +61,7 @@ import {
   registerPhotoRoutes,
   requireLength,
 } from "./photos.ts";
-import { problem, problemResponse } from "./problem.ts";
+import { problem, problemResponse, tooManyRequests } from "./problem.ts";
 import { registerProgressRoutes } from "./progress.ts";
 import { type ReportRouteDeps, registerReportRoutes } from "./reports.ts";
 import {
@@ -223,6 +226,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   app.use(PHOTO_PATH, requireLength);
   app.use("/api/*", (c, next) => (c.req.path === PHOTO_PATH ? limitPhoto : limitJson)(c, next));
   app.use("/api/*", sameOriginOnly(metrics));
+  app.use("/api/admin/*", adminsOnly(deps.sessions));
 
   app.openapi(healthRoute, (c) => c.json({ status: "ok" as const }, 200));
 
@@ -271,6 +275,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   });
 
   registerAccountRoutes(app, deps);
+  registerAdminAccountRoutes(app, deps);
   registerProgressRoutes(app, deps);
   registerSubmissionRoutes(app, deps);
   registerPhotoRoutes(app, deps);
@@ -298,12 +303,16 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       return problem(c, 404, "Puzzle not found", { detail: err.message });
     if (err instanceof InvalidCredentialsError) {
       metrics.authFailure("login");
-      return problem(c, 401, "Wrong email or password", { detail: err.message });
+      return problem(c, 401, "Wrong username or password", { detail: err.message });
     }
-    if (err instanceof CaptchaFailedError) {
-      metrics.authFailure("captcha");
-      return problem(c, 400, "CAPTCHA check failed", { detail: err.message });
-    }
+    if (err instanceof AwaitingApprovalError)
+      return problem(c, 403, "Waiting for approval", { detail: err.message });
+    if (err instanceof WaitingListFullError)
+      return problem(c, 503, "Waiting list full", { detail: err.message });
+    if (err instanceof UsernameNotAllowedError)
+      return problem(c, 400, "Username not allowed", { detail: err.message });
+    if (err instanceof UsernameTakenError)
+      return problem(c, 409, "Username taken", { detail: err.message });
     if (err instanceof InvalidTokenError) {
       metrics.authFailure("link");
       return problem(c, 400, "Invalid or expired link", { detail: err.message });
@@ -316,10 +325,6 @@ export function createApp(deps: AppDeps): OpenAPIHono {
       return problem(c, 404, "Attempt not found", { detail: err.message });
     if (err instanceof WrongSolutionError)
       return problem(c, 400, "Not the solution", { detail: err.message });
-    if (err instanceof InvalidDisplayNameError)
-      return problem(c, 400, "Name not allowed", { detail: err.message });
-    if (err instanceof DisplayNameTakenError)
-      return problem(c, 409, "Name taken", { detail: err.message });
     if (err instanceof PhotoInProgressError)
       return problem(c, 429, "Photo still being read", { detail: err.message });
     if (err instanceof PhotoBusyError) {

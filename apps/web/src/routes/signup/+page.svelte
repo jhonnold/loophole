@@ -1,34 +1,28 @@
 <script lang="ts">
   import { auth } from "$lib/auth/index.ts";
+  import NewPasswordFields, { MISMATCH } from "$lib/components/NewPasswordFields.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
-  import Turnstile from "$lib/components/Turnstile.svelte";
 
-  let email = $state("");
+  let username = $state("");
   let password = $state("");
-  let captchaToken = $state("");
+  let confirm = $state("");
+  let topic = $state("");
   let error = $state("");
   let busy = $state(false);
-  let sentTo = $state("");
-  let turnstile: { reset(): void } | undefined = $state();
+  let waiting = $state("");
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (captchaToken === "") {
-      error = "Wait for the anti-spam check below to finish.";
+    if (password !== confirm) {
+      error = MISMATCH;
       return;
     }
     busy = true;
     error = "";
-    const result = await auth.signUp(email, password, captchaToken);
+    const result = await auth.signUp({ username, password, topic });
     busy = false;
-    if (result.ok) {
-      sentTo = email;
-      return;
-    }
-    error = result.message;
-    // Each token works once, so a new check is needed for the next try.
-    captchaToken = "";
-    turnstile?.reset();
+    if (result.ok) waiting = username.trim();
+    else error = result.message;
   }
 </script>
 
@@ -40,26 +34,35 @@
 
 <main class="auth">
   <h1>Sign up</h1>
-  {#if sentTo}
+  {#if waiting}
     <p class="done" role="status">
-      Check your inbox at <b>{sentTo}</b>. Open the link we sent to confirm your email, then
-      <a href="/login">log in</a>.
+      Thanks, <b>{waiting}</b>. Your account is waiting for an admin to approve it, by hand, so give
+      it a few days. We don't send a message: come back and <a href="/login">log in</a> to see if
+      you're in.
+    </p>
+    <p>
+      Until then, <a href="/">play without it</a>. Your progress stays in this browser, and you can
+      add it to your account later.
     </p>
   {:else}
-    <p>Accounts are optional: every puzzle plays without one.</p>
+    <p>
+      Accounts are optional: every puzzle plays without one. An admin approves each new account by
+      hand.
+    </p>
     <form onsubmit={submit}>
       <label>
-        Email
-        <input type="email" autocomplete="email" required maxlength="254" bind:value={email} />
+        Username
+        <input type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="20" pattern="\s*[A-Za-z0-9_.\-]*[A-Za-z0-9][A-Za-z0-9_.\-]*\s*" title="Use only A–Z, 0–9, _ . or -, with at least one letter or digit." bind:value={username} />
+        <span class="hint">3 to 20 of A–Z, 0–9, _ . or -. Everyone sees it on leaderboards, and it can't be changed.</span>
       </label>
-      <label>
-        Password
-        <input type="password" autocomplete="new-password" required minlength="8" maxlength="128" bind:value={password} />
-        <span class="hint">At least 8 characters.</span>
-      </label>
-      <Turnstile bind:this={turnstile} onverify={(token) => (captchaToken = token)} onexpire={() => (captchaToken = "")} />
+      <NewPasswordFields label="Password" bind:password bind:confirm />
+      <!-- A trap for bots, which fill in every field: people can't see, reach or hear it. The name is
+           one that browsers don't fill in by themselves, since a filled one is dropped silently. -->
+      <div class="visually-hidden" aria-hidden="true">
+        <label>Topic <input type="text" name="topic" tabindex="-1" autocomplete="off" bind:value={topic} /></label>
+      </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
-      <button class="primary" type="submit" disabled={busy}>Create account</button>
+      <button class="primary" type="submit" disabled={busy}>Ask for an account</button>
     </form>
     <p>Already have an account? <a href="/login">Log in</a></p>
   {/if}

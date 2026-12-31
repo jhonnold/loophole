@@ -20,9 +20,7 @@ const tiny5Solution = decodeEdges(tiny5Puzzle.grid, tiny5Text);
 
 export const USER: Schemas["User"] = {
   id: "u1",
-  email: "ann@example.com",
-  emailVerified: true,
-  hasPassword: true,
+  username: "ann",
   isAdmin: false,
   createdAt: "2026-10-01T00:00:00.000Z",
 };
@@ -53,11 +51,11 @@ export const BOARD: Schemas["Leaderboard"] = {
     { rank: 1, name: "kuroneko", timeMs: 72_000, me: false },
     { rank: 2, name: "tsuru", timeMs: 79_000, me: false },
     { rank: 3, name: "inkwell", timeMs: 86_000, me: false },
-    { rank: 213, name: null, timeMs: 197_000, me: false },
-    { rank: 214, name: null, timeMs: 198_000, me: true },
+    { rank: 213, name: "bamboo", timeMs: 197_000, me: false },
+    { rank: 214, name: "ann", timeMs: 198_000, me: true },
     { rank: 215, name: "loop_de_loop", timeMs: 201_000, me: false },
   ],
-  me: { rank: 214, name: null, timeMs: 198_000, me: true },
+  me: { rank: 214, name: "ann", timeMs: 198_000, me: true },
 };
 
 const json = (route: Route, body: unknown, status = 200) =>

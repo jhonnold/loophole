@@ -1,7 +1,5 @@
 import type { Level, Puzzle } from "@loophole/core";
 import type {
-  AccountTokenPurpose,
-  AccountTokenRecord,
   AttemptRecord,
   DailyRecord,
   InProgressPage,
@@ -16,6 +14,7 @@ import type {
   PuzzleRecord,
   PuzzleStatus,
   ReportRecord,
+  ResetTokenRecord,
   SessionRecord,
   SubmissionRecord,
   SubmissionStatus,
@@ -41,7 +40,7 @@ export interface PuzzleRepository {
   get(id: string): PuzzleRecord | null;
   /**
    * The puzzle library: published puzzles that aren't daily puzzles and pass the query's filters,
-   * newest first, one page of them with the creator's display name and the viewer's progress, and
+   * newest first, one page of them with the creator's username and the viewer's progress, and
    * how many match in all.
    */
   listLibrary(query: LibraryQuery): LibraryPage;
@@ -134,20 +133,25 @@ export interface TaskRunner {
   run(task: Task, options: TaskRunOptions): Promise<TaskOutcome>;
 }
 
+/** Players, and the sign-ups waiting to become players. Usernames compare ignoring ASCII case. */
 export interface UserRepository {
-  /** Stores a new user. Returns false, storing nothing, when the email is already taken. */
+  /** Stores a new user. Returns false, storing nothing, when the username is already taken. */
   insert(user: UserRecord): boolean;
   get(id: string): UserRecord | null;
-  /** `email` must already be normalized (trimmed, lower-cased). */
-  getByEmail(email: string): UserRecord | null;
-  /** Sets the password and marks the account as having one. */
+  getByUsername(username: string): UserRecord | null;
   setPasswordHash(id: string, passwordHash: string): void;
-  /** Marks the email verified at `at`, unless it already is. */
-  markEmailVerified(id: string, at: number): void;
-  /** Returns false when no user has this email. */
-  setAdmin(email: string, isAdmin: boolean): boolean;
+  setAdmin(id: string, isAdmin: boolean): void;
   /** Deletes the user and, through ON DELETE CASCADE, every row that belongs to them. */
   delete(id: string): void;
+  /** The users waiting for approval, oldest first. */
+  listRequests(): UserRecord[];
+  countRequests(): number;
+  /** Approves a waiting user. Returns false when they aren't waiting. */
+  approve(id: string, at: number): boolean;
+  /** Deletes a user who is waiting. Returns false when they aren't. */
+  deleteRequest(id: string): boolean;
+  /** Deletes the users waiting since `before` or longer. */
+  deleteRequestsBefore(before: number): void;
 }
 
 export interface SessionRepository {
@@ -159,11 +163,11 @@ export interface SessionRepository {
   deleteExpired(now: number): void;
 }
 
-export interface AccountTokenRepository {
-  /** Stores `token` and drops the user's other tokens for the same purpose. */
-  replace(token: AccountTokenRecord): void;
-  /** Removes and returns the token with this hash and purpose, expired or not; null if none. */
-  take(tokenHash: string, purpose: AccountTokenPurpose): AccountTokenRecord | null;
+export interface ResetTokenRepository {
+  /** Stores `token` and drops the user's earlier one. */
+  replace(token: ResetTokenRecord): void;
+  /** Removes and returns the token with this hash, expired or not; null if none. */
+  take(tokenHash: string): ResetTokenRecord | null;
   /** Removes tokens that expired at or before `now`. */
   deleteExpired(now: number): void;
 }
@@ -172,12 +176,6 @@ export interface AccountTokenRepository {
 export interface PasswordHasher {
   hash(password: string): Promise<string>;
   verify(password: string, hash: string): Promise<boolean>;
-}
-
-/** Server-side check of a CAPTCHA token from the sign-up form (Cloudflare Turnstile). */
-export interface CaptchaVerifier {
-  /** False when the token is invalid, expired, already used, or the check could not be made. */
-  verify(token: string, remoteIp: string | null): Promise<boolean>;
 }
 
 export interface MailMessage {
@@ -316,16 +314,6 @@ export interface AttemptRepository {
   bucketBoard(area: number, level: Level, viewerId: string | null, limit: number): LeaderboardSlice;
 }
 
-/** Names players chose to show on leaderboards. */
-export interface DisplayNameRepository {
-  get(userId: string): string | null;
-  /**
-   * Sets the user's name, or removes it when `name` is null. Returns false, changing nothing, when
-   * another player has the same name (ignoring ASCII case).
-   */
-  set(userId: string, name: string | null, now: number): boolean;
-}
-
 /**
  * Seeds for daily puzzles: the same for the same day, size and attempt, and unguessable without
  * the server's secret (DECISIONS, "Daily puzzles").
@@ -392,7 +380,7 @@ export interface PhotoImportMetrics {
 }
 
 /** Why an authentication step was refused, for the auth failure count. */
-export type AuthFailure = "login" | "captcha" | "link" | "csrf";
+export type AuthFailure = "login" | "honeypot" | "link" | "csrf";
 
 /** What the HTTP API counts for monitoring (Prometheus in production, DECISIONS "Metrics"). */
 export interface ApiMetrics {

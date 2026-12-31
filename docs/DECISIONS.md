@@ -926,3 +926,33 @@ Entry format:
 - **Question:** The launch spec drops single sign-on. What happens to the accounts it made?
 - **Decision:** The login button, routes, settings (`OIDC_*`) and the `identities` table go. The accounts stay, with everything in them and the sessions they have; they get a password through a reset link. This ends FR-30 and the four WT22 entries, except that `has_password` still marks such an account until usernames replace emails.
 - **Reason:** A public site gains nothing from the homelab's login, and it is one more way in to look after. Deleting the accounts would lose streaks and times for no gain.
+
+## 2026-12-30 · WT33 `accounts` · Accounts by username, approved by an admin
+- **Question:** The launch spec replaces email, its confirmation and the CAPTCHA with an admin's approval. Where do waiting sign-ups live, and what can they do?
+- **Decision:**
+  - **One table.** A sign-up is a `users` row with no `approved_at`. Declining deletes it; approving sets the time.
+  - **No session until approved.** Logging in with the right password says the account still waits (403). A waiting player is a guest everywhere, so the checks for a confirmed email went and nothing replaced them. This ends "What unconfirmed accounts can do" (WT7).
+  - **No note.** The launch spec had the player write who they are. It was dropped before release: an admin decides on the username alone.
+  - **The username is the public name.** It takes over the rules of "Display names" (WT11), which this ends: ASCII, unique ignoring case, staff-like names refused. It can't be changed, since approving the account approves the name.
+  - **Accounts from before** count as approved, also those that never confirmed their email. Their username is their leaderboard name, or `player-` and the first 13 characters of their id (the last 12 if that is taken).
+- **Reason:** One table lets the database keep names unique over players and sign-ups. With approval checked in one place, a new route can't forget it.
+
+## 2026-12-30 · WT33 `accounts` · Limits at sign-up
+- **Question:** What keeps spam down without a CAPTCHA?
+- **Decision:** An address may try 10 times an hour, and 3 sign-ups a day go on the waiting list, which holds 50 at most. A sign-up nobody answers is deleted after 14 days, when someone next signs up, logs in or opens the list. The form has a field that people can't see or reach (`topic`); when it is filled in, the answer is the usual one, nothing is stored, and `loophole_auth_failures_total{reason="honeypot"}` counts it.
+- **Reason:** Every sign-up costs an admin a look, so what counts is how many reach the list. The list's size bounds what many addresses together can do; the price is that they can fill it and keep others out until an admin clears it. The field's name is one that browsers don't fill in by themselves, since a person caught by it would never be told.
+
+## 2026-12-30 · WT33 `accounts` · Login limits
+- **Question:** Logins were limited to 10 per 15 minutes per email. Usernames are public. Does that still work?
+- **Decision:** 10 per 15 minutes for one username from one address, and 100 for one username from everywhere. An address that logged in to the account in the last 30 days is left out of the second limit. IPv6 addresses count by their /56 instead of their /64, for every limit by address. Deleting an account has its own limit, by user id.
+- **Reason:** With the old limit anyone could take a name from a leaderboard and keep its owner locked out. 100 tries still make guessing a password of 8 characters or more hopeless, and locking someone out now takes ten addresses, and works only where they haven't logged in before. One connection often has a whole /56, which is 256 different /64s. The addresses are kept in memory with the other counts, so a restart forgets them.
+
+## 2026-12-30 · WT33 `accounts` · Reset links from an admin
+- **Question:** How long does a reset link last, and what if the only admin loses their password?
+- **Decision:** 24 hours (a mailed one lasted 1 hour). It works once, a new one replaces it, and it is shown only when made: the database has its hash. `bun run reset-link <username>` prints one on the server.
+- **Reason:** An admin passes it on by hand, and the player may not read it at once.
+
+## 2026-12-30 · WT33 `accounts` · Migrations run with foreign keys off
+- **Question:** `013` rebuilds `users`. With foreign keys on, SQLite's `DROP TABLE` deletes the rows first, and `ON DELETE CASCADE` takes every session, attempt and saved board with them.
+- **Decision:** `migrate` turns foreign keys off for all migrations and on again after. Each migration's transaction runs `PRAGMA foreign_key_check` and rolls back if it left a row without its parent.
+- **Reason:** It is the procedure SQLite's documentation gives for rebuilding a table. The setting can't change inside a transaction, so a migration file can't do it for itself.

@@ -1,15 +1,11 @@
 import { hostname } from "node:os";
 import { z } from "zod";
 import type { S3Settings } from "./adapters/blob/s3-blob-store.ts";
-import {
-  TURNSTILE_TEST_SECRET_KEY,
-  TURNSTILE_TEST_SITE_KEY,
-} from "./adapters/captcha/turnstile.ts";
 import type { SmtpSettings } from "./adapters/mail/smtp-mailer.ts";
 import type { JobRunSettings } from "./managers/job-run-manager.ts";
 
 /**
- * The daily seed secret for development and tests. Like Turnstile's test keys, it is refused for a
+ * The daily seed secret for development and tests. It is refused for a
  * site that isn't on localhost: anyone could work out daily puzzles made with it.
  */
 export const DEV_DAILY_SEED_SECRET = "loophole-dev-daily-seed-secret";
@@ -45,8 +41,6 @@ const EnvSchema = z.object({
   WORKER_DRAIN_MS: Ms.default(60_000),
   PUBLIC_URL: z.url(),
   TRUST_PROXY: z.stringbool().default(false),
-  TURNSTILE_SITE_KEY: z.string().min(1).default(TURNSTILE_TEST_SITE_KEY),
-  TURNSTILE_SECRET_KEY: z.string().min(1).default(TURNSTILE_TEST_SECRET_KEY),
   SMTP_HOST: z.string().min(1).default("localhost"),
   SMTP_PORT: Port.default(1025),
   SMTP_SECURE: z.stringbool().default(false),
@@ -90,7 +84,6 @@ export interface Config {
   readonly publicUrl: string;
   /** Behind a reverse proxy: take the client's address from the last X-Forwarded-For entry. */
   readonly trustProxy: boolean;
-  readonly turnstile: { readonly siteKey: string; readonly secretKey: string };
   readonly smtp: SmtpSettings;
   /** How long a login session lasts. */
   readonly sessionTtlMs: number;
@@ -138,15 +131,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   // would make it unsafe or quietly broken (DECISIONS, "Production settings").
   const problems: string[] = [];
   if (!local) {
-    if (e.TURNSTILE_SECRET_KEY === TURNSTILE_TEST_SECRET_KEY) {
-      // Fail closed: the test secret passes every token, so it must never guard a real site.
-      problems.push(
-        "TURNSTILE_SECRET_KEY is Cloudflare's always-pass test key. Set TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY to a real Turnstile widget's keys.",
-      );
-    }
-    if (e.TURNSTILE_SITE_KEY === TURNSTILE_TEST_SITE_KEY) {
-      problems.push("TURNSTILE_SITE_KEY is Cloudflare's test key. Set a real widget's site key.");
-    }
     if (e.DAILY_SEED_SECRET === DEV_DAILY_SEED_SECRET) {
       problems.push(
         "DAILY_SEED_SECRET is the development value. Set it to a long random string (for example `openssl rand -base64 32`) and keep it secret.",
@@ -203,7 +187,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     },
     publicUrl: e.PUBLIC_URL.replace(/\/+$/, ""),
     trustProxy: e.TRUST_PROXY,
-    turnstile: { siteKey: e.TURNSTILE_SITE_KEY, secretKey: e.TURNSTILE_SECRET_KEY },
     smtp: {
       host: e.SMTP_HOST,
       port: e.SMTP_PORT,

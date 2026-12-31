@@ -13,14 +13,11 @@ import {
 
 const USER: User = {
   id: "u1",
-  email: "ann@example.com",
-  emailVerified: true,
-  hasPassword: true,
+  username: "ann",
   isAdmin: false,
   createdAt: "2026-10-25T00:00:00.000Z",
 };
-const confirmed: AuthState = { status: "user", user: USER };
-const unconfirmed: AuthState = { status: "user", user: { ...USER, emailVerified: false } };
+const player: AuthState = { status: "user", user: USER };
 
 const PLAYING: Attempt = {
   puzzleId: "d1",
@@ -45,21 +42,17 @@ const FINISHED: Attempt = {
 };
 
 describe("dailyMode", () => {
-  test("guests and unconfirmed accounts play unranked", () => {
+  test("guests play unranked", () => {
     const base = { live: true, attempt: null, replay: false };
     expect(dailyMode({ ...base, auth: { status: "loading" } })).toEqual({ kind: "loading" });
     expect(dailyMode({ ...base, auth: { status: "guest" } })).toEqual({
       kind: "unranked",
       reason: "guest",
     });
-    expect(dailyMode({ ...base, auth: unconfirmed })).toEqual({
-      kind: "unranked",
-      reason: "unconfirmed",
-    });
   });
 
-  test("a confirmed player gets the ranked start on the daily's day only", () => {
-    const base = { auth: confirmed, replay: false };
+  test("a player gets the ranked start on the daily's day only", () => {
+    const base = { auth: player, replay: false };
     expect(dailyMode({ ...base, live: true, attempt: undefined })).toEqual({ kind: "loading" });
     expect(dailyMode({ ...base, live: true, attempt: "error" })).toEqual({ kind: "error" });
     expect(dailyMode({ ...base, live: true, attempt: null })).toEqual({ kind: "gate" });
@@ -70,7 +63,7 @@ describe("dailyMode", () => {
   });
 
   test("an attempt is played ranked, then shows the Solved screen, then can be replayed", () => {
-    const base = { auth: confirmed, live: false };
+    const base = { auth: player, live: false };
     expect(dailyMode({ ...base, attempt: PLAYING, replay: false })).toEqual({
       kind: "ranked",
       attempt: PLAYING,
@@ -87,7 +80,7 @@ describe("dailyMode", () => {
 });
 
 describe("leaderboard rows", () => {
-  const entry = (rank: number, me = false, name: string | null = null): LeaderboardEntry => ({
+  const entry = (rank: number, me = false, name = "tsuru"): LeaderboardEntry => ({
     rank,
     name,
     timeMs: rank * 1000,
@@ -108,9 +101,8 @@ describe("leaderboard rows", () => {
     expect(boardRows([])).toEqual([]);
   });
 
-  test("name the viewer You and players without a name Anonymous", () => {
-    expect(rowName(entry(1, false, "tsuru"))).toBe("tsuru");
-    expect(rowName(entry(1))).toBe("Anonymous");
+  test("name the viewer You and everyone else by their username", () => {
+    expect(rowName(entry(1))).toBe("tsuru");
     expect(rowName(entry(1, true, "kuroneko"))).toBe("You");
   });
 });

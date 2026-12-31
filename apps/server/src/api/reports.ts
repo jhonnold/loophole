@@ -97,25 +97,16 @@ export function registerReportRoutes(app: OpenAPIHono, deps: ReportRouteDeps): v
     return c.body(null, 204);
   });
 
-  app.openapi(listReportsRoute, async (c) => {
-    const user = await currentUser(c, sessions);
-    if (user === null) return problem(c, 401, "Not logged in");
-    if (!user.isAdmin) return problem(c, 403, "Admins only");
-    return c.json({ items: reports.listReported().map(toReportedDto) }, 200);
-  });
+  app.openapi(listReportsRoute, (c) =>
+    c.json({ items: reports.listReported().map(toReportedDto) }, 200),
+  );
 
-  app.openapi(unpublishRoute, async (c) => {
-    const user = await currentUser(c, sessions);
-    if (user === null) return problem(c, 401, "Not logged in");
-    if (!user.isAdmin) return problem(c, 403, "Admins only");
+  app.openapi(unpublishRoute, (c) => {
     if (!puzzles.unpublish(c.req.valid("param").id)) return problem(c, 404, "Puzzle not found");
     return c.body(null, 204);
   });
 
-  app.openapi(dismissRoute, async (c) => {
-    const user = await currentUser(c, sessions);
-    if (user === null) return problem(c, 401, "Not logged in");
-    if (!user.isAdmin) return problem(c, 403, "Admins only");
+  app.openapi(dismissRoute, (c) => {
     reports.dismiss(c.req.valid("param").id);
     return c.body(null, 204);
   });

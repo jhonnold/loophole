@@ -10,13 +10,12 @@ import { accountDeps } from "../test-support/accounts.ts";
 import { dailyDeps, SMALL_DAILY, storeDaily } from "../test-support/daily.ts";
 import { FakeClock, sequentialIds } from "../test-support/fakes.ts";
 import { healthManager } from "../test-support/health.ts";
+import { expectProblem, sender, sessionCookie } from "../test-support/http.ts";
 import { sqliteProgress } from "../test-support/progress.ts";
 import { submissionDeps } from "../test-support/submissions.ts";
 import { createApp } from "./app.ts";
 import type { DailySetSchema, DailySummarySchema, LeaderboardSchema } from "./daily-schemas.ts";
-import type { Problem } from "./problem.ts";
 import type { PuzzleSchema } from "./schemas.ts";
-import { SESSION_COOKIE } from "./session-cookie.ts";
 
 type DailySet = z.infer<typeof DailySetSchema>;
 type DailySummary = z.infer<typeof DailySummarySchema>;
@@ -59,38 +58,13 @@ async function setup() {
     ...deps,
   });
 
-  /** A request as the web app sends it: JSON, same origin, with an optional session cookie. */
-  const send = (
-    method: string,
-    path: string,
-    body?: unknown,
-    options: { cookie?: string; headers?: Record<string, string> } = {},
-  ) => {
-    const headers: Record<string, string> = { "Sec-Fetch-Site": "same-origin", ...options.headers };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
-    if (options.cookie !== undefined) headers.Cookie = `${SESSION_COOKIE}=${options.cookie}`;
-    const env = { requestIP: () => ({ address: "198.51.100.7" }) };
-    return app.request(
-      path,
-      { method, headers, body: body === undefined ? undefined : JSON.stringify(body) },
-      env,
-    );
-  };
+  const send = sender(app);
 
-  /** Signs up and logs in `email`, confirming it unless told not to. */
-  const player = async (email: string, confirm = true) => {
-    await send("POST", "/api/auth/signup", { email, password: "hunter22", captchaToken: "cap" });
-    const user = deps.users.getByEmail(email);
-    if (user === null) throw new Error("no user");
-    if (confirm) deps.users.markEmailVerified(user.id, 1);
-    const res = await send("POST", "/api/auth/login", { email, password: "hunter22" });
-    const cookie = res.headers
-      .getSetCookie()
-      .find((c) => c.startsWith(`${SESSION_COOKIE}=`))
-      ?.split(";")[0]
-      .slice(SESSION_COOKIE.length + 1);
-    if (cookie === undefined) throw new Error("no session cookie");
-    return { id: user.id, cookie };
+  /** Adds an account and logs it in. */
+  const player = async (username: string) => {
+    const user = deps.addAccount(username);
+    const res = await send("POST", "/api/auth/login", { username, password: "hunter22" });
+    return { id: user.id, cookie: sessionCookie(res) };
   };
 
   /** Starts and finishes a ranked attempt at d25 after `ms`. */
@@ -102,14 +76,6 @@ async function setup() {
   };
 
   return { db, clock, deps, send, player, solve };
-}
-
-async function expectProblem(res: Response, status: number, title?: string): Promise<Problem> {
-  expect(res.status).toBe(status);
-  expect(res.headers.get("Content-Type")).toStartWith("application/problem+json");
-  const body = (await res.json()) as Problem;
-  if (title !== undefined) expect(body.title).toBe(title);
-  return body;
 }
 
 describe("GET /api/daily (FR-22)", () => {
@@ -147,7 +113,7 @@ describe("GET /api/daily (FR-22)", () => {
     // Tomorrow's is hidden from the puzzle, hint and progress routes until midnight.
     await expectProblem(await send("GET", "/api/puzzles/d26"), 404);
     await expectProblem(await send("POST", "/api/puzzles/d26/hint", { edges: EMPTY }), 404);
-    const ann = await player("ann@example.com");
+    const ann = await player("ann");
     const progress = {
       edges: EMPTY,
       elapsedMs: 1,
@@ -170,7 +136,7 @@ describe("GET /api/daily (FR-22)", () => {
 describe("ranked attempts (FR-17, FR-25)", () => {
   test("start, finish with the solution, and read back with a rank", async () => {
     const { clock, send, player } = await setup();
-    const ann = await player("ann@example.com");
+    const ann = await player("ann");
     const path = `/api/users/${ann.id}/attempts/d25`;
     expect(await (await send("GET", path, undefined, { cookie: ann.cookie })).json()).toEqual({
       attempt: null,
@@ -217,7 +183,7 @@ describe("ranked attempts (FR-17, FR-25)", () => {
 
   test("a wrong board is refused, and the attempt can still be finished", async () => {
     const { clock, send, player } = await setup();
-    const ann = await player("ann@example.com");
+    const ann = await player("ann");
     const path = `/api/users/${ann.id}/attempts/d25`;
     await send("POST", path, undefined, { cookie: ann.cookie });
     clock.advance(60_000);
@@ -246,10 +212,10 @@ describe("ranked attempts (FR-17, FR-25)", () => {
     expect(ok.status).toBe(200);
   });
 
-  test("needs a login, the player's own id, a confirmed email and a same-site request", async () => {
+  test("needs a login, the player's own id and a same-site request", async () => {
     const { send, player } = await setup();
-    const ann = await player("ann@example.com");
-    const ben = await player("ben@example.com", false);
+    const ann = await player("ann");
+    const ben = await player("ben");
     const path = `/api/users/${ann.id}/attempts/d25`;
     await expectProblem(await send("POST", path), 401);
     await expectProblem(await send("GET", `/api/users/${ann.id}/daily`), 401);
@@ -258,15 +224,6 @@ describe("ranked attempts (FR-17, FR-25)", () => {
       403,
       "Logged in as someone else",
     );
-    await expectProblem(
-      await send("POST", `/api/users/${ben.id}/attempts/d25`, undefined, { cookie: ben.cookie }),
-      403,
-      "Email not confirmed",
-    );
-    // Unconfirmed players can still read their own (empty) summary.
-    expect(
-      (await send("GET", `/api/users/${ben.id}/daily`, undefined, { cookie: ben.cookie })).status,
-    ).toBe(200);
     await expectProblem(
       await send("POST", path, undefined, {
         cookie: ann.cookie,
@@ -279,7 +236,7 @@ describe("ranked attempts (FR-17, FR-25)", () => {
 
   test("limits each player to 120 daily requests a minute, shared by the summary and attempt routes", async () => {
     const { send, player } = await setup();
-    const ann = await player("ann@example.com");
+    const ann = await player("ann");
     for (let i = 0; i < 120; i++) {
       const res = await send("GET", `/api/users/${ann.id}/daily`, undefined, {
         cookie: ann.cookie,
@@ -295,7 +252,7 @@ describe("ranked attempts (FR-17, FR-25)", () => {
 
   test("only today's daily can be started", async () => {
     const { send, player } = await setup();
-    const ann = await player("ann@example.com");
+    const ann = await player("ann");
     const start = (id: string) =>
       send("POST", `/api/users/${ann.id}/attempts/${id}`, undefined, { cookie: ann.cookie });
     await expectProblem(await start("d24"), 409, "Daily is over");
@@ -315,7 +272,7 @@ describe("ranked attempts (FR-17, FR-25)", () => {
 
   test("a hint during the attempt marks it assisted, and it isn't ranked (FR-12)", async () => {
     const { clock, send, player } = await setup();
-    const ann = await player("ann@example.com");
+    const ann = await player("ann");
     const path = `/api/users/${ann.id}/attempts/d25`;
     await send("POST", path, undefined, { cookie: ann.cookie });
     const hint = await send(
@@ -346,18 +303,10 @@ describe("ranked attempts (FR-17, FR-25)", () => {
 describe("leaderboards (FR-23)", () => {
   test("rank ranked solves by time, name players, mark the viewer and never show ids", async () => {
     const { send, player, solve } = await setup();
-    const ann = await player("ann@example.com");
-    const ben = await player("ben@example.com");
+    const ann = await player("ann");
+    const ben = await player("ben");
     await solve(ben, 50_000);
     await solve(ann, 70_000);
-    const named = await send(
-      "PUT",
-      `/api/users/${ben.id}/display-name`,
-      { displayName: "  tsuru " },
-      { cookie: ben.cookie },
-    );
-    expect(await named.json()).toEqual({ displayName: "tsuru" });
-
     const res = await send("GET", "/api/leaderboards/daily/d25", undefined, { cookie: ann.cookie });
     const board = await res.json();
     expect(board).toEqual({
@@ -365,20 +314,19 @@ describe("leaderboards (FR-23)", () => {
       level: "hard",
       total: 2,
       entries: [
-        { rank: 1, name: "tsuru", timeMs: 50_000, me: false },
-        { rank: 2, name: null, timeMs: 70_000, me: true },
+        { rank: 1, name: "ben", timeMs: 50_000, me: false },
+        { rank: 2, name: "ann", timeMs: 70_000, me: true },
       ],
-      me: { rank: 2, name: null, timeMs: 70_000, me: true },
+      me: { rank: 2, name: "ann", timeMs: 70_000, me: true },
     });
     const text = JSON.stringify(board);
     expect(text).not.toContain(ann.id);
-    expect(text).not.toContain("example.com");
 
     const guest = (await (
       await send("GET", "/api/leaderboards/areas/4?limit=1")
     ).json()) as Leaderboard;
     expect(guest).toMatchObject({ area: 4, level: "hard", total: 2, me: null });
-    expect(guest.entries).toEqual([{ rank: 1, name: "tsuru", timeMs: 50_000, me: false }]);
+    expect(guest.entries).toEqual([{ rank: 1, name: "ben", timeMs: 50_000, me: false }]);
     // Each level has its own board; levels are named, so the old `?level=1` is refused.
     const easy = await send("GET", "/api/leaderboards/areas/4?level=easy");
     expect(await easy.json()).toMatchObject({ area: 4, level: "easy", total: 0, entries: [] });
@@ -387,20 +335,12 @@ describe("leaderboards (FR-23)", () => {
     await expectProblem(await send("GET", "/api/leaderboards/areas/0"), 400);
   });
 
-  test("deleting the account takes its entries off the boards and frees its name (NFR-6)", async () => {
+  test("deleting the account takes its entries off the boards (NFR-6)", async () => {
     const { send, player, solve } = await setup();
-    const ann = await player("ann@example.com");
-    const ben = await player("ben@example.com");
+    const ann = await player("ann");
+    const ben = await player("ben");
     await solve(ann, 50_000);
     await solve(ben, 70_000);
-    await send(
-      "PUT",
-      `/api/users/${ann.id}/display-name`,
-      { displayName: "kuroneko" },
-      {
-        cookie: ann.cookie,
-      },
-    );
     const deleted = await send(
       "DELETE",
       "/api/account",
@@ -411,52 +351,6 @@ describe("leaderboards (FR-23)", () => {
     );
     expect(deleted.status).toBe(204);
     const board = (await (await send("GET", "/api/leaderboards/daily/d25")).json()) as Leaderboard;
-    expect(board.entries).toEqual([{ rank: 1, name: null, timeMs: 70_000, me: false }]);
-    const taken = await send(
-      "PUT",
-      `/api/users/${ben.id}/display-name`,
-      {
-        displayName: "Kuroneko",
-      },
-      { cookie: ben.cookie },
-    );
-    expect(taken.status).toBe(200);
-  });
-});
-
-describe("display names", () => {
-  test("are validated, unique ignoring case, and removable", async () => {
-    const { send, player } = await setup();
-    const ann = await player("ann@example.com", false);
-    const ben = await player("ben@example.com");
-    const path = `/api/users/${ann.id}/display-name`;
-    const put = (displayName: unknown, cookie = ann.cookie, to = path) =>
-      send("PUT", to, { displayName }, { cookie });
-    expect(await (await send("GET", path, undefined, { cookie: ann.cookie })).json()).toEqual({
-      displayName: null,
-    });
-    // ASCII only: "émile" next to "Émile", or a Cyrillic "а" in "kuroneko", would pass for another.
-    for (const bad of [
-      "ab",
-      "x".repeat(21),
-      "has space",
-      "a@b.c",
-      42,
-      "Émile",
-      "kurоneko",
-      "...",
-    ]) {
-      await expectProblem(await put(bad), 400, "Invalid request");
-    }
-    await expectProblem(await put("You"), 400, "Name not allowed");
-    expect((await put("Kuroneko")).status).toBe(200);
-    await expectProblem(
-      await put("kuroneko", ben.cookie, `/api/users/${ben.id}/display-name`),
-      409,
-      "Name taken",
-    );
-    await expectProblem(await put("tsuru", ben.cookie), 403);
-    expect(await (await put(null)).json()).toEqual({ displayName: null });
-    await expectProblem(await send("PUT", path, { displayName: "x1y2z3" }), 401);
+    expect(board.entries).toEqual([{ rank: 1, name: "ben", timeMs: 70_000, me: false }]);
   });
 });

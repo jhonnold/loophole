@@ -40,6 +40,10 @@ function enableWal(db: Database): void {
 /**
  * Applies the numbered `.sql` files in `migrations/` that have not run yet, in order, each in its
  * own transaction. Safe when several processes start at once: the check runs under a write lock.
+ *
+ * Foreign keys are off while they run, and each one's result is checked before it commits: with
+ * them on, rebuilding a table (create, copy, drop, rename) would delete every row that refers to it
+ * with ON DELETE CASCADE. The setting can't change inside a transaction.
  */
 export function migrate(db: Database, dir = MIGRATIONS_DIR): void {
   db.run(
@@ -61,12 +65,21 @@ export function migrate(db: Database, dir = MIGRATIONS_DIR): void {
   const record = db.query(
     "INSERT INTO schema_migrations (version, name, applied_at) VALUES ($version, $name, $now)",
   );
-  for (const file of files) {
-    const version = Number.parseInt(file, 10);
-    db.transaction(() => {
-      if (applied.all().some((row) => row.version === version)) return;
-      db.run(readFileSync(join(dir, file), "utf8"));
-      record.run({ version, name: file, now: Date.now() });
-    }).immediate();
+  const enforced = db.query<{ foreign_keys: number }, []>("PRAGMA foreign_keys").get();
+  db.run("PRAGMA foreign_keys = OFF");
+  try {
+    for (const file of files) {
+      const version = Number.parseInt(file, 10);
+      db.transaction(() => {
+        if (applied.all().some((row) => row.version === version)) return;
+        db.run(readFileSync(join(dir, file), "utf8"));
+        if (db.query("PRAGMA foreign_key_check").all().length > 0) {
+          throw new Error(`Migration ${file} leaves rows that refer to missing ones`);
+        }
+        record.run({ version, name: file, now: Date.now() });
+      }).immediate();
+    }
+  } finally {
+    if (enforced?.foreign_keys === 1) db.run("PRAGMA foreign_keys = ON");
   }
 }

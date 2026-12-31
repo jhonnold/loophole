@@ -1,5 +1,6 @@
 <script lang="ts">
   import { auth } from "../auth/index.ts";
+  import { copyText } from "../clipboard.ts";
   import { shareUrl } from "../editor/submit.ts";
   import { reports } from "../puzzles/index.ts";
   import type { PuzzleEntry } from "../puzzles/source.ts";
@@ -18,12 +19,7 @@
   let error = $state("");
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(shareUrl(location.origin, entry.id));
-      copied = true;
-    } catch {
-      copied = false;
-    }
+    copied = await copyText(shareUrl(location.origin, entry.id));
   }
 
   async function send(event: SubmitEvent) {

@@ -1,33 +1,16 @@
 import { generate, gradeLevel, serializePuzzle } from "@loophole/core";
 import { expect, test } from "@playwright/test";
-import { canSignUp, mailedLink, reachable } from "./mailpit.ts";
+import { garageRuns, logInApi, NEEDS_GARAGE, newPlayer } from "./accounts.ts";
 import { E2E_AUTH_PORT } from "./ports.ts";
 
 test.beforeAll(async () => {
   // Publishing also needs the worker (started by the config) and Garage for the solution.
-  test.skip(
-    !(await canSignUp()) || !(await reachable("http://localhost:3903/health")),
-    "needs Mailpit and Garage (docker compose up -d) and access to challenges.cloudflare.com",
-  );
+  test.skip(!(await garageRuns()), NEEDS_GARAGE);
 });
 
-test("a confirmed player publishes a unique puzzle and opens its share link (FR-27)", async ({
-  page,
-}) => {
-  // Sign up, confirm and log in through the API; the account test covers those pages.
-  const email = `e2e-${crypto.randomUUID()}@loophole.test`;
-  const password = "hunter22-e2e";
-  const signUp = await page.request.post("/api/auth/signup", {
-    data: { email, password, captchaToken: "XXXX.DUMMY.TOKEN.XXXX" },
-  });
-  expect(signUp.status()).toBe(204);
-  const token = new URLSearchParams((await mailedLink(email)).split("#")[1]).get("token");
-  expect((await page.request.post("/api/auth/verify-email", { data: { token } })).status()).toBe(
-    204,
-  );
-  expect((await page.request.post("/api/auth/login", { data: { email, password } })).status()).toBe(
-    200,
-  );
+test("a player publishes a unique puzzle and opens its share link (FR-27)", async ({ page }) => {
+  // Sign up and log in through the API; the account test covers those pages.
+  await logInApi(page.request, await newPlayer(page.request));
 
   // A new unique puzzle every time, so a retry or a repeat isn't answered "Already published".
   const { puzzle } = generate({ width: 5, height: 5, seed: crypto.randomUUID() });

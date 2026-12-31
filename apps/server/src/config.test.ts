@@ -30,10 +30,6 @@ describe("loadConfig", () => {
       drainMs: 60_000,
       publicUrl: "http://localhost:5173",
       trustProxy: false,
-      turnstile: {
-        siteKey: "1x00000000000000000000AA",
-        secretKey: "1x0000000000000000000000000000000AA",
-      },
       smtp: {
         host: "localhost",
         port: 1025,
@@ -91,13 +87,11 @@ describe("loadConfig", () => {
     });
   });
 
-  test("reads the account and mail settings", () => {
+  test("reads the site, mail and daily settings", () => {
     const config = loadConfig({
       ...S3,
       PUBLIC_URL: "https://loophole.example/",
       TRUST_PROXY: "true",
-      TURNSTILE_SITE_KEY: "site",
-      TURNSTILE_SECRET_KEY: "secret",
       SMTP_HOST: "smtp.example",
       SMTP_PORT: "465",
       SMTP_SECURE: "true",
@@ -110,7 +104,6 @@ describe("loadConfig", () => {
     expect(config).toMatchObject({
       publicUrl: "https://loophole.example",
       trustProxy: true,
-      turnstile: { siteKey: "site", secretKey: "secret" },
       smtp: {
         host: "smtp.example",
         port: 465,
@@ -129,21 +122,10 @@ describe("loadConfig", () => {
     expect(loadConfig({ ...S3, SMTP_REQUIRE_TLS: "true" }).smtp.requireTls).toBe(true);
   });
 
-  test("refuses Turnstile's test secret for a site that isn't on localhost", () => {
-    expect(() => loadConfig({ ...S3, PUBLIC_URL: "https://loophole.example" })).toThrow(
-      /TURNSTILE_SECRET_KEY is Cloudflare's always-pass test key/,
-    );
-    expect(loadConfig({ ...S3, PUBLIC_URL: "http://127.0.0.1:4174" }).turnstile.secretKey).toBe(
-      "1x0000000000000000000000000000000AA",
-    );
-  });
-
   test("refuses the development daily seed secret for a site that isn't on localhost", () => {
     const site = {
       ...S3,
       PUBLIC_URL: "https://loophole.example",
-      TURNSTILE_SITE_KEY: "site",
-      TURNSTILE_SECRET_KEY: "secret",
     };
     expect(() => loadConfig(site)).toThrow(/DAILY_SEED_SECRET is the development value/);
     expect(() => loadConfig({ ...site, DAILY_SEED_SECRET: "short" })).toThrow(/DAILY_SEED_SECRET/);
@@ -161,8 +143,6 @@ describe("loadConfig", () => {
       message = (err as Error).message;
     }
     for (const name of [
-      "TURNSTILE_SECRET_KEY",
-      "TURNSTILE_SITE_KEY",
       "DAILY_SEED_SECRET",
       "S3_ACCESS_KEY_ID",
       "PUBLIC_URL must be https",
@@ -177,8 +157,6 @@ describe("loadConfig", () => {
     const config = loadConfig({
       ...S3,
       PUBLIC_URL: "https://loophole.example",
-      TURNSTILE_SITE_KEY: "site",
-      TURNSTILE_SECRET_KEY: "secret",
       DAILY_SEED_SECRET: "a-long-random-production-secret",
       SMTP_HOST: "smtp.example",
       MAIL_FROM: "Loophole <hi@loophole.example>",

@@ -3,8 +3,7 @@ import { LEVELS } from "@loophole/core";
 import { isDay } from "../managers/days.ts";
 import { EdgesSchema, LevelSchema } from "./schemas.ts";
 
-// Request and response bodies of the daily puzzle, ranked attempt, leaderboard and display name
-// routes (daily.ts).
+// Request and response bodies of the daily puzzle, ranked attempt and leaderboard routes (daily.ts).
 
 const Id = z.string().min(1).max(64);
 
@@ -132,9 +131,7 @@ export const BucketBoardQuerySchema = LeaderboardQuerySchema.extend({
 const LeaderboardEntrySchema = z
   .object({
     rank: z.int().min(1),
-    name: z.union([z.string(), z.null()]).openapi({
-      description: "The player's display name; null for a player who hasn't chosen one.",
-    }),
+    name: z.string().openapi({ description: "The player's username." }),
     timeMs: Ms,
     me: z.boolean().openapi({ description: "This row is the logged-in player's." }),
   })
@@ -154,22 +151,3 @@ export const LeaderboardSchema = z
   .openapi("Leaderboard", {
     description: "Ranked solves by time, without hinted ones (PRD FR-23).",
   });
-
-/**
- * ASCII letters and digits, and _ . -, with at least one letter or digit; 3 to 20 characters once
- * trimmed. ASCII only, so names that differ only in case, or look alike in another script, can't
- * pass for each other (DECISIONS, "Display names").
- */
-const Name = z
-  .string()
-  .trim()
-  .regex(/^[A-Za-z0-9_.-]{3,20}$/, "Use 3 to 20 of A–Z, 0–9, _ . or -.")
-  .refine((name) => /[A-Za-z0-9]/.test(name), "Use at least one letter or digit.");
-
-export const DisplayNameSchema = z
-  .object({ displayName: z.union([z.string(), z.null()]) })
-  .openapi("DisplayName", { description: "The name shown on leaderboards; null for none." });
-
-export const SetDisplayNameRequestSchema = z
-  .strictObject({ displayName: z.union([Name, z.null()]) })
-  .openapi("SetDisplayNameRequest");

@@ -31,7 +31,7 @@ const PhotoPuzzleSchema = z
 
 const refusals = {
   401: problemResponse("Not logged in."),
-  403: problemResponse("Email not confirmed, or sent from another site (CSRF protection)."),
+  403: problemResponse("Sent from another site (CSRF protection)."),
   429: problemResponse(
     "Too many photos: `Retry-After` says when to try again. Or, without it, another one of yours is still being read.",
   ),
@@ -53,7 +53,7 @@ const readRoute = createRoute({
   path: PHOTO_PATH,
   summary: "Read a puzzle's clues from a photo",
   description:
-    "An AI model reads the grid, which takes some seconds, and nothing is stored: the player checks the clues and submits them as usual (PRD FR-34). The photo goes to an outside AI service and isn't kept. Needs a confirmed email. `AuthConfig.photoImport` says whether it is available and up to which size.",
+    "An AI model reads the grid, which takes some seconds, and nothing is stored: the player checks the clues and submits them as usual (PRD FR-34). The photo goes to an outside AI service and isn't kept. `AuthConfig.photoImport` says whether it is available and up to which size.",
   security: [{ session: [] }],
   request: {
     query: z.object({
@@ -90,10 +90,6 @@ export function registerPhotoRoutes(app: OpenAPIHono, deps: PhotoRouteDeps): voi
   async function admit(c: Context) {
     const user = await currentUser(c, sessions);
     if (user === null) return { refused: problem(c, 401, "Not logged in") };
-    if (user.emailVerifiedAt === null) {
-      const detail = "Confirm your email address before reading puzzles from photos.";
-      return { refused: problem(c, 403, "Email not confirmed", { detail }) };
-    }
     if (photoImport === undefined) {
       const detail = "This site doesn't read puzzles from photos.";
       return { refused: problem(c, 503, "Photo reading unavailable", { detail }) };

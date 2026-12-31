@@ -21,7 +21,7 @@ export function clientAddress(c: Context, trustProxy: boolean): string {
 
 /**
  * The part of an address that rate limits count by: an IPv4 address as is (also when written as
- * IPv4-mapped IPv6), an IPv6 address by its /64 prefix, since one client usually holds a whole /64
+ * IPv4-mapped IPv6), an IPv6 address by its /56 prefix, since one connection often holds a whole /56
  * and could otherwise rotate through fresh addresses.
  */
 export function rateLimitKey(address: string): string {
@@ -33,6 +33,7 @@ export function rateLimitKey(address: string): string {
   const right = halves.length > 1 && halves[1] ? halves[1].split(":") : [];
   const gap = halves.length > 1 ? Math.max(0, 8 - left.length - right.length) : 0;
   const groups = [...left, ...Array<string>(gap).fill("0"), ...right];
-  const prefix = groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, ""));
-  return `${prefix.join(":")}::/64`;
+  const prefix = groups.slice(0, 4).map((g) => Number.parseInt(g, 16));
+  prefix[3] &= 0xff00;
+  return `${prefix.map((g) => g.toString(16)).join(":")}::/56`;
 }

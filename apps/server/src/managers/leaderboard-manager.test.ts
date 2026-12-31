@@ -6,7 +6,6 @@ import {
   FakeAttemptRepository,
   FakeClock,
   FakeDailyRepository,
-  FakeDisplayNameRepository,
   FakePuzzleRepository,
 } from "../test-support/fakes.ts";
 import { DailyManager } from "./daily-manager.ts";
@@ -17,8 +16,7 @@ import { PuzzleManager } from "./puzzle-manager.ts";
 async function setup() {
   const clock = new FakeClock(Date.UTC(2026, 9, 25, 12));
   const dailyRepo = new FakeDailyRepository();
-  const names = new FakeDisplayNameRepository();
-  const repo = new FakeAttemptRepository(names);
+  const repo = new FakeAttemptRepository();
   const puzzles = new PuzzleManager({
     puzzles: new FakePuzzleRepository(),
     blobs: new MemoryBlobStore(),
@@ -45,25 +43,24 @@ async function setup() {
     };
     repo.insertOver(a);
   };
-  return { names, manager, solve };
+  return { manager, solve };
 }
 
 describe("LeaderboardManager (FR-23)", () => {
   test("a daily's board ranks ranked solves by time and leaves hinted ones out", async () => {
-    const { names, manager, solve } = await setup();
+    const { manager, solve } = await setup();
     solve("u1", "d25", 9000);
     solve("u2", "d25", 7000);
     solve("u3", "d25", 1000, false);
-    names.set("u2", "tsuru", 0);
     expect(manager.forPuzzle("d25", "u1", 10)).toEqual({
       area: 4,
       level: "hard",
       total: 2,
       entries: [
-        { rank: 1, userId: "u2", name: "tsuru", timeMs: 7000 },
-        { rank: 2, userId: "u1", name: null, timeMs: 9000 },
+        { rank: 1, userId: "u2", name: "player-u2", timeMs: 7000 },
+        { rank: 2, userId: "u1", name: "player-u1", timeMs: 9000 },
       ],
-      me: { rank: 2, userId: "u1", name: null, timeMs: 9000 },
+      me: { rank: 2, userId: "u1", name: "player-u1", timeMs: 9000 },
     });
     expect(manager.forPuzzle("d25", "u3", 10).me).toBeNull();
     expect(manager.forPuzzle("d25", null, 1).entries.map((e) => e.rank)).toEqual([1]);
@@ -84,8 +81,8 @@ describe("LeaderboardManager (FR-23)", () => {
     solve("u1", "d25", 3000);
     solve("u2", "d24", 4000);
     expect(manager.forBucket(4, "hard", null, 10).entries).toEqual([
-      { rank: 1, userId: "u1", name: null, timeMs: 3000 },
-      { rank: 2, userId: "u2", name: null, timeMs: 4000 },
+      { rank: 1, userId: "u1", name: "player-u1", timeMs: 3000 },
+      { rank: 2, userId: "u2", name: "player-u2", timeMs: 4000 },
     ]);
     expect(manager.forBucket(49, "hard", "u1", 10)).toEqual({
       area: 49,

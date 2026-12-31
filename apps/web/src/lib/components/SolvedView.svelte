@@ -116,10 +116,6 @@
     </div>
   </div>
 
-  {#if board?.me && board.me.name === null}
-    <p class="name-tip">You're listed as Anonymous. <a href="/account">Choose a name</a> for the leaderboards.</p>
-  {/if}
-
   <LeaderboardCard {board} caption="{attempt.area} cells · {live ? 'today' : shortDay(day)}" />
 
   <div class="actions">
@@ -273,17 +269,6 @@
 
   .tabular {
     font-variant-numeric: tabular-nums;
-  }
-
-  .name-tip {
-    margin: 0;
-    font-size: 14px;
-    color: var(--ink-soft);
-  }
-
-  .name-tip a {
-    color: var(--ai);
-    font-weight: 700;
   }
 
   .actions {

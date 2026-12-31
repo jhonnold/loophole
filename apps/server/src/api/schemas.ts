@@ -86,7 +86,7 @@ export const PuzzleSummarySchema = z
     createdAt: Timestamp,
     creatorName: z.string().nullable().openapi({
       description:
-        "The display name of the player who made it; null when there is no creator or they chose no name.",
+        "The username of the player who made it; null when there is no creator, such as one who deleted their account.",
     }),
     progress: z.union([PuzzleProgressSchema, z.null()]).openapi({
       description: "The logged-in player's saved board; null for a guest or when nothing is saved.",

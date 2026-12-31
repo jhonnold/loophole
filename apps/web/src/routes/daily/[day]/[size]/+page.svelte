@@ -46,7 +46,7 @@
   }
 
   // The page stays mounted when "Next" opens another size, so start afresh for each puzzle. Only
-  // confirmed players have attempts; read theirs once who is logged in is known.
+  // logged-in players have attempts; read theirs once who is logged in is known.
   let shownFor: string | null = null;
   $effect(() => {
     const puzzleId = data.entry?.id ?? null;
@@ -56,7 +56,7 @@
       replay = false;
       startError = "";
     }
-    if ($auth.status === "user" && $auth.user.emailVerified && puzzleId !== null && attempt === undefined) {
+    if ($auth.status === "user" && puzzleId !== null && attempt === undefined) {
       void loadAttempt($auth.user.id, puzzleId);
     }
   });
@@ -68,8 +68,8 @@
     startError = "";
     const result = await daily.start(userId, entry.id);
     if (result.ok) {
-      // A ranked attempt starts from an empty board: unranked progress saved before Start (while
-      // unconfirmed, brought in from guest play, or on another device) mustn't count (DECISIONS).
+      // A ranked attempt starts from an empty board: unranked progress saved before Start
+      // (brought in from guest play, or on another device) mustn't count (DECISIONS).
       const saves = openSaves(entry.id, entry.puzzle.grid, () => {});
       await saves.load();
       saves.clear();
@@ -115,7 +115,6 @@
 
   const unrankedNote: Record<string, string> = {
     guest: "Playing unranked.",
-    unconfirmed: "Playing unranked: confirm your email to rank your solves and keep a streak.",
     ended: "This daily's day is over, so this solve isn't ranked.",
     replay: "Playing again for practice; this solve isn't ranked.",
   };

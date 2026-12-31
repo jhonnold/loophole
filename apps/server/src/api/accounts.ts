@@ -4,20 +4,18 @@ import type { UserRecord } from "../domain.ts";
 import type { AccountManager } from "../managers/account-manager.ts";
 import { PHOTO_MAX_CELLS, type PhotoImportManager } from "../managers/photo-import-manager.ts";
 import type { SessionManager } from "../managers/session-manager.ts";
-import type { RateLimiter, RateRule } from "../ports.ts";
+import type { ApiMetrics, RateLimiter, RateRule } from "../ports.ts";
 import {
   AuthConfigSchema,
   DeleteAccountRequestSchema,
-  EmailRequestSchema,
   LogInRequestSchema,
   ResetPasswordRequestSchema,
   SessionSchema,
   SignUpRequestSchema,
   UserSchema,
-  VerifyEmailRequestSchema,
 } from "./account-schemas.ts";
 import { clientAddress, rateLimitKey } from "./client-address.ts";
-import { problem, problemResponse } from "./problem.ts";
+import { problem, problemResponse, tooManyRequests } from "./problem.ts";
 import {
   clearSessionCookie,
   currentUser,
@@ -32,20 +30,19 @@ export interface AccountRouteDeps {
   readonly limiter: RateLimiter;
   /** Take the client's address from X-Forwarded-For (see `clientAddress`). */
   readonly trustProxy: boolean;
-  readonly turnstileSiteKey: string;
   /** Reading puzzles from photos, when it is set up. */
   readonly photoImport?: PhotoImportManager;
+  readonly metrics?: Pick<ApiMetrics, "authFailure">;
 }
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-/** Limits per client address (NFR-4). The account manager also limits per email. */
+/** Limits per client address (NFR-4). The account manager also limits per account. */
 const ADDRESS_LIMITS = {
   signup: { limit: 10, windowMs: HOUR },
   login: { limit: 20, windowMs: 15 * MINUTE },
-  mail: { limit: 10, windowMs: HOUR },
-  token: { limit: 20, windowMs: 15 * MINUTE },
+  resetPassword: { limit: 20, windowMs: 15 * MINUTE },
   deleteAccount: { limit: 10, windowMs: 15 * MINUTE },
 } satisfies Record<string, RateRule>;
 
@@ -58,7 +55,7 @@ const invalid = problemResponse("Invalid request body.");
 const configRoute = createRoute({
   method: "get",
   path: "/api/auth/config",
-  summary: "Which optional features the site has, and settings the sign-up form needs",
+  summary: "Which optional features the site has",
   responses: {
     200: {
       description: "Settings.",
@@ -82,15 +79,17 @@ const sessionRoute = createRoute({
 const signUpRoute = createRoute({
   method: "post",
   path: "/api/auth/signup",
-  summary: "Create an account",
+  summary: "Ask for an account",
   description:
-    "Mails a verification link. The answer is the same whether or not the email already has an account; such an account gets a note instead. Does not log in.",
+    "The sign-up waits until an admin approves it; until then the player can't log in. One that nobody answers is deleted after two weeks.",
   request: { body: json(SignUpRequestSchema) },
   responses: {
-    204: { description: "Accepted; check your email." },
-    400: problemResponse("Invalid body, or the CAPTCHA check failed."),
+    204: { description: "Waiting for an admin." },
+    400: problemResponse("Invalid body, or a username that can't be used."),
     403: crossSite,
+    409: problemResponse("The username is taken."),
     429: tooMany,
+    503: problemResponse("Too many sign-ups are waiting already."),
   },
 });
 
@@ -106,8 +105,10 @@ const logInRoute = createRoute({
       content: { "application/json": { schema: UserSchema } },
     },
     400: invalid,
-    401: problemResponse("Wrong email or password."),
-    403: crossSite,
+    401: problemResponse("Wrong username or password."),
+    403: problemResponse(
+      "The account still waits for approval, or sent from another site (CSRF protection).",
+    ),
     429: tooMany,
   },
 });
@@ -119,41 +120,10 @@ const logOutRoute = createRoute({
   responses: { 204: { description: "Logged out (also when no one was)." }, 403: crossSite },
 });
 
-const verifyEmailRoute = createRoute({
-  method: "post",
-  path: "/api/auth/verify-email",
-  summary: "Confirm an email address with the mailed token",
-  request: { body: json(VerifyEmailRequestSchema) },
-  responses: {
-    204: { description: "Verified." },
-    400: problemResponse("Invalid body, or the link is invalid, used or expired."),
-    403: crossSite,
-    429: tooMany,
-  },
-});
-
-const resendRoute = createRoute({
-  method: "post",
-  path: "/api/auth/resend-verification",
-  summary: "Mail a new verification link",
-  description: "Same answer whether or not the email has an unverified account.",
-  request: { body: json(EmailRequestSchema) },
-  responses: { 204: { description: "Accepted." }, 400: invalid, 403: crossSite, 429: tooMany },
-});
-
-const forgotRoute = createRoute({
-  method: "post",
-  path: "/api/auth/forgot-password",
-  summary: "Mail a password reset link",
-  description: "Same answer whether or not the email has an account.",
-  request: { body: json(EmailRequestSchema) },
-  responses: { 204: { description: "Accepted." }, 400: invalid, 403: crossSite, 429: tooMany },
-});
-
 const resetRoute = createRoute({
   method: "post",
   path: "/api/auth/reset-password",
-  summary: "Set a new password with the mailed token",
+  summary: "Set a new password with the token of a reset link",
   description: "Logs the account out everywhere. Does not log in.",
   request: { body: json(ResetPasswordRequestSchema) },
   responses: {
@@ -173,15 +143,13 @@ const deleteAccountRoute = createRoute({
   responses: {
     204: { description: "Deleted and logged out." },
     400: invalid,
-    401: problemResponse(
-      "Not logged in, or wrong password (or email, for an account without one).",
-    ),
+    401: problemResponse("Not logged in, or wrong password."),
     403: crossSite,
     429: tooMany,
   },
 });
 
-/** Sign-up, login, logout, email verification, password reset, account deletion. */
+/** Sign-up, login, logout, password reset, account deletion. */
 export function registerAccountRoutes(app: OpenAPIHono, deps: AccountRouteDeps): void {
   const { accounts, sessions, limiter, trustProxy } = deps;
 
@@ -191,21 +159,25 @@ export function registerAccountRoutes(app: OpenAPIHono, deps: AccountRouteDeps):
     name: SESSION_COOKIE,
   });
 
-  const byAddress = (name: keyof typeof ADDRESS_LIMITS) =>
-    limitByAddress(limiter, trustProxy, name, ADDRESS_LIMITS[name]);
+  /** What rate limits count the client by. */
+  const address = (c: Context) => rateLimitKey(clientAddress(c, trustProxy));
+
+  /** Middleware that applies the limit `name` to the client's address. */
+  const byAddress =
+    (name: keyof typeof ADDRESS_LIMITS): MiddlewareHandler =>
+    async (c, next) => {
+      const decision = limiter.hit(`${name}:${address(c)}`, ADDRESS_LIMITS[name]);
+      return decision.allowed ? next() : tooManyRequests(c, decision.retryAfterMs);
+    };
 
   app.use("/api/auth/signup", byAddress("signup"));
   app.use("/api/auth/login", byAddress("login"));
-  app.use("/api/auth/resend-verification", byAddress("mail"));
-  app.use("/api/auth/forgot-password", byAddress("mail"));
-  app.use("/api/auth/verify-email", byAddress("token"));
-  app.use("/api/auth/reset-password", byAddress("token"));
+  app.use("/api/auth/reset-password", byAddress("resetPassword"));
   app.on("DELETE", "/api/account", byAddress("deleteAccount"));
 
   app.openapi(configRoute, (c) =>
     c.json(
       {
-        turnstileSiteKey: deps.turnstileSiteKey,
         photoImport: deps.photoImport === undefined ? null : { maxCells: PHOTO_MAX_CELLS },
       },
       200,
@@ -218,20 +190,21 @@ export function registerAccountRoutes(app: OpenAPIHono, deps: AccountRouteDeps):
   });
 
   app.openapi(signUpRoute, async (c) => {
-    const { email, password, captchaToken } = c.req.valid("json");
-    const address = clientAddress(c, trustProxy);
-    await accounts.signUp({
-      email,
-      password,
-      captchaToken,
-      remoteIp: address === "unknown" ? null : address,
-    });
+    const { username, password, topic } = c.req.valid("json");
+    // Only a bot fills in the hidden field. It gets the usual answer, so it learns nothing.
+    if (topic) deps.metrics?.authFailure("honeypot");
+    else await accounts.signUp({ username, password, address: address(c) });
     return c.body(null, 204);
   });
 
   app.openapi(logInRoute, async (c) => {
-    const { email, password } = c.req.valid("json");
-    const { user, session } = await accounts.logIn(email, password, sessionToken(c));
+    const { username, password } = c.req.valid("json");
+    const { user, session } = await accounts.logIn({
+      username,
+      password,
+      address: address(c),
+      previousToken: sessionToken(c),
+    });
     setSessionCookie(c, session);
     return c.json(toUserDto(user), 200);
   });
@@ -240,21 +213,6 @@ export function registerAccountRoutes(app: OpenAPIHono, deps: AccountRouteDeps):
     const token = sessionToken(c);
     if (token !== null) await sessions.end(token);
     clearSessionCookie(c);
-    return c.body(null, 204);
-  });
-
-  app.openapi(verifyEmailRoute, async (c) => {
-    await accounts.verifyEmail(c.req.valid("json").token);
-    return c.body(null, 204);
-  });
-
-  app.openapi(resendRoute, async (c) => {
-    await accounts.resendVerification(c.req.valid("json").email);
-    return c.body(null, 204);
-  });
-
-  app.openapi(forgotRoute, async (c) => {
-    await accounts.requestPasswordReset(c.req.valid("json").email);
     return c.body(null, 204);
   });
 
@@ -267,40 +225,16 @@ export function registerAccountRoutes(app: OpenAPIHono, deps: AccountRouteDeps):
   app.openapi(deleteAccountRoute, async (c) => {
     const user = await currentUser(c, sessions);
     if (user === null) return problem(c, 401, "Not logged in");
-    await accounts.deleteAccount(user.id, c.req.valid("json"));
+    await accounts.deleteAccount(user.id, c.req.valid("json").password);
     clearSessionCookie(c);
     return c.body(null, 204);
-  });
-}
-
-/** Middleware that allows `rule.limit` requests per client address per window, under `name`. */
-export function limitByAddress(
-  limiter: RateLimiter,
-  trustProxy: boolean,
-  name: string,
-  rule: RateRule,
-): MiddlewareHandler {
-  return async (c, next) => {
-    const decision = limiter.hit(`${name}:${rateLimitKey(clientAddress(c, trustProxy))}`, rule);
-    if (decision.allowed) return next();
-    return tooManyRequests(c, decision.retryAfterMs);
-  };
-}
-
-/** A 429 problem with `Retry-After` in whole seconds. */
-export function tooManyRequests(c: Context, retryAfterMs: number) {
-  c.header("Retry-After", String(Math.max(1, Math.ceil(retryAfterMs / 1000))));
-  return problem(c, 429, "Too many requests", {
-    detail: "Too many attempts. Wait a little and try again.",
   });
 }
 
 function toUserDto(u: UserRecord) {
   return {
     id: u.id,
-    email: u.email,
-    emailVerified: u.emailVerifiedAt !== null,
-    hasPassword: u.hasPassword,
+    username: u.username,
     isAdmin: u.isAdmin,
     createdAt: new Date(u.createdAt).toISOString(),
   };

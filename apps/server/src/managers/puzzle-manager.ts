@@ -194,7 +194,7 @@ export class PuzzleManager {
 
   /**
    * The puzzle library: published puzzles that aren't daily puzzles, newest first, filtered and a
-   * page at a time, with each creator's display name and, for a logged-in viewer, their progress.
+   * page at a time, with each creator's username and, for a logged-in viewer, their progress.
    */
   listLibrary(query: LibraryQuery): LibraryPage {
     return this.#deps.puzzles.listLibrary(query);

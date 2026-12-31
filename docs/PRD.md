@@ -41,7 +41,7 @@ Existing Slitherlink sites and apps are either ad-heavy, desktop-oriented, limit
 | **Guest** | Play immediately; progress kept locally. |
 | **Player** (registered) | Synced progress, history, leaderboard entries, can submit puzzles. |
 | **Creator** (a Player who submits) | Enter clues, learn whether the puzzle is unique, share it. |
-| **Admin** | Remove abusive or broken content; view system health. |
+| **Admin** | Approve players and make password reset links; remove abusive or broken content; view system health. |
 
 ## 6. User stories
 
@@ -82,9 +82,9 @@ Priority: **P0** = required for launch, **P1** = soon after.
 - FR-17 (P0). Completion is detected client-side and confirmed server-side for ranked puzzles.
 
 ### 7.5 Accounts
-- FR-18 (P0). Email + password sign-up and login. Passwords hashed with argon2id.
-- FR-19 (P0). Sign-up is protected by a CAPTCHA.
-- FR-20 (P0). Email verification and password reset.
+- FR-18 (P0). Username + password sign-up and login (updated 2026-12-30; email before). The username is public, on leaderboards and published puzzles, and can't be changed. Passwords hashed with argon2id.
+- FR-19 (P0). An admin approves each sign-up; until then the player has what a guest has (updated 2026-12-30; a CAPTCHA before). Sign-ups are limited per address, the waiting list has a maximum size, and sign-ups nobody answers are deleted after two weeks.
+- FR-20 (P0). A player who lost their password gets a one-time link from an admin, who makes it on the admin page; using it logs the account out everywhere (updated 2026-12-30; email verification and reset mail before).
 - FR-30. Removed (2026-12-30): single sign-on through an OpenID Connect provider.
 - FR-31 (P2). A techniques page explains every rule the solver uses, grouped by the level that first needs it and ordered from easiest to hardest, each with a small picture the player steps through: the position, the reason, the forced move and the move drawn in (added 2026-11-25). A hint links to the rule it uses there.
 - FR-21 (P0). Auto-saved in-progress state per puzzle, synced across devices; guests use local storage and can migrate to an account.
@@ -99,13 +99,13 @@ Priority: **P0** = required for launch, **P1** = soon after.
 - FR-26 (P0). An editor lets users set grid size and clues, with live feedback from the solver.
 - FR-27 (P0). On submit, the server verifies uniqueness (FR-4). `unique` puzzles are published immediately with no moderation. `none`, `multiple`, and `unknown` are rejected with an explanation.
 - FR-28 (P1). Users can report puzzles; admins can unpublish.
-- FR-34 (P2). A player with a confirmed email can make a puzzle from a photo (added 2026-12-28): they give the grid's size, a vision model reads the clues, and the board opens in the editor, where the verifier checks and rates it. The player compares it with the photo, corrects it and confirms it before it can be published, which works as in FR-27. Reads are limited per account and for the whole site.
+- FR-34 (P2). A logged-in player can make a puzzle from a photo (added 2026-12-28): they give the grid's size, a vision model reads the clues, and the board opens in the editor, where the verifier checks and rates it. The player compares it with the photo, corrects it and confirms it before it can be published, which works as in FR-27. Reads are limited per account and for the whole site.
 
 ### 7.8 Levels
 - FR-29 (P1). Puzzles have a level: easy, medium or hard (FR-3, FR-7). A generated puzzle keeps the level it was made at, a submitted or built-in one has the easiest level whose rules solve it (submitted ones since 2026-12-28; those from before count as hard), and the player sees a puzzle's level in the library (FR-32) and while playing. The editor shows the level of a puzzle with one answer before it is published. Players choose the level of a new practice puzzle. The weekday sets the daily puzzles' level (FR-22), and leaderboards are bucketed by it (FR-23), so each daily size has an all-time board per level.
 
 ### 7.9 Puzzle library
-- FR-32 (P1). A Puzzles page lists every published puzzle that isn't a daily: built-in, player-made and generated, newest first, a page at a time (added 2026-12-02). Players filter by size (by the larger side: 5–7, 8–15, 16–30, over 30), level and source, and logged-in players also by status (not started, in progress, solved). The filters are part of the page's address. Each puzzle shows its size, level, where it came from (a player-made one with its maker's display name and date) and the player's status.
+- FR-32 (P1). A Puzzles page lists every published puzzle that isn't a daily: built-in, player-made and generated, newest first, a page at a time (added 2026-12-02). Players filter by size (by the larger side: 5–7, 8–15, 16–30, over 30), level and source, and logged-in players also by status (not started, in progress, solved). The filters are part of the page's address. Each puzzle shows its size, level, where it came from (a player-made one with its maker's username and date) and the player's status.
 - FR-33 (P1). A Settings page, kept per browser so guests have it too, holds the theme override (FR-16, moved from the header) and how play behaves (added 2026-12-05): "Cross finished clues" crosses a clue's other sides once it has all its lines, "Cross full dots" crosses a dot's other edges once two lines meet there (both off by default; the crosses are part of the move that caused them, so one undo takes them back, and they go again once nothing forces them, as when the next tap turns their line into a cross), and "Show mistakes" is either as they happen (default) or when the player asks, which hides the error highlighting of FR-15 until a Check button shows it. These apply to ranked dailies too and do not mark a solve as assisted, since they only mark what the clues already force.
 
 ## 8. Non-functional requirements
@@ -115,7 +115,7 @@ Priority: **P0** = required for launch, **P1** = soon after.
 - NFR-3 Correctness: solver, verifier, and generator are covered by unit and property tests; CI blocks merges on failure.
 - NFR-4 Security: argon2id, CSRF protection, secure cookies, rate limits on auth endpoints, parameterized queries, input validation of puzzle uploads.
 - NFR-5 Accessibility: keyboard play on desktop, sufficient contrast in both themes, no information conveyed by color alone.
-- NFR-6 Privacy: store only email, password hash, and gameplay data. Provide account deletion. A photo sent to be read (FR-34) goes to OpenRouter and the model's provider, chosen among those that don't keep or train on it, and Loophole neither stores nor logs it.
+- NFR-6 Privacy: store only the username, password hash and gameplay data. Provide account deletion. A photo sent to be read (FR-34) goes to OpenRouter and the model's provider, chosen among those that don't keep or train on it, and Loophole neither stores nor logs it.
 
 ## 9. Technical considerations
 
@@ -152,7 +152,7 @@ Priority: **P0** = required for launch, **P1** = soon after.
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Uniqueness proof too slow on large grids | Large puzzles can't be published | Rule-based generation, time budgets, `unknown` rejection |
-| Spam/abuse without moderation or rate limits | Junk content, load | CAPTCHA now; add rate limits and reporting (FR-28) when needed |
+| Spam/abuse without moderation or rate limits | Junk content, load | Admin approval of accounts (FR-19), rate limits, reporting (FR-28) |
 | Generated puzzles are dull (thin or tiny loops) | Poor quality | Coverage thresholds (FR-8), review sample sets |
 | Cheating on leaderboards | Rankings lose meaning | Server-side validation, timing checks, hint exclusion |
 | Performance on phones with large grids | Bad mobile experience | Canvas, viewport culling, pinch-zoom |
@@ -165,8 +165,8 @@ Working name: **Loophole** (pun on the loop you draw and the "way out" of a logi
 
 1. Difficulty: which techniques define levels? Answered (WT20 and WT21, `docs/DECISIONS.md`): three levels, easy, medium and hard, set by the rules the solver may use and how many clues stay (FR-3, FR-7); the server stores and serves each puzzle's level, and players pick one for practice puzzles (FR-29). The dailies' level follows the weekday (WT31, FR-22).
 2. Hosting target and database choice (Postgres assumed).
-3. CAPTCHA provider (e.g. hCaptcha, Cloudflare Turnstile).
-4. SMTP provider for verification and reset emails.
+3. CAPTCHA provider. Dropped (WT33): an admin approves accounts instead.
+4. SMTP provider for verification and reset emails. Dropped (WT33): Loophole sends no mail.
 5. Exact thresholds for loop coverage (FR-8) and the verification time budget (NFR-1).
 6. Which size classes get a daily puzzle? Answered (WT31): 5×5 and 10×10 (FR-22).
 7. Will submission limits and reporting be needed before launch?

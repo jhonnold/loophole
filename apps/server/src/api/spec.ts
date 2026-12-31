@@ -1,32 +1,24 @@
 // Composition root for the OpenAPI document: builds the app over in-memory adapters, only to read
 // its route definitions. `scripts/gen-api.ts` writes the result to openapi.yaml.
 import { MemoryBlobStore } from "../adapters/blob/memory-blob-store.ts";
-import {
-  TURNSTILE_TEST_SECRET_KEY,
-  TURNSTILE_TEST_SITE_KEY,
-  TurnstileVerifier,
-} from "../adapters/captcha/turnstile.ts";
 import { systemClock } from "../adapters/clock.ts";
-import { SqliteAccountTokenRepository } from "../adapters/db/account-token-repository.ts";
 import { SqliteAttemptRepository } from "../adapters/db/attempt-repository.ts";
 import { SqliteDailyRepository } from "../adapters/db/daily-repository.ts";
 import { openDatabase } from "../adapters/db/database.ts";
-import { SqliteDisplayNameRepository } from "../adapters/db/display-name-repository.ts";
 import { SqliteJobQueue } from "../adapters/db/job-queue.ts";
 import { SqliteProgressRepository } from "../adapters/db/progress-repository.ts";
 import { SqlitePuzzleRepository } from "../adapters/db/puzzle-repository.ts";
 import { SqliteReportRepository } from "../adapters/db/report-repository.ts";
+import { SqliteResetTokenRepository } from "../adapters/db/reset-token-repository.ts";
 import { SqliteSessionRepository } from "../adapters/db/session-repository.ts";
 import { SqliteSubmissionRepository } from "../adapters/db/submission-repository.ts";
 import { SqliteUserRepository } from "../adapters/db/user-repository.ts";
-import { MemoryMailer } from "../adapters/mail/memory-mailer.ts";
 import { argon2idHasher } from "../adapters/password-hasher.ts";
 import { randomToken } from "../adapters/random-token.ts";
 import { MemoryRateLimiter } from "../adapters/rate-limiter.ts";
 import { AccountManager } from "../managers/account-manager.ts";
 import { AttemptManager } from "../managers/attempt-manager.ts";
 import { DailyManager } from "../managers/daily-manager.ts";
-import { DisplayNameManager } from "../managers/display-name-manager.ts";
 import { HealthManager } from "../managers/health-manager.ts";
 import { HintManager } from "../managers/hint-manager.ts";
 import { JobManager } from "../managers/job-manager.ts";
@@ -79,11 +71,9 @@ export function openApiDocument() {
   const app = createApp({
     accounts: new AccountManager({
       users,
-      tokens: new SqliteAccountTokenRepository(db),
+      tokens: new SqliteResetTokenRepository(db),
       sessions,
       passwords: argon2idHasher,
-      captcha: new TurnstileVerifier({ secretKey: TURNSTILE_TEST_SECRET_KEY }),
-      mailer: new MemoryMailer(),
       limiter,
       clock: systemClock,
       newId: () => crypto.randomUUID(),
@@ -93,17 +83,11 @@ export function openApiDocument() {
     sessions,
     limiter,
     trustProxy: false,
-    turnstileSiteKey: TURNSTILE_TEST_SITE_KEY,
     puzzles,
     hints: new HintManager({ puzzles, attempts }),
     dailies,
     attempts,
     leaderboards: new LeaderboardManager({ attempts: attemptRepo, dailies, puzzles }),
-    displayNames: new DisplayNameManager({
-      names: new SqliteDisplayNameRepository(db),
-      limiter,
-      clock: systemClock,
-    }),
     progress: new ProgressManager({
       progress: new SqliteProgressRepository(db),
       puzzles,

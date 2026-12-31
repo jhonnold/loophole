@@ -6,7 +6,7 @@ A stack of three pull requests on main after WT32. Phase 2 of `29-public-launch.
 
 One admin can run the accounts by hand, with no mail, CAPTCHA or outside login.
 
-- A player signs up with a username, a password and a note saying who they are. An admin approves or declines on the admin page.
+- A player signs up with a username and a password. An admin approves or declines on the admin page.
 - An admin makes a one-time link for a player who lost their password.
 - Spam is kept down at sign-up.
 
@@ -29,7 +29,7 @@ Out of scope: telling the admin that requests are waiting (they look at `/admin`
 | Sign up | 204. Name taken 409, name not allowed 400, list full 503, over a limit 429 |
 | Log in while waiting, right password | 403, still waiting |
 | Log in with a wrong password, an unknown name or a declined request | the same 401 |
-| Approve | the account can log in; the note is deleted |
+| Approve | the account can log in |
 | Decline | the request is deleted |
 | Reset link used | new password, logged out everywhere, link gone |
 
@@ -44,6 +44,6 @@ Out of scope: telling the admin that requests are waiting (they look at `/admin`
 ## Rollout on the internal site
 
 - The merge changes `.env.production.example`, so autodeploy holds it. Settings left over from before are ignored.
-- Existing accounts stay and count as approved. Their username is their leaderboard name, or `player-` and the first 8 characters of their id. Sessions last, so the account page shows it.
+- Existing accounts stay and count as approved. Their username is their leaderboard name, or `player-` and the first 13 characters of their id. Sessions last, so the account page shows it.
 - Accounts made through Authelia need a reset link before their session ends.
 - An older build can't read the new schema: rolling back past `013` needs the backup made before the deploy.

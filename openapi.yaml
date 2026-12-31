@@ -66,8 +66,8 @@ components:
           type:
             - string
             - "null"
-          description: The display name of the player who made it; null when there is no
-            creator or they chose no name.
+          description: The username of the player who made it; null when there is no
+            creator, such as one who deleted their account.
         progress:
           anyOf:
             - $ref: "#/components/schemas/PuzzleProgress"
@@ -751,9 +751,6 @@ components:
     AuthConfig:
       type: object
       properties:
-        turnstileSiteKey:
-          type: string
-          description: Site key for the sign-up CAPTCHA.
         photoImport:
           anyOf:
             - type: object
@@ -767,7 +764,6 @@ components:
           description: Reading puzzles from photos (`/api/puzzle-photos`). Null when it
             isn't set up.
       required:
-        - turnstileSiteKey
         - photoImport
     Session:
       type: object
@@ -784,14 +780,8 @@ components:
       properties:
         id:
           type: string
-        email:
+        username:
           type: string
-        emailVerified:
-          type: boolean
-        hasPassword:
-          type: boolean
-          description: False for an account once made through single sign-on until a
-            password reset sets one; it is deleted by typing its email instead.
         isAdmin:
           type: boolean
         createdAt:
@@ -799,72 +789,47 @@ components:
           format: date-time
       required:
         - id
-        - email
-        - emailVerified
-        - hasPassword
+        - username
         - isAdmin
         - createdAt
-      description: The logged-in player. Only the email is personal data.
+      description: The logged-in player.
     SignUpRequest:
       type: object
       properties:
-        email:
+        username:
           type: string
-          maxLength: 254
-          format: email
-          example: player@example.com
+          pattern: ^[A-Za-z0-9_.-]{3,20}$
+          description: 3 to 20 of A–Z, a–z, 0–9, _ . or -, with at least one letter or
+            digit. Public, and unique ignoring case.
+          example: kuroneko
         password:
           type: string
           minLength: 8
           maxLength: 128
           description: 8 to 128 characters.
-        captchaToken:
+        topic:
           type: string
-          minLength: 1
-          maxLength: 2048
-          description: The token from the Turnstile widget.
+          maxLength: 1000
+          description: Leave it out. The form hides this field, so only a bot fills it in;
+            such a sign-up gets the usual answer and is dropped.
       required:
-        - email
+        - username
         - password
-        - captchaToken
       additionalProperties: false
     LogInRequest:
       type: object
       properties:
-        email:
+        username:
           type: string
-          maxLength: 254
-          format: email
-          example: player@example.com
+          minLength: 1
+          maxLength: 64
         password:
           type: string
           minLength: 1
           maxLength: 128
       required:
-        - email
+        - username
         - password
-      additionalProperties: false
-    VerifyEmailRequest:
-      type: object
-      properties:
-        token:
-          type: string
-          minLength: 1
-          maxLength: 128
-          description: The token from the link in the email (after `#token=`).
-      required:
-        - token
-      additionalProperties: false
-    EmailRequest:
-      type: object
-      properties:
-        email:
-          type: string
-          maxLength: 254
-          format: email
-          example: player@example.com
-      required:
-        - email
       additionalProperties: false
     ResetPasswordRequest:
       type: object
@@ -873,7 +838,7 @@ components:
           type: string
           minLength: 1
           maxLength: 128
-          description: The token from the link in the email (after `#token=`).
+          description: The token from the reset link (after `#token=`).
         password:
           type: string
           minLength: 8
@@ -884,26 +849,63 @@ components:
         - password
       additionalProperties: false
     DeleteAccountRequest:
-      anyOf:
-        - type: object
-          properties:
-            password:
-              type: string
-              minLength: 1
-              maxLength: 128
-          required:
-            - password
-          additionalProperties: false
-        - type: object
-          properties:
-            email:
-              type: string
-              maxLength: 254
-          required:
-            - email
-          additionalProperties: false
-      description: The account's password or, for an account without one
-        (`hasPassword` false), its email.
+      type: object
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+        - password
+      additionalProperties: false
+    SignupList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Signup"
+      required:
+        - items
+    Signup:
+      type: object
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - username
+        - createdAt
+    ResetLink:
+      type: object
+      properties:
+        username:
+          type: string
+        url:
+          type: string
+          description: Opens the page that sets a new password.
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - username
+        - url
+        - expiresAt
+    CreateResetLinkRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required:
+        - username
+      additionalProperties: false
     ProgressList:
       type: object
       properties:
@@ -1499,10 +1501,8 @@ components:
           type: integer
           minimum: 1
         name:
-          anyOf:
-            - type: string
-            - type: "null"
-          description: The player's display name; null for a player who hasn't chosen one.
+          type: string
+          description: The player's username.
         timeMs:
           type: integer
           minimum: 0
@@ -1515,27 +1515,6 @@ components:
         - name
         - timeMs
         - me
-    DisplayName:
-      type: object
-      properties:
-        displayName:
-          anyOf:
-            - type: string
-            - type: "null"
-      required:
-        - displayName
-      description: The name shown on leaderboards; null for none.
-    SetDisplayNameRequest:
-      type: object
-      properties:
-        displayName:
-          anyOf:
-            - type: string
-              pattern: ^[A-Za-z0-9_.-]{3,20}$
-            - type: "null"
-      required:
-        - displayName
-      additionalProperties: false
     Readiness:
       type: object
       properties:
@@ -1959,7 +1938,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
   /api/auth/config:
     get:
-      summary: Which optional features the site has, and settings the sign-up form needs
+      summary: Which optional features the site has
       responses:
         "200":
           description: Settings.
@@ -1979,10 +1958,9 @@ paths:
                 $ref: "#/components/schemas/Session"
   /api/auth/signup:
     post:
-      summary: Create an account
-      description: Mails a verification link. The answer is the same whether or not
-        the email already has an account; such an account gets a note instead.
-        Does not log in.
+      summary: Ask for an account
+      description: The sign-up waits until an admin approves it; until then the player
+        can't log in. One that nobody answers is deleted after two weeks.
       requestBody:
         required: true
         content:
@@ -1991,9 +1969,9 @@ paths:
               $ref: "#/components/schemas/SignUpRequest"
       responses:
         "204":
-          description: Accepted; check your email.
+          description: Waiting for an admin.
         "400":
-          description: Invalid body, or the CAPTCHA check failed.
+          description: Invalid body, or a username that can't be used.
           content:
             application/problem+json:
               schema:
@@ -2004,8 +1982,20 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "409":
+          description: The username is taken.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "429":
           description: Too many attempts; `Retry-After` says when to try again.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Too many sign-ups are waiting already.
           content:
             application/problem+json:
               schema:
@@ -2035,13 +2025,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "401":
-          description: Wrong email or password.
+          description: Wrong username or password.
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
         "403":
-          description: Sent from another site (CSRF protection).
+          description: The account still waits for approval, or sent from another site
+            (CSRF protection).
           content:
             application/problem+json:
               schema:
@@ -2064,101 +2055,9 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-  /api/auth/verify-email:
-    post:
-      summary: Confirm an email address with the mailed token
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/VerifyEmailRequest"
-      responses:
-        "204":
-          description: Verified.
-        "400":
-          description: Invalid body, or the link is invalid, used or expired.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "403":
-          description: Sent from another site (CSRF protection).
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "429":
-          description: Too many attempts; `Retry-After` says when to try again.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-  /api/auth/resend-verification:
-    post:
-      summary: Mail a new verification link
-      description: Same answer whether or not the email has an unverified account.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/EmailRequest"
-      responses:
-        "204":
-          description: Accepted.
-        "400":
-          description: Invalid request body.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "403":
-          description: Sent from another site (CSRF protection).
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "429":
-          description: Too many attempts; `Retry-After` says when to try again.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-  /api/auth/forgot-password:
-    post:
-      summary: Mail a password reset link
-      description: Same answer whether or not the email has an account.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/EmailRequest"
-      responses:
-        "204":
-          description: Accepted.
-        "400":
-          description: Invalid request body.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "403":
-          description: Sent from another site (CSRF protection).
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "429":
-          description: Too many attempts; `Retry-After` says when to try again.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
   /api/auth/reset-password:
     post:
-      summary: Set a new password with the mailed token
+      summary: Set a new password with the token of a reset link
       description: Logs the account out everywhere. Does not log in.
       requestBody:
         required: true
@@ -2208,8 +2107,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "401":
-          description: Not logged in, or wrong password (or email, for an account without
-            one).
+          description: Not logged in, or wrong password.
           content:
             application/problem+json:
               schema:
@@ -2222,6 +2120,165 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "429":
           description: Too many attempts; `Retry-After` says when to try again.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/admin/signups:
+    get:
+      summary: Sign-ups waiting for approval, oldest first (admins only)
+      description: One that nobody answers is deleted after two weeks.
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The waiting sign-ups.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignupList"
+        "401":
+          description: Not logged in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: Not an admin.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/admin/signups/{id}/approve:
+    post:
+      summary: Let a waiting player in (admins only)
+      description: They can log in from now on.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            example: 0b8e9f5c-6f7e-4c43-9d55-0d5f8e7b3a21
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Approved.
+        "400":
+          description: Invalid id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: Not logged in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: Not an admin, or sent from another site (CSRF protection).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: No sign-up with this id is waiting; it may be answered.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/admin/signups/{id}:
+    delete:
+      summary: Decline and delete a waiting sign-up (admins only)
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            example: 0b8e9f5c-6f7e-4c43-9d55-0d5f8e7b3a21
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Deleted.
+        "400":
+          description: Invalid id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: Not logged in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: Not an admin, or sent from another site (CSRF protection).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: No sign-up with this id is waiting; it may be answered.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/admin/reset-links:
+    post:
+      summary: Make a one-time password reset link for a player (admins only)
+      description: The admin passes it on. It works once, for a day, and replaces the
+        player's earlier link. Their password and sessions stay as they are
+        until it is used.
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateResetLinkRequest"
+      responses:
+        "201":
+          description: The link. It is shown only here.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResetLink"
+        "400":
+          description: Invalid request body.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: Not logged in.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: Not an admin, or sent from another site (CSRF protection).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: No approved account has this username.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: Request body is not JSON.
           content:
             application/problem+json:
               schema:
@@ -2491,8 +2548,7 @@ paths:
       summary: Submit a puzzle for publishing
       description: The server checks that the puzzle has exactly one solution in the
         background (PRD FR-27); poll the returned submission until it is no
-        longer pending. Unique puzzles are published at once. Needs a confirmed
-        email.
+        longer pending. Unique puzzles are published at once.
       security:
         - session: []
       requestBody:
@@ -2521,7 +2577,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "403":
-          description: Email not confirmed, or sent from another site (CSRF protection).
+          description: Sent from another site (CSRF protection).
           content:
             application/problem+json:
               schema:
@@ -2624,7 +2680,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "403":
-          description: Email not confirmed, or sent from another site (CSRF protection).
+          description: Sent from another site (CSRF protection).
           content:
             application/problem+json:
               schema:
@@ -2646,9 +2702,9 @@ paths:
       summary: Read a puzzle's clues from a photo
       description: "An AI model reads the grid, which takes some seconds, and nothing
         is stored: the player checks the clues and submits them as usual (PRD
-        FR-34). The photo goes to an outside AI service and isn't kept. Needs a
-        confirmed email. `AuthConfig.photoImport` says whether it is available
-        and up to which size."
+        FR-34). The photo goes to an outside AI service and isn't kept.
+        `AuthConfig.photoImport` says whether it is available and up to which
+        size."
       security:
         - session: []
       parameters:
@@ -2697,7 +2753,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "403":
-          description: Email not confirmed, or sent from another site (CSRF protection).
+          description: Sent from another site (CSRF protection).
           content:
             application/problem+json:
               schema:
@@ -3055,7 +3111,7 @@ paths:
       summary: Start a ranked attempt at today's daily puzzle
       description: "One attempt per player and daily (PRD FR-25): the clock starts on
         the server now and doesn't stop. Starting again returns the attempt
-        already started. Needs a confirmed email."
+        already started."
       security:
         - session: []
       parameters:
@@ -3095,8 +3151,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "403":
-          description: The path names another user, the email isn't confirmed, or the
-            request came from another site (CSRF protection).
+          description: The path names another user, or the request came from another site
+            (CSRF protection).
           content:
             application/problem+json:
               schema:
@@ -3172,8 +3228,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "403":
-          description: The path names another user, the email isn't confirmed, or the
-            request came from another site (CSRF protection).
+          description: The path names another user, or the request came from another site
+            (CSRF protection).
           content:
             application/problem+json:
               schema:
@@ -3287,126 +3343,6 @@ paths:
                 $ref: "#/components/schemas/Leaderboard"
         "400":
           description: Invalid area or query.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-  /api/users/{userId}/display-name:
-    get:
-      summary: The name the logged-in player shows on leaderboards
-      security:
-        - session: []
-      parameters:
-        - schema:
-            type: string
-            minLength: 1
-            maxLength: 64
-            description: Must be the logged-in user's id; anything else is refused with 403.
-          required: true
-          description: Must be the logged-in user's id; anything else is refused with 403.
-          name: userId
-          in: path
-      responses:
-        "200":
-          description: The name, or null.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DisplayName"
-        "400":
-          description: Invalid id.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "401":
-          description: Not logged in.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "403":
-          description: The path names another user, or the request came from another site
-            (CSRF protection).
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "429":
-          description: Too many requests; `Retry-After` says when to try again.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-    put:
-      summary: Choose, change or remove the name shown on leaderboards
-      description: "3 to 20 of A–Z, a–z, 0–9, _ . or -, with at least one letter or
-        digit. Names are public and unique, ignoring case. Null removes it: the
-        player then shows as anonymous."
-      security:
-        - session: []
-      parameters:
-        - schema:
-            type: string
-            minLength: 1
-            maxLength: 64
-            description: Must be the logged-in user's id; anything else is refused with 403.
-          required: true
-          description: Must be the logged-in user's id; anything else is refused with 403.
-          name: userId
-          in: path
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SetDisplayNameRequest"
-      responses:
-        "200":
-          description: The name now.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DisplayName"
-        "400":
-          description: Invalid body, or a name that can't be used.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "401":
-          description: Not logged in.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "403":
-          description: The path names another user, or the request came from another site
-            (CSRF protection).
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "409":
-          description: Another player has this name.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "413":
-          description: Request body larger than 64 KiB.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "415":
-          description: Request body is not JSON.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "429":
-          description: Too many requests; `Retry-After` says when to try again.
           content:
             application/problem+json:
               schema:

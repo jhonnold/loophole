@@ -5,7 +5,7 @@ const PRUNE_AT = 10_000;
 const PRUNE_EVERY_MS = 60_000;
 /**
  * The most keys held at once. A new key past this evicts the oldest one, so a flood of distinct
- * emails or addresses can't grow the process's memory without bound, and can't lock other clients
+ * usernames or addresses can't grow the process's memory without bound, and can't lock other clients
  * out either.
  */
 const MAX_KEYS = 100_000;
