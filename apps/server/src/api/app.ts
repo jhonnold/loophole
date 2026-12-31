@@ -11,7 +11,7 @@ import {
   type Step,
   serializePuzzle,
 } from "@loophole/core";
-import type { Context, Env } from "hono";
+import type { Context, Env, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { serveStatic } from "hono/bun";
 import { HTTPException } from "hono/http-exception";
@@ -54,13 +54,7 @@ import { sameOriginOnly } from "./csrf.ts";
 import { type DailyRouteDeps, registerDailyRoutes } from "./daily.ts";
 import { type HealthRouteDeps, registerHealthRoutes } from "./health.ts";
 import { observe } from "./observe.ts";
-import {
-  MAX_PHOTO_BYTES,
-  PHOTO_PATH,
-  type PhotoRouteDeps,
-  registerPhotoRoutes,
-  requireLength,
-} from "./photos.ts";
+import { MAX_PHOTO_BYTES, PHOTO_PATH, type PhotoRouteDeps, registerPhotoRoutes } from "./photos.ts";
 import { problem, problemResponse, tooManyRequests } from "./problem.ts";
 import { registerProgressRoutes } from "./progress.ts";
 import { type ReportRouteDeps, registerReportRoutes } from "./reports.ts";
@@ -122,12 +116,8 @@ const HINT_LIMIT: RateRule = { limit: 30, windowMs: MINUTE };
 /** Every puzzle made stays in the library. */
 const GENERATE_LIMIT: RateRule = { limit: 30, windowMs: 60 * MINUTE };
 
-/**
- * A path that asks for a file: a name with an extension, or a dot file. None of the web app's pages
- * has one, so if the file isn't there the answer is 404. The proxy's CrowdSec knows vulnerability
- * scanners by the 404s they collect.
- */
-const FILE_PATH = /\/\.|\.[^/]*$/;
+/** Longest path looked up as a file; the web app has none near it. */
+const MAX_FILE_PATH = 1024;
 
 /** Vite names these files by their content, so a browser never has to ask for one again. */
 const HASHED_FILES = "/_app/immutable/";
@@ -255,7 +245,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
     bodyLimit({ maxSize, onError: (c) => problem(c, 413, "Request body too large") });
   const limitJson = limitBody(MAX_BODY_BYTES);
   const limitPhoto = limitBody(MAX_PHOTO_BYTES);
-  app.use(PHOTO_PATH, requireLength);
+  app.use("/api/*", requireLength);
   app.use("/api/*", (c, next) => (c.req.path === PHOTO_PATH ? limitPhoto : limitJson)(c, next));
   app.use("/api/*", sameOriginOnly(metrics));
   // After the check above and for POST only, so that another site can't use up a visitor's share.
@@ -323,10 +313,9 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   app.all("/api/*", (c) => problem(c, 404, "Not found"));
 
   if (deps.webDir !== undefined) {
-    // No file name can hold a NUL, and looking one up throws.
-    app.use("*", async (c, next) => (c.req.path.includes("\0") ? c.notFound() : next()));
+    app.use("*", async (c, next) => (canBeFile(c.req.path) ? next() : c.notFound()));
     app.use("*", serveStatic({ root: deps.webDir, onFound: cacheHashedFiles }));
-    app.get("*", (c, next) => (FILE_PATH.test(c.req.path) ? c.notFound() : next()));
+    app.get("*", (c, next) => (asksForFile(c.req.path) ? c.notFound() : next()));
     app.get("*", serveStatic({ root: deps.webDir, path: "index.html" }));
   }
 
@@ -391,6 +380,28 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   });
 
   return app;
+}
+
+/**
+ * Refuses a body sent in chunks, which has no `Content-Length`: to measure one, the body limit takes
+ * in all of it before anything else is checked, and holding it costs several times its size.
+ * Browsers always send the length.
+ */
+const requireLength: MiddlewareHandler = async (c, next) =>
+  c.req.raw.headers.has("Transfer-Encoding") ? problem(c, 411, "Length required") : next();
+
+/** Looking up a name with a NUL, or one too long for the file system, throws. */
+function canBeFile(path: string): boolean {
+  return path.length <= MAX_FILE_PATH && !path.includes("\0");
+}
+
+/**
+ * Whether a path asks for a file: a name with an extension, or a dot file. None of the web app's
+ * pages has one, so if the file isn't there the answer is 404. The proxy's CrowdSec knows
+ * vulnerability scanners by the 404s they collect.
+ */
+function asksForFile(path: string): boolean {
+  return path.includes("/.") || path.includes(".", path.lastIndexOf("/"));
 }
 
 function cacheHashedFiles(_path: string, c: Context): void {

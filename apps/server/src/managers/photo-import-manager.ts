@@ -64,9 +64,25 @@ export class PhotoImportManager {
   readonly #deps: PhotoImportManagerDeps;
   /** Users with a read in progress. */
   readonly #reading = new Set<string>();
+  /** Users whose photo is still arriving. */
+  readonly #sending = new Set<string>();
 
   constructor(deps: PhotoImportManagerDeps) {
     this.#deps = deps;
+  }
+
+  /**
+   * Takes in a player's photo, one at a time: a photo that never fully arrives is held in memory
+   * until its connection times out. Throws as `check` does.
+   */
+  async receive<T>(userId: string, photo: () => Promise<T>): Promise<T> {
+    this.check(userId);
+    this.#sending.add(userId);
+    try {
+      return await photo();
+    } finally {
+      this.#sending.delete(userId);
+    }
   }
 
   /**
@@ -130,7 +146,9 @@ export class PhotoImportManager {
    * before a photo is taken in, so that one that would be refused isn't sent for nothing.
    */
   check(userId: string): void {
-    if (this.#reading.has(userId)) throw this.#count("limited", new PhotoInProgressError());
+    if (this.#reading.has(userId) || this.#sending.has(userId)) {
+      throw this.#count("limited", new PhotoInProgressError());
+    }
     if (this.#reading.size >= MAX_IN_PROGRESS) throw this.#count("busy", new PhotoBusyError());
     for (const [key, rule] of this.#rules(userId)) {
       const decision = this.#deps.limiter.peek(key, rule);
