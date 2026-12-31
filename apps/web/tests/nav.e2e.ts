@@ -27,11 +27,28 @@ for (const [path, label, current] of [
   });
 }
 
-test("the account page underlines nothing", async ({ page }) => {
-  await mockDailyApi(page, { user: true });
-  await page.goto("/account");
-  await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("navigation", { name: "Main" }).locator("[aria-current]"),
-  ).toHaveCount(0);
+for (const name of ["Account", "Privacy", "Contact"]) {
+  test(`the ${name.toLowerCase()} page underlines nothing`, async ({ page }) => {
+    await mockDailyApi(page, { user: true });
+    await page.goto(`/${name.toLowerCase()}`);
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Main" }).locator("[aria-current]"),
+    ).toHaveCount(0);
+  });
+}
+
+test("a guest finds privacy and contact from Today, and contact from a lost password", async ({
+  page,
+}) => {
+  await mockDailyApi(page);
+  await page.goto("/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Privacy" }).click();
+  await expect(page.getByRole("heading", { name: "Privacy", exact: true })).toBeVisible();
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Ask an admin for a reset link" }).click();
+  await expect(page.getByRole("link", { name: "Loophole server on Discord" })).toHaveAttribute(
+    "href",
+    /^https:\/\/discord\.gg\//,
+  );
 });

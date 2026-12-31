@@ -143,7 +143,7 @@
     {#if tooLarge}
       <p class="note">Photos are read up to {maxCells} cells, such as 20×20. Choose a smaller size.</p>
     {/if}
-    <span class="note">Your photo is sent to an AI service to be read. We don't keep it.</span>
+    <span class="note">Loophole sends your photo to an AI service to read it, and doesn't keep it. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></span>
   {/if}
   {#if message}<p class="error" role="alert">{message}</p>{/if}
 </section>

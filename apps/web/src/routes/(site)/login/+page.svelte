@@ -39,7 +39,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <button class="primary" type="submit" disabled={busy}>Log in</button>
   </form>
-  <p>Forgot your password? Ask an admin for a reset link.</p>
+  <p>Forgot your password? <a href="/contact">Ask an admin for a reset link</a>.</p>
   <p>New here? <a href="/signup">Sign up</a></p>
   <!-- A guest has no account page, so the theme and play settings are reached from here. -->
   <p>Playing without an account? <a href="/settings">Settings</a> has the theme and how play works.</p>

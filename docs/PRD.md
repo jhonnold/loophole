@@ -115,7 +115,7 @@ Priority: **P0** = required for launch, **P1** = soon after.
 - NFR-3 Correctness: solver, verifier, and generator are covered by unit and property tests; CI blocks merges on failure.
 - NFR-4 Security: argon2id, CSRF protection, secure cookies, rate limits on auth endpoints, parameterized queries, input validation of puzzle uploads. For the public site (added 2026-12-31): limits per address on hints, generations and the whole API; a content security policy, HTTPS only, no framing by other sites, no content sniffing and a strict referrer policy; and known advisories in dependencies cleared and checked daily.
 - NFR-5 Accessibility: keyboard play on desktop, sufficient contrast in both themes, no information conveyed by color alone.
-- NFR-6 Privacy: store only the username, password hash and gameplay data. Provide account deletion. A photo sent to be read (FR-34) goes to OpenRouter and the model's provider, chosen among those that don't keep or train on it, and Loophole neither stores nor logs it.
+- NFR-6 Privacy: store only the username, password hash and gameplay data. Provide account deletion. IP addresses are kept only in memory, for the request limits, and with a guest's puzzle generation until it ends. The Privacy page says all of this, with what the reverse proxy logs, and the Contact page says where to reach an admin. A photo sent to be read (FR-34) goes to OpenRouter and the model's provider, chosen among those that don't keep or train on it, and Loophole neither stores nor logs it.
 
 ## 9. Technical considerations
 
