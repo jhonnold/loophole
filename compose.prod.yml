@@ -8,7 +8,17 @@
 # admin API are published on 127.0.0.1 only, for a Prometheus on this host (ops/prometheus.yml).
 name: loophole-prod
 
+# Every container: a read-only file system but for its volumes (and /tmp, in memory, for the app),
+# no Linux capabilities and no way to gain any, and a cap on processes. The memory limits are well
+# above what the internal site used in a month: 136 MB for the API, 598 MB for the worker.
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 256
+
 x-app: &app
+  <<: *hardened
   build:
     context: .
     args:
@@ -19,6 +29,8 @@ x-app: &app
   env_file: .env.production
   volumes:
     - loophole-data:/data
+  tmpfs:
+    - /tmp:size=64m
   depends_on:
     garage:
       condition: service_healthy
@@ -26,6 +38,8 @@ x-app: &app
 services:
   api:
     <<: *app
+    mem_limit: 512m
+    cpus: 2
     environment:
       HOST: 0.0.0.0
       PORT: "3000"
@@ -49,6 +63,8 @@ services:
 
   worker:
     <<: *app
+    mem_limit: 1g
+    cpus: 2
     command: ["bun", "apps/server/src/worker/main.ts"]
     # On `docker compose stop`/`up` the worker stops claiming jobs and gives a running one
     # WORKER_DRAIN_MS (60 s by default) to finish; a job still running then goes back to the queue
@@ -73,6 +89,9 @@ services:
       start_period: 20s
 
   garage:
+    <<: *hardened
+    mem_limit: 512m
+    cpus: 1
     image: dxflrs/garage:v2.5.0
     restart: unless-stopped
     # Garage's secrets only; the app's settings stay out of this container, and these out of theirs.
