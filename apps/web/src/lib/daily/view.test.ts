@@ -3,10 +3,7 @@ import type { AuthState, User } from "../auth/auth.ts";
 import type { Attempt, Leaderboard, LeaderboardEntry } from "./api.ts";
 import {
   boardRows,
-  coverStatus,
   dailyMode,
-  dailyNote,
-  nextDaily,
   ordinal,
   type PageInput,
   pageStatus,
@@ -231,22 +228,6 @@ describe("a daily's page in the book", () => {
   });
 });
 
-describe("coverStatus", () => {
-  test("shows a ranked attempt first, then progress on the device, then new", () => {
-    expect(coverStatus({ ready: true, attempt: FINISHED })).toEqual({
-      kind: "solved",
-      text: "Solved · 03:18",
-    });
-    expect(coverStatus({ ready: true, attempt: PLAYING }).text).toBe("In progress · ranked");
-    expect(coverStatus({ ready: true, progress: { solved: false, elapsedMs: 400_000 } })).toEqual({
-      kind: "playing",
-      text: "In progress · 06:40",
-    });
-    expect(coverStatus({ ready: true, progress: null }).text).toBe("New · not started");
-    expect(coverStatus({ ready: false }).kind).toBe("missing");
-  });
-});
-
 test("shareText sums up a finished daily", () => {
   expect(shareText("Small", 7, "25 Oct", FINISHED)).toBe(
     "Loophole daily · Small 7×7 · 25 Oct · 03:18 · #214",
@@ -254,29 +235,4 @@ test("shareText sums up a finished daily", () => {
   expect(shareText("Small", 7, "25 Oct", { ...FINISHED, rank: null })).toBe(
     "Loophole daily · Small 7×7 · 25 Oct · 03:18",
   );
-});
-
-describe("Home's next daily", () => {
-  const covers = [
-    { size: 7, puzzleId: "a" },
-    { size: 10, puzzleId: "b" },
-    { size: 20, puzzleId: null },
-    { size: 40, puzzleId: "d" },
-  ];
-  const solved = { kind: "solved", text: "" } as const;
-  const playing = { kind: "playing", text: "" } as const;
-
-  test("resumes the first daily in progress, else starts the first ready and unsolved", () => {
-    expect(nextDaily(covers, { 7: solved, 10: playing })).toEqual({ size: 10, verb: "Resume" });
-    expect(nextDaily(covers, {})).toEqual({ size: 7, verb: "Start" });
-    expect(nextDaily(covers, { 7: solved })).toEqual({ size: 10, verb: "Start" });
-    expect(nextDaily(covers, { 7: solved, 10: solved })).toEqual({ size: 40, verb: "Start" });
-    expect(nextDaily(covers, { 7: solved, 10: solved, 40: solved })).toBeNull();
-  });
-
-  test("the note names the level when every daily has the same one", () => {
-    expect(dailyNote(["hard", "hard", "hard", "hard"])).toBe("All hard · same for everyone");
-    expect(dailyNote(["hard", "medium"])).toBe("Same for everyone");
-    expect(dailyNote([])).toBe("Same for everyone");
-  });
 });

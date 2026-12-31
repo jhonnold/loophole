@@ -72,18 +72,8 @@ export function countdown(ms: number): string {
   return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m ${String(s).padStart(2, "0")}s`;
 }
 
-const JP_WEEKDAYS = ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"];
-
 function date(day: string): Date {
   return new Date(`${day}T00:00:00.000Z`);
-}
-
-/** "日曜日 · Sunday 25 October" (Home artboard). */
-export function dayHeading(day: string): string {
-  const d = date(day);
-  const weekday = d.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
-  const rest = d.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
-  return `${JP_WEEKDAYS[d.getUTCDay()]} · ${weekday} ${rest}`;
 }
 
 /** "Wednesday 30", or "Wed 30" when short, with the month if asked: "Wednesday 30 December". */
@@ -111,11 +101,6 @@ export function addDays(day: string, n: number): string {
 /** "25 Oct". */
 export function shortDay(day: string): string {
   return date(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-}
-
-/** "M", "T", "W", … for the streak strip. */
-export function weekdayLetter(day: string): string {
-  return "SMTWTFS"[date(day).getUTCDay()];
 }
 
 /** The play page of a daily puzzle. */

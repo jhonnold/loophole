@@ -48,9 +48,10 @@ test("a player solves today's 5×5 ranked and sees their rank", async ({ page })
   const [solution] = verify(puzzle).solutions;
 
   await page.goto("/");
-  const covers = page.getByRole("list", { name: "Today's daily puzzles" });
-  await expect(page.getByLabel("Streak")).toContainText("0 day streak");
-  await covers.getByRole("link", { name: /Small.*New · not started/ }).click();
+  const small = page.getByRole("article", { name: "Small 5×5" });
+  await expect(page.getByLabel("Streak")).toContainText("0 days in a row");
+  await expect(small).toContainText("One ranked try");
+  await small.getByRole("link", { name: /^Open/ }).click();
   await expect(page).toHaveURL(`/daily/${day}/5`);
   await page.getByRole("button", { name: "Start" }).click();
   await expect(board(page)).toBeVisible();
@@ -71,6 +72,6 @@ test("a player solves today's 5×5 ranked and sees their rank", async ({ page })
   await expect(page.getByRole("listitem").filter({ hasText: "You" })).toContainText("1");
 
   await page.goto("/");
-  await expect(page.getByLabel("Streak")).toContainText("1 day streak");
-  await expect(covers.getByRole("link", { name: /Small.*Solved/ })).toBeVisible();
+  await expect(page.getByLabel("Streak")).toContainText("1 day in a row");
+  await expect(small).toContainText(/Solved in 00:\d\d, 1st of 1\./);
 });

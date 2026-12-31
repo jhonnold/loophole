@@ -73,7 +73,7 @@ test("progress follows the account to another browser (FR-21)", async ({
   // Another browser, with nothing stored: the home page offers the puzzle, and it opens as left.
   const other = await (await browser.newContext()).newPage();
   await logInPlayer(other, username);
-  await other.getByRole("link", { name: /^Practice · \w+ 5×5 \d\d:\d\d$/ }).click();
+  await other.getByRole("link", { name: /^Carry on with 5×5, \d\d:\d\d so far$/ }).click();
   await expect(other).toHaveURL(`/play/${puzzleId}`);
   await expect(lines(other)).toHaveCount(1);
   await drawAndSync(other, 5, 4);
@@ -128,8 +128,7 @@ test("guest progress joins the account only when asked (FR-21)", async ({
 
   await page.goto("/");
   await page.getByRole("button", { name: "Add to my account" }).click();
-  // Home's New puzzle panel keeps an (empty) status region of its own.
-  await expect(page.getByRole("status").filter({ hasText: "Added your progress" })).toHaveText(
+  await expect(page.getByRole("status")).toHaveText(
     "Added your progress on 1 puzzle to your account.",
   );
   expect(await savedLines(page, puzzleId)).toBe(0);

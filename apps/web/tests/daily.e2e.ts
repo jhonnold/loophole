@@ -1,91 +1,15 @@
 import { createGrid } from "@loophole/core";
 import { expect, type Page, test } from "@playwright/test";
-import { dayHeading, shortDay } from "../src/lib/daily/days.ts";
+import { addDays } from "../src/lib/daily/days.ts";
 import { FIXTURE_SOLUTIONS } from "../src/lib/test-support/solutions.ts";
 import { board, edgePoint, lines, scrollsSideways } from "./board.ts";
-import { attempt, BOARD, DAILY_ID, dayAfter, mockDailyApi, TODAY } from "./daily-mocks.ts";
+import { attempt, BOARD, DAILY_ID, mockDailyApi, TODAY } from "./daily-mocks.ts";
 
 // Daily puzzles, ranked play and leaderboards against a stand-in for the API (daily-mocks.ts):
 // `bun run test:e2e` runs with no server. The real API is covered by daily.auth-e2e.ts.
 
 const grid5 = createGrid(5, 5);
 const SOLUTION = FIXTURE_SOLUTIONS["tiny-5"];
-
-test.describe("home on a phone (HomeV2 artboards, FR-22, FR-24)", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-
-  test("today's puzzles as covers, the countdown and a new puzzle; a guest is offered an account", async ({
-    page,
-  }) => {
-    await mockDailyApi(page);
-    await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Today's puzzles" })).toBeVisible();
-    await expect(page.getByRole("timer")).toContainText("new puzzles in");
-    const covers = page.getByRole("list", { name: "Today's daily puzzles" });
-    const small = covers.getByRole("link", { name: /Small.*New · not started/ });
-    await expect(small).toHaveAttribute("href", `/daily/${TODAY}/5`);
-    await expect(small).toHaveCSS("background-color", "rgb(242, 196, 206)");
-    // The dailies' level, said once for both (PRD FR-7, FR-22).
-    await expect(page.getByText("All hard · same for everyone")).toBeVisible();
-    await expect(covers.getByText("Not ready yet")).toHaveCount(1);
-    // The button under the covers starts the first daily ready.
-    await expect(page.getByRole("link", { name: "Start Small · 5×5" })).toHaveAttribute(
-      "href",
-      `/daily/${TODAY}/5`,
-    );
-    await expect(page.getByText("With an account, your daily solves are ranked")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Sign up" })).toHaveAttribute("href", "/signup");
-    await expect(page.getByRole("heading", { name: "New puzzle 練習" })).toBeVisible();
-    expect(await scrollsSideways(page)).toBe(false);
-  });
-
-  test("a logged-in player sees their streak and their solved daily", async ({ page }) => {
-    await mockDailyApi(page, {
-      user: true,
-      attempt: attempt({ status: "finished", elapsedMs: 198_000, ranked: true, rank: 214 }),
-    });
-    await page.goto("/");
-    await expect(page.getByLabel("Streak")).toContainText("12 day streak");
-    const covers = page.getByRole("list", { name: "Today's daily puzzles" });
-    await expect(covers.getByRole("link", { name: /Small.*Solved · 03:18/ })).toBeVisible();
-  });
-
-  test("an unfinished daily under Continue opens its daily page, not practice (FR-22)", async ({
-    page,
-  }) => {
-    await mockDailyApi(page, { user: true, inProgress: true });
-    await page.goto("/");
-    const resume = page.getByRole("link", { name: `Daily · ${shortDay(TODAY)} · Small 5×5` });
-    await expect(resume).toHaveAttribute("href", `/daily/${TODAY}/5`);
-    await expect(page.locator(`a[href="/play/${DAILY_ID}"]`)).toHaveCount(0);
-  });
-
-  test("the covers and the countdown roll over at 00:00 UTC (FR-22)", async ({ page }) => {
-    const served = { current: TODAY };
-    await mockDailyApi(page, { day: served });
-    await page.clock.install({ time: new Date(`${TODAY}T23:59:50.000Z`) });
-    await page.goto("/");
-    await expect(page.getByRole("timer")).toContainText("new puzzles in 0m");
-    // Midnight passes but the server still has today's set (a device clock ahead of the server's):
-    // the page keeps asking.
-    await page.clock.fastForward(40_000);
-    await expect(page.getByRole("timer")).toContainText("new puzzles in 0m");
-    // The server gets the next day's set, and the next ask shows it.
-    served.current = dayAfter(TODAY);
-    await page.clock.fastForward(40_000);
-    await expect(page.locator(".heading .date")).toHaveText(dayHeading(dayAfter(TODAY)));
-    await expect(page.getByRole("timer")).toContainText("new puzzles in 23h 58m");
-  });
-
-  test("without the server, Home says so and still offers the techniques", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.getByText("Daily puzzles need the server")).toBeVisible();
-    await expect(page.getByRole("link", { name: /New to Slitherlink/ })).toHaveAttribute(
-      "href",
-      "/techniques",
-    );
-  });
-});
 
 test.describe("daily play", () => {
   test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
@@ -256,7 +180,7 @@ const bothReady = (page: Page) =>
       json: {
         day: TODAY,
         live: true,
-        nextAt: `${dayAfter(TODAY)}T00:00:00.000Z`,
+        nextAt: `${addDays(TODAY, 1)}T00:00:00.000Z`,
         puzzles: [
           { size: 5, level: "hard", puzzleId: DAILY_ID },
           { size: 10, level: "hard", puzzleId: "e2e-daily-10" },

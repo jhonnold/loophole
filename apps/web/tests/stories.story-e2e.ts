@@ -108,11 +108,8 @@ test("as a guest, I can start a puzzle in one tap and solve it on my phone", asy
   const { puzzle, lineEdges } = await solvedFromClues(request, id);
   const page = await newPage(browser, PHONE);
   await page.goto("/");
-  // One tap on today's small cover opens the board, no account needed.
-  await page
-    .getByRole("list", { name: "Today's daily puzzles" })
-    .getByRole("link", { name: /Small/ })
-    .tap();
+  // One tap on today's small puzzle opens the board, no account needed.
+  await page.getByRole("link", { name: "Open, Small 5×5" }).tap();
   await expect(board(page)).toHaveAttribute("tabindex", "0");
   await expect(page.getByText("Playing unranked.")).toBeVisible();
   await drawSolution(page, puzzle, lineEdges, true);
@@ -142,7 +139,7 @@ test("as a player, I can leave a puzzle and resume it on another device", async 
 
   const laptop = await newPage(browser, DESKTOP);
   await logInPlayer(laptop, username);
-  await laptop.getByRole("link", { name: /^Practice · \w+ 5×5 \d\d:\d\d$/ }).click();
+  await laptop.getByRole("link", { name: /^Carry on with 5×5, \d\d:\d\d so far$/ }).click();
   await expect(laptop).toHaveURL(`/play/${id}`);
   await expect(lines(laptop)).toHaveCount(1);
   await laptop.context().close();
@@ -256,16 +253,16 @@ test("as a player, I can play today's daily puzzle and keep a streak", async ({
   const { puzzle, lineEdges } = await solvedFromClues(request, id);
   await logInPlayer(page, username);
   await page.goto("/");
-  await expect(page.getByLabel("Streak")).toContainText("0 day streak");
-  const covers = page.getByRole("list", { name: "Today's daily puzzles" });
-  await covers.getByRole("link", { name: /Regular/ }).click();
+  await expect(page.getByLabel("Streak")).toContainText("0 days in a row");
+  const regular = page.getByRole("article", { name: "Regular 10×10" });
+  await regular.getByRole("link", { name: /^Open/ }).click();
   await page.getByRole("button", { name: "Start" }).click();
   await expect(board(page)).toBeVisible();
   // 10×10 needs at least 10 s to count (0.1 s per cell).
   await drawSolution(page, puzzle, lineEdges, false, 11_000);
   await expect(page.getByText("Rank today")).toBeVisible({ timeout: 15_000 });
   await page.goto("/");
-  await expect(page.getByLabel("Streak")).toContainText("1 day streak");
-  await expect(covers.getByRole("link", { name: /Regular.*Solved/ })).toBeVisible();
+  await expect(page.getByLabel("Streak")).toContainText("1 day in a row");
+  await expect(regular).toContainText(/Solved in \d\d:\d\d, /);
   await page.context().close();
 });
