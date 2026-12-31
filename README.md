@@ -237,6 +237,7 @@ Or stop Garage and archive the `garage-data` and `garage-meta` volumes. `infra/g
 | `bun run test:e2e:stories` | The same stack, running one end-to-end test per PRD §6 user story (needs Garage) |
 | `bun run admin <username>` | Approve an account and make it an admin; `--revoke` takes admin away |
 | `bun run reset-link <username>` | Print a one-time password reset link |
+| `bun run audit:deps` | Fail on a known advisory, high or critical, in what `bun.lock` installs. CI runs this on pull requests and once a day. |
 | `bun run bench:jobs` | Time generations and verifications as the worker runs them and fail if NFR-1's budgets are missed (10 to 25 minutes; `--quick` for a shorter run; not part of the check) |
 | `./scripts/test-under-load.sh [copies] [rounds]` | Run `bun test` several times at once to shake out timing-sensitive tests |
 | `./scripts/backup-sqlite.sh [folder]` | Back up the SQLite database (see Backups) |

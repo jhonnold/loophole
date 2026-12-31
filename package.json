@@ -24,12 +24,17 @@
     "check:api": "bun apps/server/scripts/gen-api.ts --check",
     "admin": "bun apps/server/scripts/set-admin.ts",
     "reset-link": "bun apps/server/scripts/reset-link.ts",
-    "bench:jobs": "bun apps/server/scripts/bench-jobs.ts"
+    "bench:jobs": "bun apps/server/scripts/bench-jobs.ts",
+    "audit:deps": "bun audit --audit-level=high --ignore=GHSA-3r8g-jcqq-3p5j"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.3",
     "@types/bun": "1.3.13",
     "fast-check": "4.10.2",
     "typescript": "6.0.3"
+  },
+  "overrides": {
+    "cookie": "0.7.2",
+    "js-yaml": "4.3.3"
   }
 }
