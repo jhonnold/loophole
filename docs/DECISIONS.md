@@ -1021,3 +1021,8 @@ Entry format:
 - **Question:** How much may each production container use, and where does a backup's copy go when the file system is read-only?
 - **Decision:** 512 MB and 2 CPUs for the API, 1 GB and 2 CPUs for the worker, 512 MB and 1 CPU for Garage, 256 processes each. All drop every capability and can't gain any. The API and the worker get a 64 MB `/tmp` in memory. A backup's temporary copy goes in `/data` instead of `/tmp`, and a restore reads the backup from standard input.
 - **Reason:** In a month the internal site's API peaked at 136 MB and its worker at 598 MB, and the three ran 10 to 16 processes each. A `/tmp` in memory counts towards the container's limit, and a copy of the database grows with it.
+
+## 2026-12-31 · WT35 `hardening` · Rules for main on GitHub
+- **Question:** What may reach main, and how do the actions that build it stay fixed?
+- **Decision:** Main takes pull requests only, with `check`, `e2e` and `audit` green. No approval is needed, a branch doesn't have to be up to date with main, and nobody bypasses the rules. Force pushes and deletion are refused. GitHub also refuses to run an action that isn't pinned to a commit.
+- **Reason:** A merge deploys by itself, so nothing unchecked should get there. There is one maintainer, so nobody else could approve. Asking for up-to-date branches would run every check again for each merge. In an emergency, the owner can switch the ruleset off.
