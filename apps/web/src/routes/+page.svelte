@@ -62,9 +62,6 @@
   function show(day: string | null) {
     const to = week ? dayToOpen(week, day) : { kind: "load" as const };
     if (to.kind === "load") return void load(day);
-    // A week still on its way was for a day that is no longer asked for.
-    loads++;
-    loading = false;
     if (to.kind === "open") open = to.day;
     else if (week) turnTo("/");
   }
@@ -77,10 +74,15 @@
     const boards = found.ok ? await withBoards(found.value, sources) : null;
     if (token !== loads) return;
     loading = false;
+    // Turned to another day meanwhile: of use only if that day is in this week too.
+    if (day !== asked && (!boards || dayToOpen(boards.week, asked).kind === "load")) return;
     if (found.ok && boards !== null) {
+      // The streak and the desk move on with the day, and couldn't be read without the server.
+      const behind = week === null || (week && week.today !== boards.week.today);
       loadedAt = Date.now();
       ({ week, saves } = boards);
-      show(day);
+      show(asked);
+      if (behind) refreshMine();
     } else if (day !== null && !found.ok && [400, 404].includes(found.status)) {
       turnTo("/");
     } else {
@@ -88,8 +90,24 @@
     }
   }
 
+  // Who the streak and the desk are for: a user's id or "guest", null until that is known.
+  let loadedFor: string | null = null;
+
   async function refreshDesk() {
-    desk = await inProgress(DESK_PUZZLES);
+    const who = loadedFor;
+    const found = await inProgress(DESK_PUZZLES);
+    if (who === loadedFor) desk = found;
+  }
+
+  async function refreshStreak() {
+    const who = loadedFor;
+    const found = $auth.status === "user" ? await daily.summary($auth.user.id) : null;
+    if (who === loadedFor) summary = found;
+  }
+
+  function refreshMine() {
+    void refreshStreak();
+    void refreshDesk();
   }
 
   async function putAway(puzzleId: string) {
@@ -121,17 +139,14 @@
 
   // The streak and the desk depend on who is logged in, so load them once that is known. The week
   // does too, but is asked for at once: the server knows who asks.
-  let loadedFor: string | null = null;
   $effect(() => {
     if ($auth.status === "loading") return;
-    const user = $auth.status === "user" ? $auth.user.id : null;
-    const who = user ?? "guest";
+    const who = $auth.status === "user" ? $auth.user.id : "guest";
     if (who === loadedFor) return;
     if (loadedFor !== null) untrack(() => void load(asked));
     loadedFor = who;
     summary = null;
-    if (user !== null) void daily.summary(user).then((s) => (summary = s));
-    void refreshDesk();
+    refreshMine();
   });
 
   /** A day's puzzles as the book shows them. */
@@ -231,7 +246,7 @@
 
   {#if guest}
     <FirstTime />
-  {:else if desk !== null && desk.items.length > 0}
+  {:else if desk !== null && desk.total > 0}
     <Desk page={desk} onputaway={putAway} />
   {/if}
 </main>
