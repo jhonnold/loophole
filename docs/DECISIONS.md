@@ -1016,3 +1016,8 @@ Entry format:
 - **Question:** Where do players report problems and ask for a password reset, and where are the two pages linked?
 - **Decision:** Problems go to GitHub issues; lost passwords and anything private go to an admin on Discord (Jay). Security problems go there too, or to GitHub's private reports. A footer links both pages. It comes from the layout of the route group `(site)`, which holds every page but the play screens, the editor and the admin page. The photo card links Privacy, and "Forgot your password?" links Contact. The addresses are constants in `lib/contact.ts`.
 - **Reason:** The site stores no email, so it can't write to a player, and a public issue is no place for a reset link. Under a board, a footer would take room and catch stray taps.
+
+## 2026-12-31 · WT35 `hardening` · Container limits
+- **Question:** How much may each production container use, and where does a backup's copy go when the file system is read-only?
+- **Decision:** 512 MB and 2 CPUs for the API, 1 GB and 2 CPUs for the worker, 512 MB and 1 CPU for Garage, 256 processes each. All drop every capability and can't gain any. The API and the worker get a 64 MB `/tmp` in memory. A backup's temporary copy goes in `/data` instead of `/tmp`, and a restore reads the backup from standard input.
+- **Reason:** In a month the internal site's API peaked at 136 MB and its worker at 598 MB, and the three ran 10 to 16 processes each. A `/tmp` in memory counts towards the container's limit, and a copy of the database grows with it.

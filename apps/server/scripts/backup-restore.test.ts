@@ -11,9 +11,15 @@ import { openDatabase } from "../src/adapters/db/database.ts";
 const BACKUP = new URL("./backup-db.ts", import.meta.url).pathname;
 const RESTORE = new URL("./restore-db.ts", import.meta.url).pathname;
 
-async function run(script: string, args: string[], databasePath: string): Promise<number> {
+async function run(
+  script: string,
+  args: string[],
+  databasePath: string,
+  stdin?: Uint8Array,
+): Promise<number> {
   const child = Bun.spawn([process.execPath, script, ...args], {
     env: { ...process.env, DATABASE_PATH: databasePath },
+    stdin,
     stdout: "ignore",
     stderr: "ignore",
   });
@@ -51,6 +57,16 @@ test("a backup of an open database keeps rows still in its WAL, and restores ove
     expect(restored.query("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
     restored.close();
     db.close();
+
+    // The same through standard input, as in production. Without a whole backup nothing changes.
+    const piped = join(dir, "piped.sqlite");
+    const backup = Bun.gzipSync(readFileSync(copy));
+    expect(await run(RESTORE, ["-"], piped, backup)).toBe(0);
+    expect(readFileSync(piped)).toEqual(readFileSync(copy));
+    for (const broken of [new Uint8Array(), backup.subarray(0, backup.length / 2)]) {
+      expect(await run(RESTORE, ["-"], piped, broken)).not.toBe(0);
+    }
+    expect(readFileSync(piped)).toEqual(readFileSync(copy));
   } finally {
     rmSync(dir, { recursive: true });
   }

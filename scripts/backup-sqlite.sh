@@ -20,8 +20,10 @@ chmod 700 "$DEST"
 trap 'rm -f "$DEST/$NAME" "$DEST/$NAME.gz.part"' EXIT
 
 if [ -n "${COMPOSE_FILE:-}" ]; then
+  # In the database's own volume: the container's /tmp is small and in memory. A copy that an
+  # interrupted run left there goes first.
   docker compose exec -T api sh -c \
-    "bun apps/server/scripts/backup-db.ts /tmp/$NAME && gzip -c /tmp/$NAME; status=\$?; rm -f /tmp/$NAME; exit \$status" \
+    "find /data -name 'loophole-*.sqlite' -mmin +60 -delete; bun apps/server/scripts/backup-db.ts /data/$NAME && gzip -c /data/$NAME; status=\$?; rm -f /data/$NAME; exit \$status" \
     >"$DEST/$NAME.gz.part"
   mv "$DEST/$NAME.gz.part" "$DEST/$NAME.gz"
 else
