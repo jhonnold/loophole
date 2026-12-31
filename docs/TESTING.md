@@ -69,7 +69,7 @@ The account, publishing and progress end-to-end tests (`tests/*.auth-e2e.ts`) ha
 
 The story suite (`tests/*.story-e2e.ts`, `bun run test:e2e:stories`) has one test per user story in PRD §6. Its config, `playwright.stories.config.ts`, reuses the auth config's API, worker, fresh database and services, so it needs Garage and skips itself without it.
 
-The accessibility checks (`tests/a11y.e2e.ts`) run axe-core's WCAG 2.2 A and AA rules (`@axe-core/playwright`) on the main screens in both themes, on a phone and a desktop, with the daily and admin stand-ins for screens that need the API (`tests/daily-mocks.ts`, `tests/admin-mocks.ts`). A new screen gets a line in its list. `tests/clock.e2e.ts` drives the play clock with Playwright's fake clock (`page.clock`), so seconds pass on demand.
+The accessibility checks (`tests/a11y.e2e.ts`) run axe-core's WCAG 2.2 A and AA rules (`@axe-core/playwright`) on the main screens in both themes, on a phone and a desktop, with the daily and admin stand-ins for screens that need the API (`tests/daily-mocks.ts`, `tests/admin-mocks.ts`). A new screen gets a line in its list. The same tests fail when the content security policy blocks anything on a screen (`tests/csp.ts`); `tests/csp.e2e.ts` checks that it does block what isn't the site's own. `tests/clock.e2e.ts` drives the play clock with Playwright's fake clock (`page.clock`), so seconds pass on demand.
 
 The daily puzzle screens need the API, which `vite preview` doesn't have, so `tests/daily.e2e.ts` answers the daily, attempt, leaderboard, session and progress routes itself with `page.route` (`tests/daily-mocks.ts`), with the tiny-5 fixture as today's 5×5.
 

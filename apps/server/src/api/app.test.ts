@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import {
   BUILTIN_PUZZLES,
   createPuzzle,
@@ -625,6 +625,38 @@ describe("limits per address (NFR-4)", () => {
     expect(limiter.size).toBe(0);
     await send("POST", "/api/auth/login", { username: "nobody", password: "hunter22" });
     expect(limiter.size).toBeGreaterThan(0);
+  });
+});
+
+describe("security headers (NFR-4)", () => {
+  test("are on pages, files, API answers and every kind of error", async () => {
+    await withWebDir(async (webDir) => {
+      const { app, puzzles } = setup({ webDir });
+      const expectHeaders = (res: Response, status: number) => {
+        expect(res.status).toBe(status);
+        expect(res.headers.get("Content-Security-Policy")).toBe("frame-ancestors 'none'");
+        expect(res.headers.get("X-Frame-Options")).toBe("DENY");
+        expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+        expect(res.headers.get("Referrer-Policy")).toBe("same-origin");
+        expect(res.headers.get("Strict-Transport-Security")).toBe("max-age=31536000");
+      };
+      expectHeaders(await app.request("/"), 200);
+      expectHeaders(await app.request("/play/abc"), 200);
+      expectHeaders(await app.request("/robots.txt"), 200);
+      expectHeaders(await app.request("/api/puzzles"), 200);
+      expectHeaders(await app.request("/api/nothing"), 404);
+      spyOn(puzzles, "listLibrary").mockImplementation(() => {
+        throw new Error("broken on purpose");
+      });
+      const quiet = spyOn(console, "error").mockImplementation(() => {});
+      try {
+        expectHeaders(await app.request("/api/puzzles"), 500);
+      } finally {
+        quiet.mockRestore();
+      }
+      for (let n = 0; n < 600; n++) await app.request("/api/health");
+      expectHeaders(await app.request("/api/health"), 429);
+    });
   });
 });
 

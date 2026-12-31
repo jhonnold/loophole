@@ -3,13 +3,15 @@ import { expect, type Page, test } from "@playwright/test";
 import { FIXTURE_SOLUTIONS } from "../src/lib/test-support/solutions.ts";
 import { mockAdminApi } from "./admin-mocks.ts";
 import { board } from "./board.ts";
+import { cspViolations } from "./csp.ts";
 import { attempt, inProgressList, mockDailyApi, TODAY } from "./daily-mocks.ts";
 import { mockLibraryApi } from "./library-mocks.ts";
 import { choosePhoto, mockPhotoApi } from "./photo-mocks.ts";
 
 // Automated accessibility checks (PRD NFR-5): axe-core's WCAG 2.2 A and AA rules, contrast
 // included, on the main screens in both themes, on a phone and a desktop. Screens that need the
-// API get the daily and admin stand-ins.
+// API get the daily and admin stand-ins. Since they visit every screen, they also check that the
+// content security policy (NFR-4) blocks nothing there.
 
 interface Screen {
   readonly name: string;
@@ -189,6 +191,7 @@ for (const theme of ["light", "dark"] as const) {
       for (const screen of SCREENS) {
         test(`${screen.name} has no WCAG A or AA violations (NFR-5)`, async ({ page }) => {
           await page.addInitScript((t) => localStorage.setItem("loophole:theme", t), theme);
+          const blocked = await cspViolations(page);
           await screen.mock?.(page);
           await page.goto(screen.path);
           await page.waitForLoadState("networkidle");
@@ -200,6 +203,7 @@ for (const theme of ["light", "dark"] as const) {
             v.nodes.map((n) => `${v.id}: ${n.target.join(" ")} — ${n.failureSummary ?? ""}`),
           );
           expect(found).toEqual([]);
+          expect(blocked).toEqual([]);
         });
       }
     });

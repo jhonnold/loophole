@@ -75,6 +75,7 @@ import {
   PuzzleListSchema,
   PuzzleSchema,
 } from "./schemas.ts";
+import { securityHeaders } from "./security-headers.ts";
 import { currentUser } from "./session-cookie.ts";
 import { registerSubmissionRoutes, type SubmissionRouteDeps } from "./submissions.ts";
 
@@ -237,6 +238,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
   const app = new OpenAPIHono({ defaultHook: validationHook });
 
   app.use("*", observe(metrics, deps.accessLog ?? false));
+  app.use("*", securityHeaders());
   const limitAddress = addressLimits(deps.trafficLimiter, deps.trustProxy);
   app.use("/api/*", limitAddress("api", API_LIMIT));
   const limitBody = (maxSize: number) =>
