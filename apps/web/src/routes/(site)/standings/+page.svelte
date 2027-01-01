@@ -2,28 +2,29 @@
   import { isLevel, LEVELS, type Level } from "@loophole/core";
   import { MediaQuery } from "svelte/reactivity";
   import { goto } from "$app/navigation";
-  import { page } from "$app/state";
   import { auth } from "$lib/auth/index.ts";
   import BoardRows from "$lib/components/BoardRows.svelte";
+  import PageHead from "$lib/components/PageHead.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import type { DailySet, Leaderboard } from "$lib/daily/api.ts";
   import { coverTint, DAILY_SIZES, PAST_DAILY_SIZES, sizeName, standingsPath } from "$lib/daily/days.ts";
   import { daily } from "$lib/daily/index.ts";
   import { ordinal, standing } from "$lib/daily/view.ts";
   import { levelName } from "$lib/puzzles/source.ts";
+  import { searchParams } from "$lib/search-params.ts";
 
   // Standings (PhoneStandings and WideStandings artboards, PRD FR-23): both daily sizes, today's or
   // of all time. What is shown comes from the address, so it can be linked:
   // ?size=10&scope=all&level=easy. The size only picks the tab that is open on a phone.
   const wide = new MediaQuery("min-width: 720px");
 
-  const asked = $derived(Number(page.url.searchParams.get("size")));
-  const scope = $derived(page.url.searchParams.get("scope") === "all" ? "all" : "today");
+  const asked = $derived(Number(searchParams().get("size")));
+  const scope = $derived(searchParams().get("scope") === "all" ? "all" : "today");
   // Dailies of a past size link to its all-time board, which is then the only one shown.
   const past = $derived(scope === "all" && PAST_DAILY_SIZES.includes(asked));
   const size = $derived(past || DAILY_SIZES.includes(asked) ? asked : DAILY_SIZES[0]);
   const askedLevel = $derived.by(() => {
-    const level = page.url.searchParams.get("level");
+    const level = searchParams().get("level");
     return isLevel(level) ? level : null;
   });
 
@@ -94,9 +95,10 @@
   };
 </script>
 
-<svelte:head>
-  <title>Standings · Loophole</title>
-</svelte:head>
+<PageHead
+  title="Daily Slitherlink standings"
+  description="The fastest solves of today's 5×5 and 10×10 daily Slitherlink puzzles, and the best times of all at each level."
+/>
 
 {#snippet place(s: number)}
   {@const board = readable(s)}

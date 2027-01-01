@@ -2,10 +2,10 @@
   import { isLevel, LEVELS } from "@loophole/core";
   import { MediaQuery } from "svelte/reactivity";
   import { goto } from "$app/navigation";
-  import { page } from "$app/state";
   import { auth } from "$lib/auth/index.ts";
   import BlankSquare from "$lib/components/BlankSquare.svelte";
   import Book from "$lib/components/Book.svelte";
+  import PageHead from "$lib/components/PageHead.svelte";
   import PageTurn from "$lib/components/PageTurn.svelte";
   import PuzzleSquare from "$lib/components/PuzzleSquare.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
@@ -23,6 +23,7 @@
     tagsFor,
     toggleTag,
   } from "$lib/puzzles/tags.ts";
+  import { searchParams } from "$lib/search-params.ts";
   import { localBoard } from "$lib/sync/index.ts";
 
   // The Puzzles book (PhonePuzzles and WidePuzzles artboards, PRD FR-32): tags on top, a tab per
@@ -31,7 +32,7 @@
 
   const known = $derived($auth.status !== "loading");
   const signedIn = $derived($auth.status === "user");
-  const asked = $derived(choiceFrom(page.url.searchParams));
+  const asked = $derived(choiceFrom(searchParams()));
   const choice = $derived(signedIn ? asked : guestChoice(asked));
   const tags = $derived(tagsFor(signedIn, wide.current));
   const tagged = $derived(tags.some((t) => choice[t.group] === t.value));
@@ -94,9 +95,10 @@
   });
 </script>
 
-<svelte:head>
-  <title>Puzzles · Loophole</title>
-</svelte:head>
+<PageHead
+  title="Slitherlink puzzles, easy to hard"
+  description="Browse free Slitherlink puzzles at easy, medium and hard, or make a new one in the size you want. Every puzzle has exactly one solution."
+/>
 
 {#snippet turn(to: number, words: string, forward: boolean)}
   {#if to >= 0 && to < pages}

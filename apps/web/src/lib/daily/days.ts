@@ -4,7 +4,7 @@ import type { Level } from "@loophole/core";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The daily size classes, smallest first. */
+/** The daily size classes, smallest first. The descriptions of Today and Standings name them too. */
 export const DAILY_SIZES = [5, 10];
 /** Size classes no longer made (WT31). Their dailies and all-time leaderboards stay. */
 export const PAST_DAILY_SIZES = [7, 20, 40];

@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Hook } from "@hono/zod-openapi";
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 import {
@@ -54,6 +56,7 @@ import { sameOriginOnly } from "./csrf.ts";
 import { type DailyRouteDeps, registerDailyRoutes } from "./daily.ts";
 import { type HealthRouteDeps, registerHealthRoutes } from "./health.ts";
 import { observe } from "./observe.ts";
+import { type PageDeps, pageInfo, withHead } from "./pages.ts";
 import { MAX_PHOTO_BYTES, PHOTO_PATH, type PhotoRouteDeps, registerPhotoRoutes } from "./photos.ts";
 import { problem, problemResponse, tooManyRequests } from "./problem.ts";
 import { registerProgressRoutes } from "./progress.ts";
@@ -89,7 +92,7 @@ export interface AppDeps
    * and sign-up counts out of the other one.
    */
   readonly trafficLimiter: RateLimiter;
-  /** Folder of the built web app to serve at `/`, with `index.html` for unknown paths. */
+  /** Folder of the built web app to serve at `/`, with `200.html` for pages that have no file. */
   readonly webDir?: string;
   /** Request counts and auth failures for monitoring; route tests leave it out. */
   readonly metrics?: ApiMetrics;
@@ -312,12 +315,7 @@ export function createApp(deps: AppDeps): OpenAPIHono {
 
   app.all("/api/*", (c) => problem(c, 404, "Not found"));
 
-  if (deps.webDir !== undefined) {
-    app.use("*", async (c, next) => (canBeFile(c.req.path) ? next() : c.notFound()));
-    app.use("*", serveStatic({ root: deps.webDir, onFound: cacheHashedFiles }));
-    app.get("*", (c, next) => (asksForFile(c.req.path) ? c.notFound() : next()));
-    app.get("*", serveStatic({ root: deps.webDir, path: "index.html" }));
-  }
+  if (deps.webDir !== undefined) serveWebApp(app, deps.webDir, deps);
 
   app.notFound((c) => problem(c, 404, "Not found"));
 
@@ -389,6 +387,35 @@ export function createApp(deps: AppDeps): OpenAPIHono {
  */
 const requireLength: MiddlewareHandler = async (c, next) =>
   c.req.raw.headers.has("Transfer-Encoding") ? problem(c, 411, "Length required") : next();
+
+/** The page the web app renders in the browser; every address without a file of its own gets it. */
+const SHELL = "200.html";
+
+/** Serves the built web app: its files, its prerendered pages (`/puzzles` is puzzles.html) and the shell. */
+function serveWebApp(app: OpenAPIHono, root: string, deps: PageDeps): void {
+  const shell = readFileSync(join(root, SHELL), "utf8");
+  const prerendered = new Set(
+    readdirSync(root, { recursive: true, encoding: "utf8" })
+      .filter((name) => name.endsWith(".html") && name !== SHELL && name !== "index.html")
+      .map((name) => `/${name.slice(0, -".html".length)}`),
+  );
+
+  app.use("*", async (c, next) => (canBeFile(c.req.path) ? next() : c.notFound()));
+  app.use("*", serveStatic({ root, onFound: cacheHashedFiles }));
+  app.get("*", (c, next) => (asksForFile(c.req.path) ? c.notFound() : next()));
+  const servePage = serveStatic({ root, rewriteRequestPath: (path) => `${path}.html` });
+  app.get("*", async (c, next) => {
+    const { path } = c.req;
+    if (prerendered.has(path)) return servePage(c, next);
+    // One address per page. Only for pages that exist, so it can't send anyone to another site.
+    const bare = path.slice(0, -1);
+    if (path.endsWith("/") && (prerendered.has(bare) || pageInfo(bare, deps).status === 200)) {
+      return c.redirect(bare + new URL(c.req.url).search, 301);
+    }
+    const page = pageInfo(path, deps);
+    return c.html(withHead(shell, page), page.status);
+  });
+}
 
 /** Looking up a name with a NUL, or one too long for the file system, throws. */
 function canBeFile(path: string): boolean {

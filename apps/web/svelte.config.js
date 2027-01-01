@@ -20,8 +20,16 @@ function inlineScriptHashes() {
 const config = {
   preprocess: vitePreprocess(),
   kit: {
-    // Single-page app: every route is rendered in the browser from this fallback page.
-    adapter: adapter({ fallback: "index.html" }),
+    // The pages that explain or list something are written out as HTML (`prerender` in their
+    // +page.ts), so search engines and AI crawlers can read them. Every other route is rendered in
+    // the browser from this fallback page, whose title and description the API adds (pages.ts).
+    adapter: adapter({ fallback: "200.html" }),
+    prerender: {
+      // Home preloads two API answers, and there is no API during a build. Any other dead link fails it.
+      handleHttpError: ({ path, message }) => {
+        if (!path.startsWith("/api/")) throw new Error(message);
+      },
+    },
     // The fallback page is served at every depth, so asset URLs must be absolute.
     paths: { relative: false },
     // Written into the page as a <meta>, with the hash of SvelteKit's own inline script, so it holds
