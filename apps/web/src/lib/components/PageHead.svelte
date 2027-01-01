@@ -8,9 +8,11 @@
     /** Without the site's name. */
     title: string;
     description: string;
+    /** Facts for search engines (structured-data.ts). */
+    data?: object;
   }
 
-  let { title, description }: Props = $props();
+  let { title, description, data }: Props = $props();
 
   const full = $derived(`${title} · Loophole`);
   // Without the query: with any, it is still the same page to a search engine.
@@ -24,4 +26,9 @@
   <meta property="og:title" content={full} />
   <meta property="og:description" content={description} />
   <meta property="og:url" content={url} />
+  {#if data}
+    <!-- Data, not code: the content security policy lets it be. A "<" could end the element early. -->
+    {@const json = JSON.stringify(data).replaceAll("<", "\\u003c")}
+    {@html `<script type="application/ld+json">${json}</${"script"}>`}
+  {/if}
 </svelte:head>

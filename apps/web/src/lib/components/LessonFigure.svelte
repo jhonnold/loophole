@@ -16,11 +16,14 @@
 </script>
 
 <!-- A technique walked through a picture at a time. The picture is hidden from screen readers; the
-     caption says what it shows and is read out when the step changes. -->
+     caption says what it shows and is read out when the step changes. The other steps' captions are in
+     the page too, for crawlers. -->
 <figure class="lesson">
   <RulePattern pattern={frame} size={168} />
   <figcaption>
-    <p class="caption" aria-live="polite">{frame.caption}</p>
+    <div class="captions" aria-live="polite">
+      {#each frames as f, i (i)}<p class="caption" hidden={i !== at}>{f.caption}</p>{/each}
+    </div>
     <div class="controls">
       <button
         type="button"
@@ -62,11 +65,14 @@
   }
 
   /* Room for the longest caption, so the buttons stay put while stepping. */
-  .caption {
-    margin: 0;
+  .captions {
     min-height: calc(4 * 1.45em);
     font-size: 15px;
     line-height: 1.45;
+  }
+
+  .caption {
+    margin: 0;
   }
 
   .controls {

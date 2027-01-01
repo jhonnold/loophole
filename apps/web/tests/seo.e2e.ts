@@ -3,6 +3,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { SITE_ORIGIN } from "../src/lib/site.ts";
+import { EXAMPLE } from "../src/lib/techniques/example.ts";
+import { LESSONS } from "../src/lib/techniques/lessons.ts";
 import { mockDailyApi } from "./daily-mocks.ts";
 import { mockLibraryApi } from "./library-mocks.ts";
 
@@ -53,6 +55,28 @@ test("the sitemap lists the prerendered pages, and robots.txt names it", async (
   expect(robots).not.toContain("Disallow");
 });
 
+test("the lessons' words are all there without scripts", async ({ request }) => {
+  const captions = async (path: string) =>
+    all(await sent(request, path), /<p class="caption[^>]*>([^<]+)/g);
+  expect(await captions("/techniques")).toHaveLength(LESSONS.flatMap((l) => l.frames).length);
+  expect(await captions("/how-to-play")).toHaveLength(EXAMPLE.length);
+});
+
+test("structured data is valid JSON about this site", async ({ request }) => {
+  for (const [path, type] of [
+    ["/", "WebApplication"],
+    ["/how-to-play", "BreadcrumbList"],
+    ["/techniques", "BreadcrumbList"],
+  ]) {
+    const html = await sent(request, path);
+    const found = all(html, /<script type="application\/ld\+json">(.*?)<\/script>/g);
+    expect(found).toHaveLength(1);
+    expect(JSON.parse(found[0])["@context"]).toBe("https://schema.org");
+    expect(found[0]).toContain(`"${type}"`);
+    expect(found[0]).toContain(SITE_ORIGIN);
+  }
+});
+
 test("the link preview's image is there", async ({ request }) => {
   const [image] = all(await sent(request, "/"), /<meta property="og:image" content="([^"]+)"/g);
   expect(image.startsWith(`${SITE_ORIGIN}/`)).toBe(true);
@@ -74,6 +98,25 @@ test("Home asks the API once for what its head preloads", async ({ page }) => {
   await page.getByRole("link", { name: "Today" }).click();
   await expect(page.locator("[aria-busy=false]")).toBeVisible();
   expect([times("/api/daily/week"), times("/api/session")]).toEqual([2, 1]);
+});
+
+test("a logged-in player never sees Home's words for newcomers", async ({ page }) => {
+  await mockDailyApi(page, { user: true });
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/session", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/");
+  const about = page.locator(".about");
+  await expect(about).toHaveCount(1);
+  await expect(about).toBeHidden();
+  answer();
+  await expect(page.getByRole("link", { name: "Account" })).toBeVisible();
+  await expect(about).toHaveCount(0);
 });
 
 // The HTML is written for a narrow screen and an address without a query: the app puts it right.

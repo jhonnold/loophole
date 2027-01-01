@@ -8,12 +8,12 @@ export interface NavItem {
 
 /**
  * The header's main navigation. Daily puzzles, play and the standings sit
- * under Today; the puzzle library is Puzzles, and the techniques are Learn.
+ * under Today; the puzzle library is Puzzles, and the techniques and how to play are Learn.
  */
 export const NAV: readonly NavItem[] = [
   { href: "/", label: "Today", also: ["/daily", "/play", "/standings"] },
   { href: "/puzzles", label: "Puzzles", also: [] },
-  { href: "/techniques", label: "Learn", also: [] },
+  { href: "/techniques", label: "Learn", also: ["/how-to-play"] },
   { href: "/create", label: "Create", also: [] },
 ];
 
