@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- The link preview image (apps/web/static/og.png): open at 1200×630 and take a screenshot. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Link preview</title>
+<style>
+  @font-face { font-family: Maru; font-weight: 900; src: url("../../apps/web/node_modules/@fontsource/zen-maru-gothic/files/zen-maru-gothic-latin-900-normal.woff2"); }
+  @font-face { font-family: Kaku; font-weight: 500; src: url("../../apps/web/node_modules/@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-500-normal.woff2"); }
+  body { margin: 0; width: 1200px; height: 630px; box-sizing: border-box; padding: 0 76px; display: flex; align-items: center; justify-content: space-between; background: #f4efe3; color: #1e1c19; }
+  .name { display: flex; align-items: center; gap: 26px; font: 900 92px/1 Maru; letter-spacing: -0.01em; }
+  p { margin: 34px 0 0; font: 500 37px/1.4 Kaku; color: #5b554b; }
+  .sheet { background: #fffdf8; border: 4px solid #1e1c19; border-radius: 12px; box-shadow: 10px 10px 0 #1e1c19; }
+  text { font: 500 0.56px Kaku; text-anchor: middle; fill: #1e1c19; }
+</style>
+<div>
+  <div class="name">
+    <svg width="70" height="90" viewBox="0 0 196 252"><polyline points="14,14 182,14 182,126 126,126 126,238 70,238 70,126 14,126" fill="none" stroke="#1e1c19" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 126V14" stroke="#c23b22" stroke-width="26" stroke-linecap="round"/></svg>
+    Loophole
+  </div>
+  <p>Slitherlink in your browser.<br>New puzzles every day.</p>
+</div>
+<svg class="sheet" id="board" width="452" height="452" viewBox="-0.5 -0.5 6 6"></svg>
+<script>
+  // A loop around these cells; each number counts its cell's sides on the loop.
+  const inside = ["11011", "10011", "11110", "01010", "11011"].map((r) => [...r].map(Number));
+  const shown = ["10101", "11010", "01101", "10110", "01011"];
+  const at = (r, c) => inside[r]?.[c] ?? 0;
+  let lines = "", dots = "", text = "";
+  for (let r = 0; r <= 5; r++) for (let c = 0; c <= 5; c++) {
+    dots += `M${c} ${r}h0`;
+    if (at(r, c) !== at(r - 1, c)) lines += `M${c} ${r}h1`;
+    if (at(r, c) !== at(r, c - 1)) lines += `M${c} ${r}v1`;
+    if (shown[r]?.[c] === "1") {
+      const n = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].filter(([y, x]) => at(y, x) !== at(r, c)).length;
+      text += `<text x="${c + 0.5}" y="${r + 0.7}">${n}</text>`;
+    }
+  }
+  document.getElementById("board").innerHTML = `${text}<path d="${dots}" stroke="#1e1c19" stroke-width="0.14" stroke-linecap="round"/><path d="${lines}" stroke="#2e4c8a" stroke-width="0.12" stroke-linecap="round"/>`;
+</script>
