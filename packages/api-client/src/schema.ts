@@ -3083,7 +3083,7 @@ export interface components {
             /** @description Same seed, size, level and generator version give the same puzzle. */
             seed?: string;
             /**
-             * @description Default hard. A board too small for the level's rules gets the next level up; the puzzle's `level` says which.
+             * @description Default hard. A very small or a large board can come out at another level; the puzzle's `level` says which.
              * @enum {string}
              */
             level?: "easy" | "medium" | "hard";

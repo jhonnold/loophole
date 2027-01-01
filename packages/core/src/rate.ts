@@ -1,5 +1,5 @@
 import { EdgeState, type Grid } from "./grid.ts";
-import { LEVEL_SETTINGS } from "./level.ts";
+import { levelSolveOptions } from "./level.ts";
 import type { Puzzle } from "./puzzle.ts";
 import { GROUP_RULES, type RuleId, type Step } from "./rules.ts";
 import { type SolveOptions, solve } from "./solver.ts";
@@ -9,9 +9,9 @@ import { addAround, LINES_ONLY } from "./support.ts";
 // calibrated to a book"): `harderSteps` counts how often the easy rules run dry, `scarceShare` how
 // often there is next to nothing to find.
 
-const EASY: SolveOptions = { rules: [], parity: false, lookahead: false };
-const CORNERS: SolveOptions = { rules: ["corners"], parity: false, lookahead: false };
-const MEDIUM: SolveOptions = { rules: LEVEL_SETTINGS.medium.rules, lookahead: false };
+const EASY: SolveOptions = levelSolveOptions("easy");
+const CORNERS: SolveOptions = { ...EASY, rules: ["corners"] };
+const MEDIUM: SolveOptions = levelSolveOptions("medium");
 const EVERY_RULE: SolveOptions = { lookahead: false };
 
 /** Crosses the play settings can place by themselves (FR-33), so they cost a player nothing. */
@@ -68,9 +68,9 @@ function openEdges(board: Uint8Array): number {
 
 /**
  * How many harder steps `puzzle` takes per 100 lines of its loop: 0 when the easy rules solve it.
- * Each time they get stuck, the solver takes the harder step that opens up the most (with the fewest
- * others it needs first) and goes back to the easy rules. So one harder step early on counts once,
- * however much of the board it unlocks. Infinite when the puzzle can't be solved without lookahead.
+ * Each time they get stuck, the solver takes the one harder step that opens up the most and goes back
+ * to the easy rules. So one harder step early on counts once, however much of the board it unlocks.
+ * Infinite when the puzzle can't be solved without lookahead.
  * A loop shorter than ten lines counts as ten, so one harder step never makes a tiny board hard.
  * Stops counting at `most`, for a caller that only asks whether the puzzle reaches it.
  */
@@ -86,26 +86,28 @@ export function harderSteps(puzzle: Puzzle, most = Number.POSITIVE_INFINITY): nu
       bestHarderStep(puzzle, board, easy, MEDIUM) ??
       bestHarderStep(puzzle, board, easy, EVERY_RULE);
     if (next === null) return Number.POSITIVE_INFINITY;
-    taken += next.taken;
-    board = next.board;
+    taken++;
+    board = next;
   }
   return (100 * taken) / lines;
 }
 
-/** The harder step to take from `board`, where the easy rules are stuck, and the board after it. */
+/**
+ * `board`, where the easy rules are stuck, after the best harder step that needs no other harder one
+ * first. Null when `rules` find none.
+ */
 function bestHarderStep(
   puzzle: Puzzle,
   board: Uint8Array,
   easy: (initial: Uint8Array) => Uint8Array,
   rules: SolveOptions,
-): { readonly taken: number; readonly board: Uint8Array } | null {
+): Uint8Array | null {
   const { steps, support } = trace(puzzle, board, rules);
-  const taken = support.map((on) => [...on].filter((i) => stepCost(steps[i]) > 1).length);
-  const fewest = Math.min(...taken.filter((n) => n > 0));
-  let best: { taken: number; board: Uint8Array; open: number } | null = null;
+  let best: Uint8Array | null = null;
+  let fewestOpen = Number.POSITIVE_INFINITY;
   const tried: Uint8Array[] = [];
   for (const [i, step] of steps.entries()) {
-    if (taken[i] !== fewest) continue;
+    if ([...support[i]].filter((s) => stepCost(steps[s]) > 1).length !== 1) continue;
     // A step an earlier try already led to can't open up more than that try did.
     if (tried.some((t) => step.changes.every((c) => t[c.edge] === c.state))) continue;
     const marked = board.slice();
@@ -113,7 +115,9 @@ function bestHarderStep(
     const after = easy(marked);
     tried.push(after);
     const open = openEdges(after);
-    if (best === null || open < best.open) best = { taken: fewest, board: after, open };
+    if (open >= fewestOpen) continue;
+    best = after;
+    fewestOpen = open;
   }
   return best;
 }
@@ -140,7 +144,8 @@ export function scarceShare(puzzle: Puzzle): number {
   for (;;) {
     autoFill(puzzle, board);
     if (!board.some((_, e) => isOpenLine(e))) return moments > 0 ? scarce / moments : 0;
-    const cheapest = new Map<number, { cost: number; on: ReadonlySet<number>; from: Trace }>();
+    /** The lines that cost `least`, by edge. */
+    const found = new Map<number, { on: ReadonlySet<number>; from: Trace }>();
     let least = Number.POSITIVE_INFINITY;
     for (const rules of SEARCH_RULES) {
       const from = trace(puzzle, board, rules);
@@ -148,19 +153,18 @@ export function scarceShare(puzzle: Puzzle): number {
         let cost = 0;
         for (const s of on) cost += stepCost(from.steps[s]);
         for (const { edge } of from.steps[i].changes) {
-          if (!isOpenLine(edge) || cost >= (cheapest.get(edge)?.cost ?? Number.POSITIVE_INFINITY))
-            continue;
-          cheapest.set(edge, { cost, on, from });
-          least = Math.min(least, cost);
+          if (cost > least || !isOpenLine(edge)) continue;
+          if (cost < least) found.clear();
+          least = cost;
+          if (!found.has(edge)) found.set(edge, { on, from });
         }
       }
       if (least <= EASY_ENOUGH) break;
     }
-    const found = [...cheapest.values()].filter((l) => l.cost === least);
-    if (found.length === 0) return 1;
-    for (const { on, from } of found) apply(board, from.steps, on);
+    if (found.size === 0) return 1;
+    for (const { on, from } of found.values()) apply(board, from.steps, on);
     moments++;
-    if (found.length <= SCARCE_LINES) scarce++;
+    if (found.size <= SCARCE_LINES) scarce++;
   }
 }
 

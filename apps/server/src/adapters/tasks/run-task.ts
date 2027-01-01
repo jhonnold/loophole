@@ -1,4 +1,5 @@
 import {
+  DEFAULT_LEVEL,
   encodeEdges,
   generate,
   gradeLevel,
@@ -36,7 +37,7 @@ export function runTask(task: Task, onProgress: (progress: number) => void): Tas
   };
   switch (task.kind) {
     case "generate": {
-      const { width, height, seed, level, day } = task.input;
+      const { width, height, seed, level = DEFAULT_LEVEL, day } = task.input;
       const result = generate({
         width,
         height,
@@ -47,7 +48,7 @@ export function runTask(task: Task, onProgress: (progress: number) => void): Tas
       // Everyone gets the daily, so a puzzle that missed its level (PRD FR-22) is not good enough:
       // the job fails and the stock tries the next seed.
       const made = puzzleLevel(result.puzzle);
-      if (day !== undefined && level !== undefined && made !== level) {
+      if (day !== undefined && made !== level) {
         throw new Error(`the daily came out ${made}, not ${level}`);
       }
       return {

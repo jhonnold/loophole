@@ -1,13 +1,7 @@
-import { LEVEL_SETTINGS, type Level } from "./level.ts";
+import { type Level, levelSolveOptions } from "./level.ts";
 import type { Puzzle } from "./puzzle.ts";
 import { harderSteps } from "./rate.ts";
-import { type SolveOptions, solve } from "./solver.ts";
-
-/** The `solve` options of `level`'s rules: what its puzzles are solved with, and its hints. */
-export function levelSolveOptions(level: Level): SolveOptions {
-  const { minClueShare, ...ruleSet } = LEVEL_SETTINGS[level];
-  return ruleSet;
-}
+import { solve } from "./solver.ts";
 
 /**
  * From this many harder steps per 100 lines (`harderSteps`) a puzzle is hard. Halfway between the

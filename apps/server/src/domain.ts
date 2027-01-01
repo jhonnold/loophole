@@ -101,8 +101,8 @@ export interface PuzzleRecord {
   readonly builtin: boolean;
   readonly status: PuzzleStatus;
   /**
-   * The level a generated puzzle was made at (PRD FR-7), as the generator reported it, or the one
-   * the worker graded a submitted puzzle at. Puzzles from before levels, and submitted ones from
+   * The level the puzzle is graded at (PRD FR-29), by the generator or, for a submitted one, by the
+   * worker. Puzzles from before levels, and submitted ones from
    * before grading, are hard (core's `DEFAULT_LEVEL`).
    */
   readonly level: Level;
@@ -137,8 +137,8 @@ export interface GenerateInput {
   readonly height: number;
   readonly seed: string;
   /**
-   * Set when the puzzle is a daily puzzle: its UTC day, `YYYY-MM-DD` (PRD FR-22). A daily must need
-   * its level, so the worker tries further seeds until one does.
+   * Set when the puzzle is a daily puzzle: its UTC day, `YYYY-MM-DD` (PRD FR-22). A daily that
+   * misses its level fails its job, and the stock tries the next seed.
    */
   readonly day?: string;
   /** The level to generate at (PRD FR-7). Left out in jobs queued before levels: hard. */
@@ -207,7 +207,7 @@ export interface VerifyOutcome {
   readonly solutions: readonly string[];
   /** For a `unique` puzzle, the rule solver's steps from an empty board (for hints); else empty. */
   readonly steps: readonly Step[];
-  /** For a `unique` puzzle, the easiest level whose rules solve it (core's `gradeLevel`); else null. */
+  /** For a `unique` puzzle, its level (core's `gradeLevel`); else null. */
   readonly level: Level | null;
 }
 

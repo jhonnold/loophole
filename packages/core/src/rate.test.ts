@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { generate } from "./generate.ts";
 import { EdgeState } from "./grid.ts";
+import { levelSolveOptions } from "./level.ts";
 import { createPuzzle } from "./puzzle.ts";
 import { harderSteps, scarceShare } from "./rate.ts";
 import { solve } from "./solver.ts";
 
-const EASY = { rules: [], parity: false, lookahead: false } as const;
+const EASY = levelSolveOptions("easy");
 
 describe("harderSteps", () => {
   test("0 exactly when the easy rules solve the puzzle, a whole number of steps otherwise", () => {

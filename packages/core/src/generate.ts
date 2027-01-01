@@ -1,6 +1,13 @@
-import { gradeLevel, levelSolveOptions, MAX_RATED_CELLS } from "./grade.ts";
+import { gradeLevel, MAX_RATED_CELLS } from "./grade.ts";
 import { EdgeState, type Grid } from "./grid.ts";
-import { DEFAULT_LEVEL, isLevel, LEVEL_SETTINGS, LEVELS, type Level } from "./level.ts";
+import {
+  DEFAULT_LEVEL,
+  isLevel,
+  LEVEL_SETTINGS,
+  LEVELS,
+  type Level,
+  levelSolveOptions,
+} from "./level.ts";
 import { generateLoop, LOOP_THRESHOLDS, type LoopThresholds, thresholdCount } from "./loop.ts";
 import { createPuzzle, deriveClues, NO_CLUE, type Puzzle } from "./puzzle.ts";
 import { harderSteps, scarceShare } from "./rate.ts";
@@ -187,15 +194,16 @@ function generateFitting(
   }
   if (best === null) return null;
   const { clues, solution, stats } = best;
-  const made = rated ? gradeLevel({ grid, clues }) : level;
+  // A puzzle that fits grades at its level, since `FIT` keeps clear of the limits; no need to rate it.
+  const grade = best.misfit === 0 ? level : gradeLevel({ grid, clues });
   // The default level leaves `meta.level` out, so its puzzles are the ones made before levels.
   const meta: Record<string, string> = { generator: GENERATOR_VERSION };
-  if (made !== DEFAULT_LEVEL) meta.level = made;
+  if (grade !== DEFAULT_LEVEL) meta.level = grade;
   const puzzle = createPuzzle(grid.width, grid.height, clues, { seed, meta });
   return {
     puzzle,
     solution,
-    solve: solve(puzzle, levelSolveOptions(made)),
+    solve: solve(puzzle, levelSolveOptions(grade)),
     stats: { ...stats, tries },
   };
 }
@@ -205,7 +213,8 @@ function misfit(puzzle: Puzzle, level: "medium" | "hard"): number {
   const outside = (x: number, [min, max]: readonly [number, number]) =>
     Math.max(0, min - x, x - max);
   const { harder, scarce } = FIT[level];
-  const steps = harderSteps(puzzle);
+  // Hard has no upper end, so the count can stop once it gets there.
+  const steps = harderSteps(puzzle, level === "hard" ? harder[0] : undefined);
   const off = Number.isFinite(steps) ? outside(steps, harder) : 0;
   if (off > 0 || puzzle.grid.cellCount > SEARCHED_CELLS) return off;
   return outside(scarceShare(puzzle), scarce);
@@ -233,17 +242,19 @@ function generateAt(
       ? LARGE_MEDIUM_CLUE_SHARE
       : LEVEL_SETTINGS[level].minClueShare;
   const ruleOptions = levelSolveOptions(level);
-  const withLookahead: RuleSolver = (puzzle, initial) =>
-    solve(puzzle, { ...ruleOptions, initial, steps: false });
-  const plain: RuleSolver = (puzzle, initial) =>
-    solve(puzzle, { ...ruleOptions, lookahead: false, initial, steps: false });
+  // Without lookahead; with it, where the level has it, only for a board that needs it.
+  const solvers = (ruleOptions.lookahead ? [false, true] : [false]).map(
+    (lookahead): RuleSolver =>
+      (puzzle, initial) =>
+        solve(puzzle, { ...ruleOptions, lookahead, initial, steps: false }),
+  );
   const rng = createRng(seed);
   for (let attempts = 1; attempts <= MAX_ATTEMPTS; attempts++) {
     const solution = generateLoop(grid, rng, thresholds, attempts - 1);
     const full = deriveClues(grid, solution).map((k) => (k === 4 ? NO_CLUE : k));
     const clues = full.slice();
     const work: Puzzle = { grid, clues };
-    const rules = [plain, withLookahead].find((r) => r(work).status === "solved");
+    const rules = solvers.find((r) => r(work).status === "solved");
     if (rules === undefined) continue;
     const total = clues.filter((k) => k !== NO_CLUE).length;
     let checks = 0;

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { generate } from "./generate.ts";
-import { gradeLevel, HARD_FROM, levelSolveOptions } from "./grade.ts";
-import { LEVELS, type Level, puzzleLevel } from "./level.ts";
+import { gradeLevel, HARD_FROM } from "./grade.ts";
+import { LEVELS, type Level, levelSolveOptions, puzzleLevel } from "./level.ts";
 import { createPuzzle } from "./puzzle.ts";
 import { harderSteps } from "./rate.ts";
 import { solve } from "./solver.ts";

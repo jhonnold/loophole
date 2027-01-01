@@ -172,8 +172,7 @@ describe("generateLoop", () => {
     expect(encodeEdges(generateLoop(grid, createRng("other")))).not.toBe(a);
   });
 
-  // The shape bands (DECISIONS, WT13): mean inside area 45–55%, loop through 70–80% of the dots,
-  // at most 30% of 2×2 blocks solid. 30 loops per size take about 0.1 s in all.
+  // Bands around the book's shape (DECISIONS, "Difficulty calibrated to a book"). 30 loops per size take about 0.1 s in all.
   for (const size of [10, 20, 40]) {
     test(`${size}×${size} loops are long and winding on average`, () => {
       const grid = createGrid(size, size);

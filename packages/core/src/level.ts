@@ -35,7 +35,8 @@ export interface LevelSettings {
   readonly maxProbeSteps: number;
   /**
    * Share of cells, 0 to 1, that keep a clue at least: after removing every clue its rules allow,
-   * `generate` puts back removed clues, chosen at random, up to this share.
+   * `generate` puts back removed clues, chosen at random, up to this share (a higher one on large
+   * medium boards).
    */
   readonly minClueShare: number;
 }
@@ -61,6 +62,12 @@ export const LEVEL_SETTINGS: Readonly<Record<Level, LevelSettings>> = {
     minClueShare: 0.47,
   },
 };
+
+/** The `solve` options of `level`'s rules: what its puzzles are solved with, and its hints. */
+export function levelSolveOptions(level: Level): Omit<LevelSettings, "minClueShare"> {
+  const { minClueShare, ...ruleSet } = LEVEL_SETTINGS[level];
+  return ruleSet;
+}
 
 export function isLevel(value: unknown): value is Level {
   return (LEVELS as readonly unknown[]).includes(value);

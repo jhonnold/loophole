@@ -797,8 +797,8 @@ components:
             - easy
             - medium
             - hard
-          description: Default hard. A board too small for the level's rules gets the next
-            level up; the puzzle's `level` says which.
+          description: Default hard. A very small or a large board can come out at another
+            level; the puzzle's `level` says which.
       required:
         - width
         - height

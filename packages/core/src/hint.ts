@@ -1,6 +1,6 @@
 import { analyzeBoard } from "./analyze.ts";
 import { EdgeState, type Grid } from "./grid.ts";
-import { LEVEL_SETTINGS, puzzleLevel } from "./level.ts";
+import { levelSolveOptions, puzzleLevel } from "./level.ts";
 import type { Puzzle } from "./puzzle.ts";
 import type { Probe, Step } from "./rules.ts";
 import { solve } from "./solver.ts";
@@ -70,7 +70,7 @@ export function findHint(
 
   // Every mark agrees with the solution, so the solver's deductions from the board are sound. A
   // solve that gets stuck or runs out of time before it draws a line falls through to a revealed one.
-  const { minClueShare, ...ruleSet } = LEVEL_SETTINGS[puzzleLevel(puzzle)];
+  const ruleSet = levelSolveOptions(puzzleLevel(puzzle));
   const hintSolve = (maxProbeSteps: number) =>
     solve(puzzle, {
       ...options,

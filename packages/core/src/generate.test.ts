@@ -4,8 +4,15 @@ import { analyzeBoard } from "./analyze.ts";
 import { countSolutions } from "./bruteforce.ts";
 import { encodeEdges, parsePuzzleJson, serializePuzzleJson } from "./format.ts";
 import { GENERATOR_VERSION, type GenerateResult, generate } from "./generate.ts";
-import { gradeLevel, levelSolveOptions } from "./grade.ts";
-import { DEFAULT_LEVEL, LEVEL_SETTINGS, LEVELS, type Level, puzzleLevel } from "./level.ts";
+import { gradeLevel } from "./grade.ts";
+import {
+  DEFAULT_LEVEL,
+  LEVEL_SETTINGS,
+  LEVELS,
+  type Level,
+  levelSolveOptions,
+  puzzleLevel,
+} from "./level.ts";
 import { LOOP_THRESHOLDS, type LoopThresholds, thresholdCount } from "./loop.ts";
 import { deriveClues, NO_CLUE } from "./puzzle.ts";
 import { harderSteps, scarceShare } from "./rate.ts";
@@ -323,7 +330,7 @@ describe("generate: options", () => {
       const options = { width: 8, height: 6, seed: "progress", level };
       const seen: number[] = [];
       const r = generate({ ...options, onProgress: (share) => seen.push(share) });
-      expect(seen.length).toBeGreaterThanOrEqual(r.stats.checks * Math.min(r.stats.tries, 1));
+      expect(seen.length).toBeGreaterThanOrEqual(r.stats.checks);
       expect(seen[0]).toBeGreaterThan(0);
       for (let n = 1; n < seen.length; n++) expect(seen[n]).toBeGreaterThan(seen[n - 1]);
       expect(seen.at(-1)).toBeLessThanOrEqual(1);
