@@ -7,9 +7,8 @@
  * 2. Generation time per size (NFR-1: p95 under 10 s up to 30×30 and under 30 s at 40×40),
  *    first-attempt rate (loops whose full clue set the rules solve), clue density, clues put back
  *    by the safeguard, the share of the hint steps (the result's solve) from each rule group, from
- *    parity, lookahead and the rules that always run (`other`), `verify` on every result, and
- *    try-and-see: the share of puzzles that need any, the most one needs against its budget
- *    (`lookaheadBudget`) and the longest chain a probe takes (`explain`).
+ *    parity, lookahead and the rules that always run (`other`), the share rated at the level
+ *    (`gradeLevel`), the mean number of tries that took, and `verify` on every result.
  *    100×100 takes about 4 minutes a puzzle at the hard level (WT18: 374 to 1 047 s for seeds
  *    `bench-0` to `bench-2`, next to other jobs; WT20: `bench-0` 233 s; WT24: 237 to 244 s),
  *    about 25 s at easy and 70 s at medium.
@@ -17,13 +16,12 @@
  * (default `DEFAULT_LEVEL`, hard).
  */
 import { generate } from "../src/generate.ts";
-import { levelSolveOptions } from "../src/grade.ts";
+import { gradeLevel } from "../src/grade.ts";
 import { createGrid } from "../src/grid.ts";
-import { DEFAULT_LEVEL, isLevel, LEVELS, lookaheadBudget } from "../src/level.ts";
+import { DEFAULT_LEVEL, isLevel, LEVELS } from "../src/level.ts";
 import { generateLoop, LOOP_THRESHOLDS, loopShape, thresholdCount } from "../src/loop.ts";
 import { createRng } from "../src/rng.ts";
 import { GROUP_RULES, RULE_GROUPS, type RuleId } from "../src/rules.ts";
-import { solve } from "../src/solver.ts";
 import { loopCoverage } from "../src/test-support/loops.ts";
 import { verify } from "../src/verify.ts";
 
@@ -103,9 +101,8 @@ for (const [size, count] of GEN_SIZES) {
   let restored = 0;
   const steps: Record<string, number> = {};
   let stepCount = 0;
-  let withLookahead = 0;
-  let mostLookahead = 0;
-  let longestChain = 0;
+  let atLevel = 0;
+  let tries = 0;
   for (let n = 0; n < count; n++) {
     const t0 = performance.now();
     const r = generate({ width: size, height: size, seed: `bench-${n}`, level });
@@ -118,14 +115,8 @@ for (const [size, count] of GEN_SIZES) {
       steps[kind] = (steps[kind] ?? 0) + 1;
       stepCount++;
     }
-    if (r.solve.lookaheads > 0) withLookahead++;
-    mostLookahead = Math.max(mostLookahead, r.solve.lookaheads);
-    if (r.solve.lookaheads > 0) {
-      const options = levelSolveOptions(level, size * size);
-      for (const s of solve(r.puzzle, { ...options, explain: true }).steps) {
-        if (s.probe) longestChain = Math.max(longestChain, s.probe.steps.length);
-      }
-    }
+    if (gradeLevel(r.puzzle) === level) atLevel++;
+    tries += r.stats.tries;
     const status = verify(r.puzzle).status;
     statuses[status] = (statuses[status] ?? 0) + 1;
   }
@@ -137,8 +128,7 @@ for (const [size, count] of GEN_SIZES) {
       `p95=${percentile(times, 0.95).toFixed(0)}ms max=${times[times.length - 1].toFixed(0)}ms ` +
       `first-attempt=${((100 * firstAttempt) / count).toFixed(0)}% clues=${((100 * clues) / cells).toFixed(1)}% ` +
       `restored=${((100 * restored) / cells).toFixed(1)}% steps: ${mix.join(" ")} ` +
-      `try-and-see: ${((100 * withLookahead) / count).toFixed(0)}% of puzzles, ` +
-      `most=${mostLookahead}/${lookaheadBudget(level, size * size)} chain≤${longestChain} ` +
+      `at-level=${((100 * atLevel) / count).toFixed(0)}% tries=${(tries / count).toFixed(1)} ` +
       `verify=${JSON.stringify(statuses)}`,
   );
 }

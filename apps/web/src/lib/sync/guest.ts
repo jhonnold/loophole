@@ -10,7 +10,7 @@ export interface GuestSave {
 
 /**
  * Guest saves in this browser that an account could take: readable ones with at least one mark.
- * Built-in puzzles' are among them: the server stores those puzzles too.
+ * Built-in puzzles' are among them; the server doesn't have those, so they end up skipped.
  */
 export function guestSaves(storage: ListableStorage | null): GuestSave[] {
   if (storage === null) return [];

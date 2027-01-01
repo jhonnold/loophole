@@ -23,18 +23,16 @@ export interface LevelSettings {
    * colouring and connectivity groups need it.
    */
   readonly parity: boolean;
-  /** Whether the solver may use lookahead (`SolveOptions.lookahead`). */
+  /**
+   * Whether the solver may use lookahead (`SolveOptions.lookahead`). Only hints do, for puzzles
+   * players submit: `generate` leaves it out wherever the other rules can solve the board.
+   */
   readonly lookahead: boolean;
   /**
    * With lookahead: the longest chain a try-and-see may take from its guess to the rule it breaks
    * (`SolveOptions.maxProbeSteps`), so a hint can walk through it.
    */
   readonly maxProbeSteps: number;
-  /**
-   * With lookahead: a puzzle may need one try-and-see per this many cells, and at least one
-   * (`lookaheadBudget`). Generation removes clues without lookahead first, then spends the budget.
-   */
-  readonly cellsPerLookahead: number;
   /**
    * Share of cells, 0 to 1, that keep a clue at least: after removing every clue its rules allow,
    * `generate` puts back removed clues, chosen at random, up to this share.
@@ -45,34 +43,24 @@ export interface LevelSettings {
 const NO_LOOKAHEAD = {
   lookahead: false,
   maxProbeSteps: Number.POSITIVE_INFINITY,
-  cellsPerLookahead: Number.POSITIVE_INFINITY,
 } as const;
 
 /**
- * What each level allows (measured in DECISIONS, WT20 and WT24). Hard is every rule, no extra
- * clues, and a few short try-and-sees.
+ * What each level allows. The clue shares are those of the book puzzles the levels are calibrated
+ * to (DECISIONS, "Difficulty calibrated to a book"); medium and hard keep nearly the same, and what
+ * sets them apart is how often a puzzle needs more than the easy rules (`gradeLevel`).
  */
 export const LEVEL_SETTINGS: Readonly<Record<Level, LevelSettings>> = {
-  easy: { rules: [], parity: false, ...NO_LOOKAHEAD, minClueShare: 0.55 },
-  medium: { rules: ["corners"], parity: true, ...NO_LOOKAHEAD, minClueShare: 0.45 },
+  easy: { rules: [], parity: false, ...NO_LOOKAHEAD, minClueShare: 0.67 },
+  medium: { rules: ["corners"], parity: true, ...NO_LOOKAHEAD, minClueShare: 0.48 },
   hard: {
     rules: RULE_GROUPS,
     parity: true,
     lookahead: true,
     maxProbeSteps: 5,
-    cellsPerLookahead: 100,
-    minClueShare: 0,
+    minClueShare: 0.47,
   },
 };
-
-/**
- * How many lookahead deductions a puzzle of `level` with `cells` cells may need: 0 without
- * lookahead, otherwise one per `cellsPerLookahead` cells and at least one.
- */
-export function lookaheadBudget(level: Level, cells: number): number {
-  const { lookahead, cellsPerLookahead } = LEVEL_SETTINGS[level];
-  return lookahead ? Math.max(1, Math.floor(cells / cellsPerLookahead)) : 0;
-}
 
 export function isLevel(value: unknown): value is Level {
   return (LEVELS as readonly unknown[]).includes(value);

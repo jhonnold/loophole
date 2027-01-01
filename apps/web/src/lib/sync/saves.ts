@@ -41,8 +41,9 @@ export interface SavesDeps {
 
 /**
  * Where a puzzle's progress goes: a guest's stays in this device's guest store; a logged-in
- * player's syncs with the account, built-in puzzles included (the server stores them too). Nothing
- * is saved until `load` has resolved, so a screen left early can't write an empty board anywhere.
+ * player's syncs with the account. The server refuses a built-in puzzle's, which it doesn't have, so
+ * that one stays in the browser. Nothing is saved until `load` has resolved, so a screen left early
+ * can't write an empty board anywhere.
  */
 export function openSaves(
   deps: SavesDeps,

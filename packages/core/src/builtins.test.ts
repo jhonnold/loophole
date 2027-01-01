@@ -19,10 +19,7 @@ describe("built-in puzzles", () => {
     }
   });
 
-  // A built-in puzzle's level is graded as generation judges a level: the easiest one whose rules,
-  // lookahead within its budget, solve it from an empty board. One that no level solves (small-7
-  // and medium-10 need more try-and-see than hard's budget) is hard, the default.
-  test("each stores the easiest level that solves it", () => {
+  test("each stores the level it is graded at", () => {
     for (const b of BUILTIN_PUZZLES) {
       const puzzle = parsePuzzle(b.wire);
       expect([b.id, puzzleLevel(puzzle)]).toEqual([b.id, gradeLevel(puzzle)]);

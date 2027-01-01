@@ -139,7 +139,7 @@ const listPuzzlesRoute = createRoute({
   path: "/api/puzzles",
   summary: "The puzzle library: published puzzles, newest first, filtered and a page at a time",
   description:
-    "Built-in, generated and player-made puzzles, and daily puzzles once their day is over. For a logged-in player each puzzle carries their saved progress, and `status` filters by it.",
+    "Generated and player-made puzzles, and daily puzzles once their day is over. For a logged-in player each puzzle carries their saved progress, and `status` filters by it.",
   request: { query: PuzzleListQuerySchema },
   responses: {
     200: { description: "Puzzles.", content: { "application/json": { schema: PuzzleListSchema } } },

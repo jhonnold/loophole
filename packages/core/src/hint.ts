@@ -2,8 +2,9 @@ import { analyzeBoard } from "./analyze.ts";
 import { EdgeState, type Grid } from "./grid.ts";
 import { LEVEL_SETTINGS, puzzleLevel } from "./level.ts";
 import type { Puzzle } from "./puzzle.ts";
-import type { Probe, RuleId, Step } from "./rules.ts";
+import type { Probe, Step } from "./rules.ts";
 import { solve } from "./solver.ts";
+import { addAround, LINES_ONLY } from "./support.ts";
 
 /**
  * What a hint shows (PRD FR-12), from the player's board and the puzzle's solution:
@@ -69,7 +70,7 @@ export function findHint(
 
   // Every mark agrees with the solution, so the solver's deductions from the board are sound. A
   // solve that gets stuck or runs out of time before it draws a line falls through to a revealed one.
-  const { minClueShare, cellsPerLookahead, ...ruleSet } = LEVEL_SETTINGS[puzzleLevel(puzzle)];
+  const { minClueShare, ...ruleSet } = LEVEL_SETTINGS[puzzleLevel(puzzle)];
   const hintSolve = (maxProbeSteps: number) =>
     solve(puzzle, {
       ...options,
@@ -90,18 +91,6 @@ export function findHint(
   }
   return { kind: "reveal", edge: revealEdge(grid, solution, board) };
 }
-
-/**
- * Rules that read only lines (or nothing) on the board, so no earlier cross is a reason for them:
- * a satisfied clue or a full dot counts lines, a premature loop follows them, a 0 needs nothing.
- */
-const LINES_ONLY: ReadonlySet<RuleId> = new Set([
-  "clue-zero",
-  "clue-satisfied",
-  "dot-full",
-  "premature-loop",
-  "loop-complete",
-]);
 
 /**
  * The steps before the last one (which draws a line) that it rests on: walking back, a step is kept
@@ -132,22 +121,6 @@ function supportingSteps(
     addReason(steps[i]);
   }
   return kept.reverse();
-}
-
-/** Adds the edges around `cells` and `dots` to `need`. */
-function addAround(
-  grid: Grid,
-  need: Set<number>,
-  cells: readonly number[],
-  dots: readonly number[],
-): void {
-  for (const c of cells) for (let j = 0; j < 4; j++) need.add(grid.cellEdges[c * 4 + j]);
-  for (const d of dots) {
-    for (let j = 0; j < 4; j++) {
-      const e = grid.dotEdges[d * 4 + j];
-      if (e >= 0) need.add(e);
-    }
-  }
 }
 
 /**

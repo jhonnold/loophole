@@ -46,7 +46,7 @@ export interface paths {
         };
         /**
          * The puzzle library: published puzzles, newest first, filtered and a page at a time
-         * @description Built-in, generated and player-made puzzles, and daily puzzles once their day is over. For a logged-in player each puzzle carries their saved progress, and `status` filters by it.
+         * @description Generated and player-made puzzles, and daily puzzles once their day is over. For a logged-in player each puzzle carries their saved progress, and `status` filters by it.
          */
         get: {
             parameters: {
