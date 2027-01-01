@@ -1,4 +1,4 @@
-import { levelSolveOptions } from "./grade.ts";
+import { gradeLevel, MAX_RATED_CELLS } from "./grade.ts";
 import { EdgeState, type Grid } from "./grid.ts";
 import {
   DEFAULT_LEVEL,
@@ -6,10 +6,11 @@ import {
   LEVEL_SETTINGS,
   LEVELS,
   type Level,
-  lookaheadBudget,
+  levelSolveOptions,
 } from "./level.ts";
 import { generateLoop, LOOP_THRESHOLDS, type LoopThresholds, thresholdCount } from "./loop.ts";
 import { createPuzzle, deriveClues, NO_CLUE, type Puzzle } from "./puzzle.ts";
+import { harderSteps, scarceShare } from "./rate.ts";
 import { createRng, type Rng } from "./rng.ts";
 import { type SolveResult, solve } from "./solver.ts";
 
@@ -18,7 +19,7 @@ import { type SolveResult, solve } from "./solver.ts";
  * same version (PRD FR-10). Bump it whenever any output changes, including through a change to the
  * solver's rules, which decide which clues can go.
  */
-export const GENERATOR_VERSION = "7";
+export const GENERATOR_VERSION = "8";
 
 /**
  * Clue removal tests run block by block; a block is at most this many cells on a side. Each block's
@@ -29,8 +30,31 @@ const BLOCK_SIZE = 2;
 const RESTORE_SPACING = 2;
 /** Loops tried before giving up. Only 2×2 and rare small boards need a second; this bounds the loop. */
 const MAX_ATTEMPTS = 100;
-/** Clue removal tests step 6 makes, per lookahead deduction a puzzle may need (`lookaheadBudget`). */
-const LOOKAHEAD_TRIES = 25;
+/**
+ * Puzzles made at most to find one that plays like its level (`misfit`), on boards up to
+ * `SEARCHED_CELLS` cells and on larger ones, where each takes seconds. Measured at 5×5 to 15×15: one
+ * medium in 4 to 6 and one hard in 3 to 5 fits.
+ */
+const MAX_TRIES = 100;
+const MAX_LARGE_TRIES = 5;
+/**
+ * Share of cells that keep a clue on medium boards larger than `SEARCHED_CELLS`. With the level's own
+ * 48%, 3 in 12 boards of 20×20 and all of 20×36 came out hard; with this, none did.
+ */
+const LARGE_MEDIUM_CLUE_SHARE = 0.58;
+/** Boards up to this many cells also have to fit their level's `scarceShare`. */
+const SEARCHED_CELLS = 225;
+
+/**
+ * What a generated puzzle of each level must measure: harder steps per 100 lines (`harderSteps`)
+ * and the share of moments with next to nothing to find (`scarceShare`). The ranges of the book's
+ * puzzles (DECISIONS, "Difficulty calibrated to a book"), so they stay clear of `HARD_FROM` on both
+ * sides. Easy needs none: its rules solve the puzzle, which is what easy means.
+ */
+const FIT = {
+  medium: { harder: [0.9, 9], scarce: [0, 0.8] },
+  hard: { harder: [13, Number.POSITIVE_INFINITY], scarce: [0.81, 1] },
+} as const;
 
 /**
  * Solves `puzzle` from `initial` (every edge unknown when left out). Generation judges every clue
@@ -38,16 +62,6 @@ const LOOKAHEAD_TRIES = 25;
  * no steps: the tests read only the status and edges.
  */
 type RuleSolver = (puzzle: Puzzle, initial?: Uint8Array) => SolveResult;
-
-export interface GenerateProgress {
-  /** Clue removal tests done so far. */
-  readonly done: number;
-  /**
-   * Clue removal tests this attempt makes in all. At a level with lookahead it can drop once, when
-   * step 6 starts and finds fewer clues left to test than it allows for (small boards).
-   */
-  readonly total: number;
-}
 
 export interface GenerateOptions {
   readonly width: number;
@@ -57,24 +71,28 @@ export interface GenerateOptions {
   /** Default `LOOP_THRESHOLDS`. */
   readonly thresholds?: LoopThresholds;
   /**
-   * Difficulty, default `DEFAULT_LEVEL`: the rules that judge every clue removal and solve the
-   * result, and the share of cells that keep a clue (`LEVEL_SETTINGS`). A board whose loops the
-   * level's rules cannot solve even with every clue (1×1 below hard; 2×2 and some 2×3 at easy) gets
-   * the next level up, and `puzzle.meta.level` says so.
+   * Difficulty, default `DEFAULT_LEVEL`: the rules that judge every clue removal, the share of
+   * cells that keep a clue (`LEVEL_SETTINGS`), and how the puzzle must play. `puzzle.meta.level` is
+   * what the puzzle is rated (`gradeLevel`), which is another level when the board is too small for
+   * this one (1×1 is always hard), or large and none of the few puzzles tried came out right.
    */
   readonly level?: Level;
   /**
-   * Called after every clue removal test. Purely informational: it does not change the result.
-   * Throw from it to stop generation; the error propagates out of `generate`.
+   * Called after every clue removal test with the share of the work done, 0 to 1, never falling.
+   * How many puzzles it takes to find one that fits is not known ahead, so each try covers half of
+   * what is left. Purely informational: it does not change the result. Throw from it to stop
+   * generation; the error propagates out of `generate`.
    */
-  readonly onProgress?: (progress: GenerateProgress) => void;
+  readonly onProgress?: (share: number) => void;
 }
 
 export interface GenerateStats {
-  /** Loops made at the puzzle's level, counting rejected ones. 1 unless a loop was rejected. */
+  /** Puzzles made to find one that plays like its level. */
+  readonly tries: number;
+  /** Loops made for this puzzle, counting rejected ones. 1 unless a loop was rejected. */
   readonly attempts: number;
   readonly clueCount: number;
-  /** Clue removal tests made. */
+  /** Clue removal tests made for this puzzle. */
   readonly checks: number;
   /** Clues put back because the whole puzzle got stuck without them (a safeguard; normally 0). */
   readonly restored: number;
@@ -110,15 +128,15 @@ export interface GenerateResult {
  * 5. Solve the whole puzzle from scratch. While it gets stuck, put back removed clues next to the
  *    open edges, spread out, and solve again. A safeguard: step 3's tests reach the same end as
  *    solving from scratch, so this has not been needed in the benchmarks.
- * 6. At a level with lookahead, steps 3 to 5 use its rules without lookahead (unless those cannot
- *    solve the full clue set, as on a 1×1 board), so the puzzle needs no try-and-see yet. Then a
- *    few more clues, chosen at random, go where a short try-and-see makes up for them, until the
- *    puzzle needs `lookaheadBudget` of them (`spendLookahead`).
+ * 6. Measure how the puzzle plays (`misfit`) and start over from a new loop until it plays like its
+ *    level: the rules and clue share alone make as many hard puzzles as medium ones at either level.
+ *    When none of the tries fits, keep the closest.
  *
- * "The rules" are the level's (`LEVEL_SETTINGS`), lookahead with its probes' chains at most
- * `maxProbeSteps` long and at most `lookaheadBudget` deductions. The result is solved by them
- * alone, which proves it has one solution (PRD §9). Uses only the seeded generator and no clock, so it is
- * deterministic. Throws `RangeError` for a bad size, seed, thresholds or level.
+ * "The rules" are the level's (`LEVEL_SETTINGS`) without lookahead, so no puzzle needs a guess,
+ * unless those cannot solve the full clue set (1×1). The result is solved by them alone, which
+ * proves it has one solution (PRD §9). Uses only the seeded generator and no clock, so it is
+ * deterministic: try n > 0 draws from the seed `<seed>:<n>`, and the puzzle carries `seed`. Throws
+ * `RangeError` for a bad size, seed, thresholds or level.
  */
 export function generate(options: GenerateOptions): GenerateResult {
   const { width, height, seed, onProgress } = options;
@@ -137,15 +155,80 @@ export function generate(options: GenerateOptions): GenerateResult {
   // Checks the size and seed before any work.
   const grid = createPuzzle(width, height, undefined, { seed }).grid;
   for (let i = LEVELS.indexOf(level); i < LEVELS.length; i++) {
-    const result = generateAt(grid, seed, LEVELS[i], thresholds, onProgress);
+    const result = generateFitting(grid, seed, LEVELS[i], thresholds, onProgress);
     if (result !== null) return result;
   }
   throw new Error(`no usable loop after ${MAX_ATTEMPTS} attempts`);
 }
 
 /**
- * `generate` at one level, from a fresh seeded generator: null when the level's rules solve no
- * loop's full clue set in `MAX_ATTEMPTS` loops.
+ * Makes puzzles at `level` until one plays like it, and returns that one or else the closest, rated.
+ * Null when the level's rules solve no loop's full clue set.
+ */
+function generateFitting(
+  grid: Grid,
+  seed: string,
+  level: Level,
+  thresholds: LoopThresholds,
+  onProgress: GenerateOptions["onProgress"],
+): GenerateResult | null {
+  const rated = level !== "easy" && grid.cellCount <= MAX_RATED_CELLS;
+  const maxTries = !rated ? 1 : grid.cellCount <= SEARCHED_CELLS ? MAX_TRIES : MAX_LARGE_TRIES;
+  let best: (Made & { readonly misfit: number }) | null = null;
+  let tries = 0;
+  while (tries < maxTries && best?.misfit !== 0) {
+    const from = 1 - 0.5 ** tries;
+    const size = rated ? (1 - from) / 2 : 1;
+    const report = onProgress && ((share: number) => onProgress(from + size * share));
+    const made = generateAt(
+      grid,
+      tries === 0 ? seed : `${seed}:${tries}`,
+      level,
+      thresholds,
+      report,
+    );
+    if (made === null) break;
+    tries++;
+    const off = rated ? misfit({ grid, clues: made.clues }, level) : 0;
+    if (best === null || off < best.misfit) best = { ...made, misfit: off };
+  }
+  if (best === null) return null;
+  const { clues, solution, stats } = best;
+  // A puzzle that fits grades at its level, since `FIT` keeps clear of the limits; no need to rate it.
+  const grade = best.misfit === 0 ? level : gradeLevel({ grid, clues });
+  // The default level leaves `meta.level` out, so its puzzles are the ones made before levels.
+  const meta: Record<string, string> = { generator: GENERATOR_VERSION };
+  if (grade !== DEFAULT_LEVEL) meta.level = grade;
+  const puzzle = createPuzzle(grid.width, grid.height, clues, { seed, meta });
+  return {
+    puzzle,
+    solution,
+    solve: solve(puzzle, levelSolveOptions(grade)),
+    stats: { ...stats, tries },
+  };
+}
+
+/** How far `puzzle` is from playing like `level` (`FIT`): 0 when it does. */
+function misfit(puzzle: Puzzle, level: "medium" | "hard"): number {
+  const outside = (x: number, [min, max]: readonly [number, number]) =>
+    Math.max(0, min - x, x - max);
+  const { harder, scarce } = FIT[level];
+  // Hard has no upper end, so the count can stop once it gets there.
+  const steps = harderSteps(puzzle, level === "hard" ? harder[0] : undefined);
+  const off = Number.isFinite(steps) ? outside(steps, harder) : 0;
+  if (off > 0 || puzzle.grid.cellCount > SEARCHED_CELLS) return off;
+  return outside(scarceShare(puzzle), scarce);
+}
+
+interface Made {
+  readonly clues: Int8Array;
+  readonly solution: Uint8Array;
+  readonly stats: Omit<GenerateStats, "tries">;
+}
+
+/**
+ * One puzzle at `level`, from a fresh seeded generator (steps 1 to 5): null when the level's rules
+ * solve no loop's full clue set in `MAX_ATTEMPTS` loops.
  */
 function generateAt(
   grid: Grid,
@@ -153,57 +236,41 @@ function generateAt(
   level: Level,
   thresholds: LoopThresholds,
   onProgress: GenerateOptions["onProgress"],
-): GenerateResult | null {
-  const { minClueShare } = LEVEL_SETTINGS[level];
-  const budget = lookaheadBudget(level, grid.cellCount);
-  const ruleOptions = levelSolveOptions(level, grid.cellCount);
-  const rules: RuleSolver = (puzzle, initial) =>
-    solve(puzzle, { ...ruleOptions, initial, steps: false });
-  const plain: RuleSolver = (puzzle, initial) =>
-    solve(puzzle, { ...ruleOptions, lookahead: false, initial, steps: false });
-  // The default level leaves `meta.level` out, so its puzzles are the ones made before levels.
-  const meta: Record<string, string> = { generator: GENERATOR_VERSION };
-  if (level !== DEFAULT_LEVEL) meta.level = level;
+): Made | null {
+  const minClueShare =
+    level === "medium" && grid.cellCount > SEARCHED_CELLS
+      ? LARGE_MEDIUM_CLUE_SHARE
+      : LEVEL_SETTINGS[level].minClueShare;
+  const ruleOptions = levelSolveOptions(level);
+  // Without lookahead; with it, where the level has it, only for a board that needs it.
+  const solvers = (ruleOptions.lookahead ? [false, true] : [false]).map(
+    (lookahead): RuleSolver =>
+      (puzzle, initial) =>
+        solve(puzzle, { ...ruleOptions, lookahead, initial, steps: false }),
+  );
   const rng = createRng(seed);
   for (let attempts = 1; attempts <= MAX_ATTEMPTS; attempts++) {
     const solution = generateLoop(grid, rng, thresholds, attempts - 1);
     const full = deriveClues(grid, solution).map((k) => (k === 4 ? NO_CLUE : k));
     const clues = full.slice();
     const work: Puzzle = { grid, clues };
-    if (rules(work).status !== "solved") continue;
-    // Steps 3 to 5 without lookahead when that can work, and then step 6.
-    const spend = budget > 0 && plain(work).status === "solved";
-    const removal = spend ? plain : rules;
-    let total = 0;
-    for (const k of clues) if (k !== NO_CLUE) total++;
-    const progress = { done: 0, total: total + (spend ? LOOKAHEAD_TRIES * budget : 0) };
-    const report = onProgress === undefined ? undefined : () => onProgress({ ...progress });
-    removeClues(work, rng, removal, report, progress);
+    const rules = solvers.find((r) => r(work).status === "solved");
+    if (rules === undefined) continue;
+    const total = clues.filter((k) => k !== NO_CLUE).length;
+    let checks = 0;
+    removeClues(work, rng, rules, () => onProgress?.(++checks / total));
     addClues(work, full, rng, minClueShare);
-    const restored = restoreClues(work, full, rng, removal);
-    const extra = spend ? spendLookahead(work, rng, plain, rules, budget, report, progress) : [];
-    let result = solve(work, ruleOptions);
-    if (result.status !== "solved") {
-      // A safeguard, like step 5: step 6's tests and this solve should agree.
-      for (const i of extra) clues[i] = full[i];
-      result = solve(work, ruleOptions);
-    }
-    let clueCount = 0;
-    for (const k of clues) if (k !== NO_CLUE) clueCount++;
-    return {
-      puzzle: createPuzzle(grid.width, grid.height, clues, { seed, meta }),
-      solution,
-      solve: result,
-      stats: { attempts, clueCount, checks: progress.done, restored },
-    };
+    const restored = restoreClues(work, full, rng, rules);
+    const clueCount = clues.filter((k) => k !== NO_CLUE).length;
+    return { clues, solution, stats: { attempts, clueCount, checks, restored } };
   }
   return null;
 }
 
 /**
  * Step 3. Removes each clue whose removal leaves the puzzle solved by `rules`, in a seeded order,
- * block by block (`forEachBlock`). Changes `puzzle.clues`; counts one test per clue of the full
- * set in `progress`.
+ * block by block (`forEachBlock`). Changes `puzzle.clues`; calls `tested` after each test, one per
+ * clue of the full set.
  *
  * Solving the whole board from scratch for every test costs too much on large boards, so a test
  * starts from its block's base: the edges `rules` decide with every clue of the block hidden. Every
@@ -223,86 +290,30 @@ function generateAt(
  * solve from an empty board in `restoreClues` guards the result: a puzzle the rules cannot solve
  * from scratch is never returned, at worst it keeps more clues than needed.
  */
-function removeClues(
-  puzzle: Puzzle,
-  rng: Rng,
-  rules: RuleSolver,
-  report: (() => void) | undefined,
-  progress: { done: number },
-): void {
+function removeClues(puzzle: Puzzle, rng: Rng, rules: RuleSolver, tested: () => void): void {
   const { clues } = puzzle;
-  forEachBlock(puzzle, rng, rules, undefined, (cells, base) => {
+  forEachBlock(puzzle, rng, rules, (cells, base) => {
     const order = cells.filter((i) => clues[i] !== NO_CLUE);
     shuffle(order, rng);
     for (const i of order) {
       const k = clues[i];
       clues[i] = NO_CLUE;
       if (rules(puzzle, base).status !== "solved") clues[i] = k;
-      progress.done++;
-      report?.();
+      tested();
     }
   });
-}
-
-/**
- * Step 6: tests removing each of a few clues, chosen at random (`LOOKAHEAD_TRIES` per deduction
- * of `budget`), with `rules` (the level's, lookahead within the budget); keeps a removal when they
- * still solve the puzzle. Changes `puzzle.clues`; returns the clues it removed.
- *
- * The tests go block by block as in step 3, from bases that `plain` (the rules without lookahead)
- * decides. Each base is what those rules decide from a subset of the clues, so a test still works
- * out, and counts, every try-and-see the clues removed before it need: the budget holds for the
- * whole puzzle, not per test.
- */
-function spendLookahead(
-  puzzle: Puzzle,
-  rng: Rng,
-  plain: RuleSolver,
-  rules: RuleSolver,
-  budget: number,
-  report: (() => void) | undefined,
-  progress: { done: number; total: number },
-): number[] {
-  const { grid, clues } = puzzle;
-  const candidates: number[] = [];
-  for (let i = 0; i < clues.length; i++) if (clues[i] !== NO_CLUE) candidates.push(i);
-  shuffle(candidates, rng);
-  candidates.length = Math.min(candidates.length, LOOKAHEAD_TRIES * budget);
-  progress.total = progress.done + candidates.length;
-  const wanted = new Uint8Array(grid.cellCount);
-  for (const i of candidates) wanted[i] = 1;
-  const removed: number[] = [];
-  forEachBlock(
-    puzzle,
-    rng,
-    plain,
-    (i) => wanted[i] === 1,
-    (cells, base) => {
-      for (const i of cells) {
-        if (!wanted[i]) continue;
-        const k = clues[i];
-        clues[i] = NO_CLUE;
-        if (rules(puzzle, base).status === "solved") removed.push(i);
-        else clues[i] = k;
-        progress.done++;
-        report?.();
-      }
-    },
-  );
-  return removed;
 }
 
 /**
  * Calls `leaf` with the cells of each block (at most `BLOCK_SIZE` on a side) and the block's
  * base: the edges `rules` decide with every clue of the block hidden. The board is halved, the
  * longer side first, in a seeded order, and each half's base is solved from its parent's once the
- * halves before it are done. With `wanted`, parts with no wanted cell are skipped.
+ * halves before it are done.
  */
 function forEachBlock(
   puzzle: Puzzle,
   rng: Rng,
   rules: RuleSolver,
-  wanted: ((cell: number) => boolean) | undefined,
   leaf: (cells: number[], base: Uint8Array) => void,
 ): void {
   const { grid } = puzzle;
@@ -322,7 +333,6 @@ function forEachBlock(
     if (rng.int(2) === 1) parts.reverse();
     for (const [t, l, b, r] of parts) {
       const cells = cellsIn(grid, t, l, b, r);
-      if (wanted !== undefined && !cells.some(wanted)) continue;
       visit(t, l, b, r, hiddenBase(puzzle, rules, cells, base));
     }
   };
@@ -343,11 +353,9 @@ function hiddenBase(
 
 /**
  * Step 4: puts back removed clues (in `full`, not in `puzzle.clues`), in a seeded random order,
- * until at least `share` of the cells have a clue or none is left. Draws nothing from `rng` when
- * `share` is 0, so the default level's puzzles are the same as before levels.
+ * until at least `share` of the cells have a clue or none is left.
  */
 function addClues(puzzle: Puzzle, full: Int8Array, rng: Rng, share: number): void {
-  if (share === 0) return;
   const { clues } = puzzle;
   const removed: number[] = [];
   let count = 0;

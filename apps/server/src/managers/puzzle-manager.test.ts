@@ -1,17 +1,9 @@
-import { describe, expect, spyOn, test } from "bun:test";
-import {
-  BUILTIN_PUZZLES,
-  createPuzzle,
-  encodeEdges,
-  parsePuzzle,
-  puzzleLevel,
-  serializePuzzle,
-  verify,
-} from "@loophole/core";
+import { describe, expect, test } from "bun:test";
+import { createPuzzle, serializePuzzle } from "@loophole/core";
 import { MemoryBlobStore } from "../adapters/blob/memory-blob-store.ts";
 import type { GeneratedPuzzle } from "../domain.ts";
 import { FakeClock, FakePuzzleRepository, sequentialIds } from "../test-support/fakes.ts";
-import { BUILTINS_CREATED_AT, PuzzleManager } from "./puzzle-manager.ts";
+import { PuzzleManager } from "./puzzle-manager.ts";
 
 const LIBRARY = { viewerId: null, offset: 0, limit: 100 } as const;
 
@@ -187,87 +179,5 @@ describe("PuzzleManager for submitted puzzles", () => {
     expect(manager.getAny(id)?.status).toBe("unpublished");
     expect(manager.findByClues(createPuzzle(2, 2, [2, 2, 2, 2]))?.id).toBe(id);
     expect(manager.unpublish("nope")).toBe(false);
-  });
-});
-
-describe("PuzzleManager for built-in puzzles", () => {
-  test("seedBuiltins stores each built-in once, published, with its solution and a fixed time", async () => {
-    const { puzzles, blobs, clock, manager } = setup();
-    const ids = BUILTIN_PUZZLES.map((b) => b.id);
-    expect(await manager.seedBuiltins(BUILTIN_PUZZLES)).toEqual(ids);
-    BUILTIN_PUZZLES.forEach((b, i) => {
-      expect(puzzles.get(b.id)).toMatchObject({
-        origin: "generated",
-        builtin: true,
-        status: "published",
-        level: puzzleLevel(parsePuzzle(b.wire)),
-        traceKey: null,
-        createdAt: BUILTINS_CREATED_AT - i,
-        creatorId: null,
-        releaseAt: null,
-      });
-    });
-    const small = BUILTIN_PUZZLES[1];
-    const solved = verify(manager.get(small.id)?.puzzle ?? createPuzzle(1, 1)).solutions[0];
-    expect(await blobs.get(`puzzles/${small.id}/solution.txt`)).toBe(encodeEdges(solved));
-    // Built-ins list smallest first among themselves.
-    clock.advance(BUILTINS_CREATED_AT);
-    const listed = manager.listLibrary(LIBRARY);
-    expect(listed.items.map((e) => e.record.id)).toEqual(ids);
-    // A second start stores nothing and leaves the blob store alone.
-    let puts = 0;
-    const put = blobs.put.bind(blobs);
-    blobs.put = (...args) => {
-      puts++;
-      return put(...args);
-    };
-    expect(await manager.seedBuiltins(BUILTIN_PUZZLES)).toEqual([]);
-    expect(puts).toBe(0);
-  });
-
-  test("a built-in whose blob can't be stored is logged, skipped and stored on the next start", async () => {
-    const { puzzles, blobs, manager } = setup();
-    const errors = spyOn(console, "error").mockImplementation(() => {});
-    const put = blobs.put.bind(blobs);
-    blobs.put = async (key, ...rest) => {
-      if (key.startsWith("puzzles/tiny-5/")) throw new Error("blob store down");
-      return put(key, ...rest);
-    };
-    const stored = await manager.seedBuiltins(BUILTIN_PUZZLES);
-    expect(stored).not.toContain("tiny-5");
-    expect(stored).toHaveLength(BUILTIN_PUZZLES.length - 1);
-    expect(puzzles.get("tiny-5")).toBeNull();
-    expect(errors).toHaveBeenCalledTimes(1);
-    errors.mockRestore();
-    blobs.put = put;
-    expect(await manager.seedBuiltins(BUILTIN_PUZZLES)).toEqual(["tiny-5"]);
-  });
-
-  test("seedBuiltins brings the level of built-ins stored before they were graded up to date", async () => {
-    const { puzzles, blobs, manager } = setup();
-    await manager.seedBuiltins(BUILTIN_PUZZLES);
-    // As 26b stored them: every built-in hard.
-    for (const b of BUILTIN_PUZZLES) {
-      const record = puzzles.get(b.id);
-      if (record !== null) puzzles.records.set(b.id, { ...record, level: "hard" });
-    }
-    let puts = 0;
-    const put = blobs.put.bind(blobs);
-    blobs.put = (...args) => {
-      puts++;
-      return put(...args);
-    };
-    expect(await manager.seedBuiltins(BUILTIN_PUZZLES)).toEqual([]);
-    expect(puts).toBe(0);
-    const levels = Object.fromEntries(BUILTIN_PUZZLES.map((b) => [b.id, puzzles.get(b.id)?.level]));
-    expect(levels).toEqual({
-      "tiny-5": "hard",
-      "small-7": "hard",
-      "medium-10": "hard",
-      "large-20": "easy",
-      "big-30": "easy",
-      "huge-40": "easy",
-      "giant-100": "easy",
-    });
   });
 });

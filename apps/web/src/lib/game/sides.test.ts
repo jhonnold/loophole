@@ -201,9 +201,9 @@ describe("side words fit the card", () => {
   test("every page of every side proof on hint walks of hard puzzles is at most 134 characters", () => {
     let pages = 0;
     for (const [size, seed] of [
-      [7, "len-18"],
-      [10, "len-3"],
-      [15, "len-8"],
+      [7, "len-264"],
+      [10, "len-32"],
+      [15, "len-414"],
     ] as const) {
       const { puzzle, solution } = generate({ width: size, height: size, seed });
       const board = new Uint8Array(puzzle.grid.edgeCount);

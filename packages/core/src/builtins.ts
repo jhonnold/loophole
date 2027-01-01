@@ -1,9 +1,9 @@
 import type { PuzzleWireV1 } from "./format.ts";
 import { LARGE_BUILTINS } from "./large-builtins.ts";
 
-/** A puzzle that ships with Loophole: the web app's built-in boards, also stored by the server. */
+/** A board that ships with the web app. No list shows them; they open by address, with no server. */
 export interface BuiltinPuzzle {
-  /** Stable id, the same in the web app and in the server's database. */
+  /** Stable id, used in the board's address. */
   readonly id: string;
   /** Short display name, e.g. "Small". */
   readonly name: string;
@@ -14,8 +14,8 @@ export interface BuiltinPuzzle {
  * The built-in puzzles in wire format (docs/FORMAT.md), each with exactly one solution. The 7×7 is
  * the one on the Play artboard and the 10×10 the one on the Night and Desktop artboards. The large
  * ones (20×20 to 100×100) are for layout and performance work and show every clue. Plain data: no
- * solutions ship with them. Each has its level in `meta.level`, as generated puzzles do: the easiest
- * level whose rules solve it (`builtins.test.ts` checks it), left out at hard, the default.
+ * solutions ship with them. Each has the level core grades it at in `meta.level`
+ * (`builtins.test.ts` checks it), left out at hard, the default, as generated puzzles do.
  */
 export const BUILTIN_PUZZLES: readonly BuiltinPuzzle[] = [
   {

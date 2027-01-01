@@ -23,8 +23,6 @@ export interface SolveOptions {
    * assumption (the steps `explain` would give it, or fewer). Default no limit.
    */
   readonly maxProbeSteps?: number;
-  /** Make at most this many lookahead deductions; then lookahead finds nothing. Default no limit. */
-  readonly maxLookahead?: number;
   /**
    * Rule groups to use on top of the rules that always run (`RULE_GROUPS`). Default all of them.
    * A difficulty level can leave groups out; deductions are sound either way.
@@ -96,7 +94,6 @@ export function solve(puzzle: Puzzle, options: SolveOptions = {}): SolveResult {
   engine.stopAtLine = options.stopAtLine ?? false;
   engine.explain = options.explain ?? false;
   engine.maxProbeSteps = options.maxProbeSteps ?? Number.POSITIVE_INFINITY;
-  engine.maxLookahead = options.maxLookahead ?? Number.POSITIVE_INFINITY;
   let status: SolveStatus;
   try {
     const ok =

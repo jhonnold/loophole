@@ -1,7 +1,9 @@
+import { BUILTIN_PUZZLES } from "@loophole/core";
 import { progressKey } from "../game/progress.ts";
 import { type ImportOutcome, type ListableStorage, readSaved, type SavedBoard } from "./sync.ts";
 
 const GUEST_PREFIX = progressKey("");
+const BUILTIN_IDS: ReadonlySet<string> = new Set(BUILTIN_PUZZLES.map((b) => b.id));
 
 export interface GuestSave {
   readonly puzzleId: string;
@@ -10,7 +12,7 @@ export interface GuestSave {
 
 /**
  * Guest saves in this browser that an account could take: readable ones with at least one mark.
- * Built-in puzzles' are among them: the server stores those puzzles too.
+ * Built-in puzzles' are left out and stay in the browser: the server doesn't have those puzzles.
  */
 export function guestSaves(storage: ListableStorage | null): GuestSave[] {
   if (storage === null) return [];
@@ -20,7 +22,7 @@ export function guestSaves(storage: ListableStorage | null): GuestSave[] {
       const key = storage.key(i);
       if (key === null || !key.startsWith(GUEST_PREFIX)) continue;
       const puzzleId = key.slice(GUEST_PREFIX.length);
-      if (puzzleId === "") continue;
+      if (puzzleId === "" || BUILTIN_IDS.has(puzzleId)) continue;
       const saved = readSaved(storage, key);
       if (saved !== null && /[12]/.test(saved.edges)) found.push({ puzzleId, saved });
     }

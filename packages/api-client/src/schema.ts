@@ -46,7 +46,7 @@ export interface paths {
         };
         /**
          * The puzzle library: published puzzles, newest first, filtered and a page at a time
-         * @description Built-in, generated and player-made puzzles, and daily puzzles once their day is over. For a logged-in player each puzzle carries their saved progress, and `status` filters by it.
+         * @description Generated and player-made puzzles, and daily puzzles once their day is over. For a logged-in player each puzzle carries their saved progress, and `status` filters by it.
          */
         get: {
             parameters: {
@@ -3083,7 +3083,7 @@ export interface components {
             /** @description Same seed, size, level and generator version give the same puzzle. */
             seed?: string;
             /**
-             * @description Default hard. A board too small for the level's rules gets the next level up; the puzzle's `level` says which.
+             * @description Default hard. A very small or a large board can come out at another level; the puzzle's `level` says which.
              * @enum {string}
              */
             level?: "easy" | "medium" | "hard";

@@ -17,8 +17,8 @@
  * apart from the times. Takes about 3 minutes.
  *
  * `--level=<easy|medium|hard>` generates the puzzles at that level (default `DEFAULT_LEVEL`, hard)
- * and measures them with its rules; below hard, `removable` counts the clues the level put back on
- * purpose (`LEVEL_SETTINGS.minClueShare`), so the solver floor is the line to read.
+ * and measures them with its rules, lookahead included at hard although `generate` leaves it out.
+ * `removable` counts the clues the level put back on purpose (`LEVEL_SETTINGS.minClueShare`), so the solver floor is the line to read.
  * `--rules=<groups>` (comma-separated `RULE_GROUPS`, empty for none; with parity) and
  * `--no-lookahead` measure the rule solver with other rules than the level's. The puzzles are still
  * generated with the level's rules, so with either flag the solver floor starts from the full clue

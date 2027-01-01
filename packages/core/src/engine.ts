@@ -408,8 +408,6 @@ export class Engine {
   probes = 0;
   /** Lookahead deductions made so far. */
   lookaheads = 0;
-  /** Lookahead makes no more deductions once it has made this many. */
-  maxLookahead = Number.POSITIVE_INFINITY;
   /**
    * A lookahead probe proves its edge only when it breaks the rules within this many steps (rule
    * firings after the assumption, counted as `fires` counts them).
@@ -2556,11 +2554,10 @@ export class Engine {
    * and `probeCorners` (the verifier after `deepen`), the corner rules after each assumption (never
    * parity, colouring, connectivity or lookahead: those cost O(edges) each). If one way leads to a
    * contradiction within `maxProbeSteps` steps, the edge takes the other state. Scans round-robin
-   * from where the last scan stopped. Returns 1 after a deduction, 0 when a full scan finds none (or
-   * `maxLookahead` deductions are made), -1 when the deduction itself contradicts.
+   * from where the last scan stopped. Returns 1 after a deduction, 0 when a full scan finds none,
+   * -1 when the deduction itself contradicts.
    */
   private lookahead(): number {
-    if (this.lookaheads >= this.maxLookahead) return 0;
     const E = this.grid.edgeCount;
     const recording = this.steps;
     for (let k = 0; k < E; k++) {

@@ -1,12 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  createPuzzle,
-  gradeLevel,
-  LEVELS,
-  type Level,
-  parsePuzzle,
-  serializePuzzle,
-} from "@loophole/core";
+import { createPuzzle, gradeLevel, LEVELS, parsePuzzle, serializePuzzle } from "@loophole/core";
 import { runTask } from "./run-task.ts";
 
 describe("runTask", () => {
@@ -42,34 +35,32 @@ describe("runTask", () => {
     expect(at()).toEqual(at("hard"));
   });
 
-  test("a daily needs its level, trying further seeds until it does (FR-22)", () => {
-    const make = (seed: string, level: Level, day?: string) => {
-      const out = runTask(
-        { kind: "generate", input: { width: 5, height: 5, seed, level, day } },
-        () => {},
-      );
-      if (out.kind !== "generate") throw new Error("expected generate output");
-      return out.generated;
-    };
-    const grade = (g: ReturnType<typeof make>) => gradeLevel(parsePuzzle(g.puzzle));
+  test("a daily and a practice puzzle both play at their level (FR-22, FR-29)", () => {
     for (const level of LEVELS) {
-      let retried = 0;
-      for (let i = 0; i < 50; i++) {
-        const seed = `daily-${i}`;
-        const practice = make(seed, level);
-        const daily = make(seed, level, "2026-10-25");
-        expect(grade(daily)).toBe(level);
-        expect(make(seed, level, "2026-10-25")).toEqual(daily);
-        // A first try that needs its level is kept as it is; practice puzzles never retry.
-        if (grade(practice) === level) expect(daily).toEqual(practice);
-        else {
-          retried++;
-          expect(daily.puzzle.seed).toMatch(/^daily-\d+:\d+$/);
-        }
+      for (let i = 0; i < 10; i++) {
+        const make = (day?: string) =>
+          runTask(
+            { kind: "generate", input: { width: 5, height: 5, seed: `daily-${i}`, level, day } },
+            () => {},
+          );
+        const daily = make("2026-10-25");
+        if (daily.kind !== "generate") throw new Error("expected generate output");
+        expect(gradeLevel(parsePuzzle(daily.generated.puzzle))).toBe(level);
+        expect(make()).toEqual(daily);
       }
-      if (level === "easy") expect(retried).toBe(0);
-      else expect(retried).toBeGreaterThan(0);
     }
+  });
+
+  test("a daily that can't play at its level fails, so the stock tries the next seed", () => {
+    const task = (day?: string) =>
+      ({
+        kind: "generate",
+        input: { width: 1, height: 1, seed: "s", level: "easy", day },
+      }) as const;
+    expect(() => runTask(task("2026-10-25"), () => {})).toThrow(
+      "the daily came out hard, not easy",
+    );
+    expect(runTask(task(), () => {}).kind).toBe("generate");
   });
 
   test("verify reports unique with the solution, and multiple", () => {

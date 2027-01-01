@@ -14,7 +14,7 @@ function storageWith(entries: Record<string, unknown>) {
 const save = (edges: string, elapsedMs = 1000) => ({ v: 1, edges, elapsedMs, solved: false });
 
 describe("guest saves", () => {
-  test("lists readable guest saves with marks, built-in puzzles' included", () => {
+  test("lists readable guest saves with marks, but no built-in puzzles'", () => {
     const storage = storageWith({
       "loophole:progress:b": save("1000", 2000),
       "loophole:progress:a": { ...save("2000"), assisted: true },
@@ -33,10 +33,6 @@ describe("guest saves", () => {
         puzzleId: "b",
         saved: { edges: "1000", elapsedMs: 2000, solved: false, assisted: false, version: null },
       },
-      {
-        puzzleId: "small-7",
-        saved: { edges: "1000", elapsedMs: 1000, solved: false, assisted: false, version: null },
-      },
     ]);
     expect(guestSaves(null)).toEqual([]);
   });
@@ -52,7 +48,6 @@ describe("guest saves", () => {
       a: "imported",
       b: "kept",
       c: "skipped",
-      "small-7": "imported",
     };
     const sent: string[] = [];
     const importOne = async (id: string, _saved: SavedBoard) => {
@@ -60,16 +55,17 @@ describe("guest saves", () => {
       return outcomes[id];
     };
     expect(await importGuestSaves(importOne, storage)).toEqual({
-      imported: 2,
+      imported: 1,
       kept: 1,
       skipped: 1,
       failed: false,
     });
-    expect(sent).toEqual(["a", "b", "c", "small-7"]);
-    expect([...storage.data.keys()]).toEqual([]);
+    expect(sent).toEqual(["a", "b", "c"]);
+    // A built-in puzzle's board stays: the server would refuse it.
+    expect([...storage.data.keys()]).toEqual(["loophole:progress:small-7"]);
     // Running it again has nothing left to send.
     expect(await importGuestSaves(importOne, storage)).toMatchObject({ imported: 0 });
-    expect(sent).toHaveLength(4);
+    expect(sent).toHaveLength(3);
   });
 
   test("stops at the first failure and keeps the rest for another try", async () => {

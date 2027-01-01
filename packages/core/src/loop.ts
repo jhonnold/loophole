@@ -23,11 +23,11 @@ export interface LoopShape {
 }
 
 /**
- * The shape `generateLoop` aims for, the same for every puzzle: half the cells inside, the loop
- * through three quarters of the dots, and at most a fifth of the 2×2 blocks solid (`solid` is a
- * ceiling; below it costs nothing). `LOOP_THRESHOLDS` stay hard floors.
+ * The shape `generateLoop` aims for, the same for every puzzle, measured on 18 puzzles from a book
+ * (DECISIONS, "Difficulty calibrated to a book"): 59% of the cells inside, the loop through 91% of
+ * the dots, and at most 8% of the 2×2 blocks solid (`solid` is a ceiling; below it costs nothing). `LOOP_THRESHOLDS` stay hard floors.
  */
-export const LOOP_SHAPE_TARGET: LoopShape = Object.freeze({ area: 0.5, dots: 0.75, solid: 0.2 });
+export const LOOP_SHAPE_TARGET: LoopShape = Object.freeze({ area: 0.59, dots: 0.91, solid: 0.08 });
 
 /** Tunnels are carved until the loop passes through this share of the dots. */
 const CARVE_DOTS = 0.65;

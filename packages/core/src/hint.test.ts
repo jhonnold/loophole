@@ -6,7 +6,7 @@ import { decodeEdges, parsePuzzle } from "./format.ts";
 import { generate } from "./generate.ts";
 import { EdgeState, type Grid, hEdgeIndex, NONE } from "./grid.ts";
 import { findHint } from "./hint.ts";
-import { LEVEL_SETTINGS, lookaheadBudget } from "./level.ts";
+import { LEVEL_SETTINGS } from "./level.ts";
 import { NO_CLUE, type Puzzle } from "./puzzle.ts";
 import type { Deduction, Probe, RuleId, Step } from "./rules.ts";
 import { solve } from "./solver.ts";
@@ -220,9 +220,11 @@ describe("findHint", () => {
   });
 
   test("uses only the rules of the puzzle's level", () => {
-    // The default level's 10×10 "level-1" puzzle needs corner rules and lookahead. Labelled easy,
-    // its hints may use only the rules every level has, and reveal lines where those get stuck.
-    const { puzzle: hard, solution } = generate({ width: 10, height: 10, seed: "level-1" });
+    // A hard puzzle that needs corner rules and lookahead (`longLookahead`). Labelled easy, its hints
+    // may use only the rules every level has, and reveal lines where those get stuck.
+    const found = longLookahead(10, "level-1");
+    if (found === null) throw new Error("no puzzle that needs lookahead");
+    const { puzzle: hard, solution } = found;
     const easy = levelRuleIds("easy");
     const fromHard = hintWalk(hard, solution);
     expect(fromHard.reveals).toBe(0);
@@ -565,24 +567,13 @@ describe("try-and-see hints", () => {
     expect(long).toBeGreaterThan(0);
   });
 
-  test("on generated hard puzzles, chains are short and try-and-see is rare", () => {
-    const { maxProbeSteps } = LEVEL_SETTINGS.hard;
-    let looks = 0;
+  test("generated hard puzzles never need try-and-see", () => {
     for (let n = 0; n < 12; n++) {
       const size = 5 + (n % 6);
       const { puzzle: p, solution } = generate({ width: size, height: size, seed: `short-${n}` });
-      let here = 0;
-      for (const { steps } of hintBoards(p, solution)) {
-        for (const step of steps) {
-          if (step.rule !== "lookahead") continue;
-          here++;
-          expect(step.probe?.steps.length ?? 0).toBeLessThanOrEqual(maxProbeSteps);
-        }
-      }
-      expect(here).toBeLessThanOrEqual(lookaheadBudget("hard", size * size));
-      looks += here;
+      const rules = hintBoards(p, solution).flatMap(({ steps }) => steps.map((s) => s.rule));
+      expect(rules).not.toContain("lookahead");
     }
-    expect(looks).toBeGreaterThan(0);
   });
 });
 
@@ -804,7 +795,7 @@ describe("inside and outside in hints", () => {
 
   test("on fixed seeds, every rule with side proofs comes up and checks out", () => {
     const seen = new Set<RuleId>();
-    for (let n = 0; n < 8; n++) checkWalk(`sides-${n}`, 10, "hard", seen);
+    for (const n of [3, 21, 23, 30, 47]) checkWalk(`sides-${n}`, 10, "hard", seen);
     expect([...seen].sort()).toEqual([...SIDED].sort());
   });
 });

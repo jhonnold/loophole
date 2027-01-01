@@ -1,5 +1,5 @@
 import { z } from "@hono/zod-openapi";
-import { CONTRADICTION_KINDS, LEVELS, RULE_IDS } from "@loophole/core";
+import { CONTRADICTION_KINDS, LEVELS, MAX_RATED_CELLS, RULE_IDS } from "@loophole/core";
 import { SIZE_BUCKETS } from "../domain.ts";
 
 // Request and response bodies of the HTTP API. These are the wire shapes the OpenAPI document and
@@ -146,8 +146,8 @@ export const IdParamSchema = z.object({
   }),
 });
 
-/** The most cells a player's new puzzle may have, such as 20×36 (PRD FR-7). */
-const MAX_GENERATE_CELLS = 720;
+/** The most cells a player's new puzzle may have, such as 20×36 (PRD FR-7): all that can be rated. */
+const MAX_GENERATE_CELLS = MAX_RATED_CELLS;
 
 export const GenerateRequestSchema = z
   .strictObject({
@@ -158,7 +158,7 @@ export const GenerateRequestSchema = z
     }),
     level: z.enum(LEVELS).optional().openapi({
       description:
-        "Default hard. A board too small for the level's rules gets the next level up; the puzzle's `level` says which.",
+        "Default hard. A very small or a large board can come out at another level; the puzzle's `level` says which.",
     }),
   })
   .refine((b) => b.width * b.height <= MAX_GENERATE_CELLS, {

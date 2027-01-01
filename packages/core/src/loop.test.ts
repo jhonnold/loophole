@@ -49,8 +49,8 @@ describe("loop thresholds", () => {
     expect(Object.isFrozen(LOOP_THRESHOLDS)).toBe(true);
   });
 
-  test("the shape target is half the area, 75% of the dots, at most 20% solid, and frozen", () => {
-    expect(LOOP_SHAPE_TARGET).toEqual({ area: 0.5, dots: 0.75, solid: 0.2 });
+  test("the shape target is the book's: 59% of the area, 91% of the dots, at most 8% solid; frozen", () => {
+    expect(LOOP_SHAPE_TARGET).toEqual({ area: 0.59, dots: 0.91, solid: 0.08 });
     expect(Object.isFrozen(LOOP_SHAPE_TARGET)).toBe(true);
   });
 
@@ -172,8 +172,8 @@ describe("generateLoop", () => {
     expect(encodeEdges(generateLoop(grid, createRng("other")))).not.toBe(a);
   });
 
-  // The shape bands (DECISIONS, WT13): mean inside area 45–55%, loop through 70–80% of the dots,
-  // at most 30% of 2×2 blocks solid. 30 loops per size take about 0.1 s in all.
+  // Bands around the book's shape (DECISIONS, "Difficulty calibrated to a book"). 30 loops
+  // per size take about 0.1 s in all.
   for (const size of [10, 20, 40]) {
     test(`${size}×${size} loops are long and winding on average`, () => {
       const grid = createGrid(size, size);
@@ -187,11 +187,9 @@ describe("generateLoop", () => {
         dots += shape.dots / seeds;
         solid += shape.solid / seeds;
       }
-      expect(area).toBeGreaterThanOrEqual(0.45);
-      expect(area).toBeLessThanOrEqual(0.55);
-      expect(dots).toBeGreaterThanOrEqual(0.7);
-      expect(dots).toBeLessThanOrEqual(0.8);
-      expect(solid).toBeLessThanOrEqual(0.3);
+      expect(area).toBeWithin(0.56, 0.62);
+      expect(dots).toBeWithin(0.88, 0.94);
+      expect(solid).toBeLessThanOrEqual(0.12);
     });
   }
 });

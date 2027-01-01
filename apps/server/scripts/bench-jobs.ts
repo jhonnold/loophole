@@ -2,7 +2,7 @@
 // verifications the way the worker does, each in a fresh thread under the worker's time limits,
 // and fails if a budget is missed. Timings depend on the machine and its load: run it on an idle
 // host (it prints the load average first).
-//   bun run bench:jobs            all sizes, 10 to 25 minutes (one 100×100 generation takes 6 to 19)
+//   bun run bench:jobs            all sizes, about 3 minutes
 //   bun run bench:jobs --quick    up to 30×30 and one 100×100 verification
 import { availableParallelism, loadavg } from "node:os";
 import type { PuzzleWireV1 } from "@loophole/core";
