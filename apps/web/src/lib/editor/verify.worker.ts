@@ -4,5 +4,5 @@ import { answerCheck, type CheckRequest } from "./checker.ts";
 declare const self: Worker;
 
 self.onmessage = (event: MessageEvent<CheckRequest>) => {
-  self.postMessage(answerCheck(event.data));
+  answerCheck(event.data, (answer) => self.postMessage(answer));
 };

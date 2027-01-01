@@ -30,18 +30,23 @@ export interface CheckRequest {
   readonly timeLimitMs: number;
 }
 
-/** The check thread's answer, with solutions in the edge-state encoding. */
+/**
+ * The check thread's answer, with solutions in the edge-state encoding. A `unique` puzzle gets two:
+ * the verdict at once, and again with its level, since rating a large board can take seconds.
+ */
 export interface CheckReply {
   readonly id: number;
   readonly status: VerifyStatus;
   readonly solutions: readonly string[];
-  /** How hard a `unique` puzzle is, as the server will rate it; null otherwise. */
+  /** How hard a `unique` puzzle is, as the server will rate it; null otherwise, and until rated. */
   readonly level: Level | null;
+  /** False when another answer, with the level, follows. */
+  readonly done: boolean;
 }
 
 /**
  * What the verifier says about the draft: its status, up to two answers as edge states, and, with
- * exactly one answer, its level.
+ * exactly one answer, its level (null until it is rated, or when that takes too long).
  */
 export interface CheckResult {
   readonly status: VerifyStatus;
@@ -49,16 +54,14 @@ export interface CheckResult {
   readonly level: Level | null;
 }
 
-/** Runs one check; the check thread calls this. */
-export function answerCheck(request: CheckRequest): CheckReply {
+/** Runs one check and hands each answer to `reply`; the check thread calls this. */
+export function answerCheck(request: CheckRequest, reply: (answer: CheckReply) => void): void {
   const puzzle = parsePuzzle(request.puzzle);
   const { status, solutions } = verify(puzzle, { timeLimitMs: request.timeLimitMs });
-  return {
-    id: request.id,
-    status,
-    solutions: solutions.map(encodeEdges),
-    level: status === "unique" ? gradeLevel(puzzle) : null,
-  };
+  const verdict = { id: request.id, status, solutions: solutions.map(encodeEdges) };
+  const rate = status === "unique";
+  reply({ ...verdict, level: null, done: !rate });
+  if (rate) reply({ ...verdict, level: gradeLevel(puzzle), done: true });
 }
 
 /** The parts of a Web Worker the checker uses, so tests can pass a fake. */
@@ -75,7 +78,7 @@ export interface Timers {
 
 export interface LiveCheckerOptions {
   readonly createWorker: () => CheckWorker;
-  /** Called with the result for the latest puzzle only. */
+  /** Called with the result for the latest puzzle only, and again once a unique one is rated. */
   readonly onresult: (result: CheckResult) => void;
   readonly timers?: Timers;
   readonly debounceMs?: number;
@@ -91,7 +94,8 @@ const realTimers: Timers = {
  * Live solver feedback for the editor (PRD FR-26). Checks run in a worker thread so the page never
  * blocks. A new edit waits out the debounce, then replaces any check still running: that thread
  * is stopped and a fresh one started, so only the latest puzzle is ever answered. A check that
- * overruns its limit is stopped too and reported as unknown.
+ * overruns its limit is stopped too and reported as unknown, or left without a level when only the
+ * rating overran.
  */
 export class LiveChecker {
   readonly #options: LiveCheckerOptions;
@@ -129,16 +133,18 @@ export class LiveChecker {
     const worker = this.#worker ?? this.#options.createWorker();
     this.#worker = worker;
     const id = ++this.#id;
+    let answered = false;
     worker.onmessage = (event) => {
       if (event.data.id !== this.#id) return;
-      this.#settle();
+      answered = true;
+      if (event.data.done) this.#settle();
       const solutions = event.data.solutions.map((s) => decodeEdges(puzzle.grid, s));
       this.#options.onresult({ status: event.data.status, solutions, level: event.data.level });
     };
     this.#busy = true;
     this.#deadline = this.#timers.set(() => {
       this.#stop();
-      this.#options.onresult({ status: "unknown", solutions: [], level: null });
+      if (!answered) this.#options.onresult({ status: "unknown", solutions: [], level: null });
     }, timeLimitMs + HARD_LIMIT_SLACK_MS);
     worker.postMessage({ id, puzzle: serializePuzzle(puzzle), timeLimitMs });
   }

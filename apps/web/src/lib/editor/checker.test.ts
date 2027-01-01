@@ -35,6 +35,12 @@ function fakeTimers() {
   return { timers, advance };
 }
 
+function answers(request: CheckRequest): CheckReply[] {
+  const all: CheckReply[] = [];
+  answerCheck(request, (answer) => all.push(answer));
+  return all;
+}
+
 class FakeWorker implements CheckWorker {
   readonly requests: CheckRequest[] = [];
   terminated = false;
@@ -48,11 +54,13 @@ class FakeWorker implements CheckWorker {
     this.terminated = true;
   }
 
-  /** Answers the last request the way the real thread would. */
-  answer(): void {
+  /** Answers the last request the way the real thread would, or only its first `count` answers. */
+  answer(count?: number): void {
     const request = this.requests.at(-1);
     if (request === undefined) throw new Error("nothing to answer");
-    this.onmessage?.({ data: answerCheck(request) } as MessageEvent<CheckReply>);
+    for (const data of answers(request).slice(0, count)) {
+      this.onmessage?.({ data } as MessageEvent<CheckReply>);
+    }
   }
 }
 
@@ -78,17 +86,15 @@ const UNIQUE = createPuzzle(2, 2, [2, 2, 2, 2]);
 const OPEN = createPuzzle(2, 2);
 
 describe("answerCheck", () => {
-  test("verifies the puzzle within the time limit and encodes the answers", () => {
-    const reply = answerCheck({ id: 7, puzzle: serializePuzzle(UNIQUE), timeLimitMs: 1_000 });
-    expect(reply).toEqual({
-      id: 7,
-      status: "unique",
-      solutions: ["112211121121"],
-      level: "medium",
-    });
-    const open = answerCheck({ id: 1, puzzle: serializePuzzle(OPEN), timeLimitMs: 1_000 });
-    expect(open.solutions).toHaveLength(2);
-    expect(open.level).toBeNull();
+  test("gives the verdict with its answers, then a unique puzzle's level", () => {
+    const verdict = { id: 7, status: "unique", solutions: ["112211121121"] } as const;
+    expect(answers({ id: 7, puzzle: serializePuzzle(UNIQUE), timeLimitMs: 1_000 })).toEqual([
+      { ...verdict, level: null, done: false },
+      { ...verdict, level: "medium", done: true },
+    ]);
+    const open = answers({ id: 1, puzzle: serializePuzzle(OPEN), timeLimitMs: 1_000 });
+    expect(open).toMatchObject([{ status: "multiple", level: null, done: true }]);
+    expect(open[0].solutions).toHaveLength(2);
   });
 });
 
@@ -105,9 +111,10 @@ describe("LiveChecker", () => {
       { id: 1, puzzle: serializePuzzle(UNIQUE), timeLimitMs: 1_000 },
     ]);
     workers[0].answer();
-    expect(results).toHaveLength(1);
-    expect(results[0].status).toBe("unique");
-    expect(results[0].level).toBe("medium");
+    expect(results.map((r) => [r.status, r.level])).toEqual([
+      ["unique", null],
+      ["unique", "medium"],
+    ]);
     expect(encodeEdges(results[0].solutions[0])).toBe("112211121121");
   });
 
@@ -123,10 +130,11 @@ describe("LiveChecker", () => {
     advance(250);
     expect(workers[0].terminated).toBe(true);
     expect(workers).toHaveLength(2);
+    const before = results.length;
     workers[0].answer(); // the stopped thread's late answer
-    expect(results).toHaveLength(1);
+    expect(results).toHaveLength(before);
     workers[1].answer();
-    expect(results.map((r) => r.status)).toEqual(["unique", "unique"]);
+    expect(results.slice(before).map((r) => r.status)).toEqual(["unique", "unique"]);
   });
 
   test("a check that overruns its limit is stopped and reported as unknown", () => {
@@ -138,6 +146,28 @@ describe("LiveChecker", () => {
     advance(1);
     expect(workers[0].terminated).toBe(true);
     expect(results).toEqual([{ status: "unknown", solutions: [], level: null }]);
+  });
+
+  test("a rating that overruns is stopped and leaves the verdict", () => {
+    const { checker, advance, workers, results } = setup();
+    checker.check(UNIQUE);
+    advance(250);
+    workers[0].answer(1);
+    advance(3_000);
+    expect(workers[0].terminated).toBe(true);
+    expect(results.map((r) => [r.status, r.level])).toEqual([["unique", null]]);
+  });
+
+  test("an edit while the puzzle is being rated stops the thread", () => {
+    const { checker, advance, workers, results } = setup();
+    checker.check(UNIQUE);
+    advance(250);
+    workers[0].answer(1);
+    checker.check(OPEN);
+    advance(250);
+    expect(workers[0].terminated).toBe(true);
+    workers[1].answer();
+    expect(results.map((r) => r.status)).toEqual(["unique", "multiple"]);
   });
 
   test("dispose stops a pending check and the worker", () => {

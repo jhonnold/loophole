@@ -242,7 +242,7 @@ Or stop Garage and archive the `garage-data` and `garage-meta` volumes. `infra/g
 | `bun run reset-link <username>` | Print a one-time password reset link |
 | `bun run reset-puzzles` | Say what a fresh start would delete: every puzzle, daily, result, saved board, report and job, but no account. `--yes` deletes it. Back up the database and the bucket first and stop the API and the worker; the worker makes new dailies when it starts. |
 | `bun run audit:deps` | Fail on a known advisory, high or critical, in what `bun.lock` installs. CI runs this on pull requests and once a day. |
-| `bun run bench:jobs` | Time generations and verifications as the worker runs them and fail if NFR-1's budgets are missed (10 to 25 minutes; `--quick` for a shorter run; not part of the check) |
+| `bun run bench:jobs` | Time generations and verifications as the worker runs them and fail if NFR-1's budgets are missed (about 3 minutes; `--quick` for a shorter run; not part of the check) |
 | `./scripts/test-under-load.sh [copies] [rounds]` | Run `bun test` several times at once to shake out timing-sensitive tests |
 | `./scripts/backup-sqlite.sh [folder]` | Back up the SQLite database (see Backups) |
 | `bun run --cwd packages/core bench` | Time puzzle verification on 10×10 to 100×100 boards (not part of the check) |

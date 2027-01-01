@@ -172,7 +172,8 @@ describe("generateLoop", () => {
     expect(encodeEdges(generateLoop(grid, createRng("other")))).not.toBe(a);
   });
 
-  // Bands around the book's shape (DECISIONS, "Difficulty calibrated to a book"). 30 loops per size take about 0.1 s in all.
+  // Bands around the book's shape (DECISIONS, "Difficulty calibrated to a book"). 30 loops
+  // per size take about 0.1 s in all.
   for (const size of [10, 20, 40]) {
     test(`${size}×${size} loops are long and winding on average`, () => {
       const grid = createGrid(size, size);

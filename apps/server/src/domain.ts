@@ -102,8 +102,8 @@ export interface PuzzleRecord {
   readonly status: PuzzleStatus;
   /**
    * The level the puzzle is graded at (PRD FR-29), by the generator or, for a submitted one, by the
-   * worker. Puzzles from before levels, and submitted ones from
-   * before grading, are hard (core's `DEFAULT_LEVEL`).
+   * worker. Puzzles from before levels, and submitted ones from before grading, are hard (core's
+   * `DEFAULT_LEVEL`).
    */
   readonly level: Level;
   /** Blob key of the solution, in the wire format's edge-state encoding. */
