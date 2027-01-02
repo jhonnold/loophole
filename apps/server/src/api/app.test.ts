@@ -623,7 +623,9 @@ describe("security headers (NFR-4)", () => {
         expect(res.headers.get("Strict-Transport-Security")).toBe("max-age=31536000");
       };
       expectHeaders(await app.request("/"), 200);
-      expectHeaders(await app.request("/play/abc"), 200);
+      expectHeaders(await app.request("/puzzles"), 200);
+      expectHeaders(await app.request("/login"), 200);
+      expectHeaders(await app.request("/play/abc"), 404);
       expectHeaders(await app.request("/robots.txt"), 200);
       expectHeaders(await app.request("/api/puzzles"), 200);
       expectHeaders(await app.request("/api/nothing"), 404);
@@ -648,13 +650,30 @@ describe("other paths", () => {
     await expectProblem(await setup().app.request("/elsewhere"), 404);
   });
 
-  test("serves the web app with index.html for client-side routes", async () => {
+  test("serves the web app's files, its prerendered pages and the shell for the rest", async () => {
     await withWebDir(async (webDir) => {
       const { app } = setup({ webDir });
       expect(await (await app.request("/robots.txt")).text()).toBe("User-agent: *");
-      expect(await (await app.request("/")).text()).toBe("<html>app</html>");
-      expect(await (await app.request("/play/abc")).text()).toBe("<html>app</html>");
+      expect(await (await app.request("/")).text()).toBe("<html>home</html>");
+      expect(await (await app.request("/puzzles?level=hard")).text()).toBe("<html>puzzles</html>");
+      expect(await (await app.request("/nested/page")).text()).toBe("<html>nested</html>");
+      expect(await (await app.request("/login")).text()).toContain("app</html>");
       await expectProblem(await app.request("/api/nothing"), 404);
+    });
+  });
+
+  test("a page's address has no slash at its end", async () => {
+    await withWebDir(async (webDir) => {
+      const { app, savePuzzle } = setup({ webDir });
+      const id = await savePuzzle();
+      for (const path of ["/puzzles", "/login", `/play/${id}`]) {
+        const res = await app.request(`${path}/?a=1`);
+        expect(res.status).toBe(301);
+        expect(res.headers.get("Location")).toBe(`${path}?a=1`);
+      }
+      for (const path of ["/nowhere/", "//elsewhere.test/", "/play/nope/"]) {
+        expect((await app.request(path)).status).toBe(404);
+      }
     });
   });
 
@@ -703,7 +722,7 @@ describe("other paths", () => {
       expect(await cacheControl("/_app/immutable/start.B2xq.js")).toBe(
         "public, max-age=31536000, immutable",
       );
-      for (const path of ["/", "/play/abc", "/robots.txt", "/_app/immutable/gone.js"]) {
+      for (const path of ["/", "/puzzles", "/login", "/robots.txt", "/_app/immutable/gone.js"]) {
         expect(await cacheControl(path)).toBeNull();
       }
     });

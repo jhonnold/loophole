@@ -1,6 +1,7 @@
 <script lang="ts">
   import { LEVELS, type Level, RULE_TEXT, RULE_TITLE } from "@loophole/core";
   import LessonFigure from "$lib/components/LessonFigure.svelte";
+  import PageHead from "$lib/components/PageHead.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import { levelName } from "$lib/puzzles/source.ts";
   import { LESSONS } from "$lib/techniques/lessons.ts";
@@ -15,9 +16,10 @@
   const levels = LEVELS.map((level) => ({ level, lessons: LESSONS.filter((l) => l.level === level) }));
 </script>
 
-<svelte:head>
-  <title>Techniques · Loophole</title>
-</svelte:head>
+<PageHead
+  title="Slitherlink techniques, easy to hard"
+  description="Learn how to solve Slitherlink with pictures, one technique at a time: zeros, corners, 3s side by side, inside and outside, and more."
+/>
 
 <SiteHeader />
 

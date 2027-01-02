@@ -3,7 +3,6 @@
   import { onMount, untrack } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { goto } from "$app/navigation";
-  import { page } from "$app/state";
   import { auth } from "$lib/auth/index.ts";
   import Book from "$lib/components/Book.svelte";
   import DailyPage from "$lib/components/DailyPage.svelte";
@@ -11,6 +10,7 @@
   import Desk from "$lib/components/Desk.svelte";
   import FirstTime from "$lib/components/FirstTime.svelte";
   import GuestImport from "$lib/components/GuestImport.svelte";
+  import PageHead from "$lib/components/PageHead.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import StreakLine from "$lib/components/StreakLine.svelte";
   import type { DailySummary, DailyWeek, SavedBoard } from "$lib/daily/api.ts";
@@ -20,6 +20,7 @@
   import { pageStatus } from "$lib/daily/view.ts";
   import { bookPath, dailyRefreshDue, dayToOpen, hasPage, neighbours, tabLabel } from "$lib/daily/week.ts";
   import { levelName, puzzleSource } from "$lib/puzzles/index.ts";
+  import { searchParams } from "$lib/search-params.ts";
   import { dropProgress, inProgress, localBoard, type ProgressPage } from "$lib/sync/index.ts";
 
   /** How many unsolved puzzles lie on the desk; the rest are on Puzzles. */
@@ -29,7 +30,7 @@
   // day, or a spread from 900px, with the week's days as tabs. The open day is in the address.
   const wide = new MediaQuery("min-width: 900px");
   const guest = $derived($auth.status === "guest");
-  const asked = $derived(page.url.searchParams.get("day"));
+  const asked = $derived(searchParams().get("day"));
 
   // The week that is open: undefined at first, null when the server can't be reached. It stays up
   // while another week loads.
@@ -184,8 +185,18 @@
   });
 </script>
 
+<PageHead
+  title="Slitherlink: free daily puzzles"
+  description="Play Slitherlink free in your browser. A new 5×5 and 10×10 puzzle every day, each with exactly one solution, plus hints that explain every move. No account needed."
+/>
+<!-- Asked for while the scripts still load. The fonts the prerendered page starts with slow those down,
+     and this makes up for it (DECISIONS, "Pages that crawlers can read"). Not when coming back to Home
+     within the app, which asks by itself and knows who is logged in. -->
 <svelte:head>
-  <title>Loophole</title>
+  {#if $auth.status === "loading"}
+    <link rel="preload" href="/api/daily/week" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="/api/session" as="fetch" crossorigin="anonymous" />
+  {/if}
 </svelte:head>
 
 {#snippet sheet(i: number)}

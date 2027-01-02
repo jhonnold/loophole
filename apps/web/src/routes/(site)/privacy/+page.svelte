@@ -1,12 +1,14 @@
 <script lang="ts">
+  import PageHead from "$lib/components/PageHead.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
 </script>
 
 <!-- Every line here describes what the server and the browser really store (PRD NFR-6): change it
      together with them. -->
-<svelte:head>
-  <title>Privacy · Loophole</title>
-</svelte:head>
+<PageHead
+  title="Privacy"
+  description="What Loophole stores about you and for how long. No ads, no trackers, no analytics and no email address."
+/>
 
 <SiteHeader />
 

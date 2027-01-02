@@ -1,11 +1,13 @@
 <script lang="ts">
+  import PageHead from "$lib/components/PageHead.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import { DISCORD_URL, ISSUES_URL, SECURITY_REPORT_URL } from "$lib/contact.ts";
 </script>
 
-<svelte:head>
-  <title>Contact · Loophole</title>
-</svelte:head>
+<PageHead
+  title="Contact"
+  description="Report a problem with Loophole, get help with a lost password, or send an idea."
+/>
 
 <SiteHeader />
 

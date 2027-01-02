@@ -8,7 +8,10 @@ import type { PuzzleManager } from "./puzzle-manager.ts";
 /** The daily size classes, smallest first: each day has an N×N puzzle of each (PRD FR-22). */
 export const DAILY_SIZES: readonly number[] = [5, 10];
 
-/** The level of each weekday's dailies, Sunday first (`Date.getUTCDay`). */
+/**
+ * The level of each weekday's dailies, Sunday first (`Date.getUTCDay`). How to play in the web app
+ * says it in words.
+ */
 const WEEKDAY_LEVELS: readonly Level[] = [
   "hard",
   "easy",
