@@ -1,0 +1,6 @@
+# Everyone may read everything, AI crawlers included. Pages that shouldn't be in search results say so
+# themselves (noindex), which a crawler can only see if it may load them.
+User-agent: *
+Allow: /
+
+Sitemap: https://loophole.honnold.me/sitemap.xml
