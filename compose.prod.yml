@@ -1,6 +1,6 @@
 # Production: the API (serving the web app), the worker and Garage, on one host. The API's and the
 # worker's settings come from .env.production, Garage's secrets from .env.garage (copy the two
-# .example files). README, "Production", has the steps.
+# .example files). docs/OPERATIONS.md, "Production", has the steps.
 #
 # Only the API is published, and only on 127.0.0.1:3000: put a TLS reverse proxy (Caddy, nginx)
 # in front of it and keep TRUST_PROXY=true. If the proxy runs on another machine, publish the API

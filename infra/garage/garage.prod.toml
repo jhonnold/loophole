@@ -4,7 +4,7 @@ metadata_dir = "/var/lib/garage/meta"
 data_dir = "/var/lib/garage/data"
 db_engine = "sqlite"
 # A consistent copy of the metadata database every 6 hours, under metadata_dir/snapshots, for
-# backups (README, "Backups").
+# backups (docs/OPERATIONS.md, "Backups").
 metadata_auto_snapshot_interval = "6h"
 
 replication_factor = 1

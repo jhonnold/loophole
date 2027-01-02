@@ -15,9 +15,7 @@ This is a TypeScript monorepo using Bun workspaces. Use Bun as the package manag
 - The web app is a SvelteKit single-page app that talks to the API.
 - The API's contract is an OpenAPI document generated from the server's route definitions, together with a typed client package that the web app uses. `bun run gen:api` regenerates both after a route changes.
 
-Not all of these exist yet. The README's status section says what's there.
-
-The local dev service (Garage) runs with Docker Compose; the README has the commands, and covers production deployment, monitoring and backups.
+The local dev service (Garage) runs with Docker Compose. `docs/DEVELOPMENT.md` has the commands for it and every script, and `docs/OPERATIONS.md` covers production deployment, monitoring and backups. Keep the README short: what Loophole is and how to start it.
 
 ## Commits
 

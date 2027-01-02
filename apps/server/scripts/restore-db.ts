@@ -1,4 +1,4 @@
-// Replaces the SQLite database with a backup made by scripts/backup-sqlite.sh (README, "Backups").
+// Replaces the SQLite database with a backup made by scripts/backup-sqlite.sh (docs/OPERATIONS.md, "Backups").
 // Stop the API and the worker first. Reads DATABASE_PATH like the server.
 //   bun apps/server/scripts/restore-db.ts <backup.sqlite.gz, or - for standard input>
 import { Database } from "bun:sqlite";

@@ -1,7 +1,7 @@
 // Deletes every puzzle and everything about puzzles: dailies, attempts, progress, submissions,
 // reports, jobs, and the solutions and traces in the blob store. Accounts stay. For a fresh start
 // after the generator changes what a level means. The worker makes new dailies when it starts again.
-// Back up the database and the bucket first (README, "Backups"), and stop the API and the worker.
+// Back up the database and the bucket first (docs/OPERATIONS.md, "Backups"), and stop the API and the worker.
 //   bun run reset-puzzles         say what would be deleted
 //   bun run reset-puzzles --yes   delete it
 import type { Database } from "bun:sqlite";

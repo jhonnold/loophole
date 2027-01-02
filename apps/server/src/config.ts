@@ -127,7 +127,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     }
     if (e.S3_ACCESS_KEY_ID === DEV_S3_ACCESS_KEY_ID) {
       problems.push(
-        "S3_ACCESS_KEY_ID is Garage's public development key. Create a key of your own (README, Production).",
+        "S3_ACCESS_KEY_ID is Garage's public development key. Create a key of your own (docs/OPERATIONS.md, Production).",
       );
     }
     if (publicUrl.protocol !== "https:") {
