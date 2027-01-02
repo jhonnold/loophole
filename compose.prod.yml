@@ -98,7 +98,7 @@ services:
     <<: *hardened
     mem_limit: 512m
     cpus: 1
-    image: dxflrs/garage:v2.5.0
+    image: dxflrs/garage:v2.6.0
     restart: unless-stopped
     # Garage's secrets only; the app's settings stay out of this container, and these out of theirs.
     env_file: .env.garage
