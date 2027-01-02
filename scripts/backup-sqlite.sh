@@ -4,7 +4,7 @@
 #   ./scripts/backup-sqlite.sh [folder, default backups]
 # Development: copies DATABASE_PATH (from .env; default data/loophole.sqlite) with the local Bun.
 # Production: run with COMPOSE_FILE=compose.prod.yml; the copy is made inside the api container
-# and streamed out. README, "Backups", has the restore steps and the Garage notes.
+# and streamed out. docs/OPERATIONS.md, "Backups", has the restore steps and the Garage notes.
 set -euo pipefail
 # Copies are private to the user running this: the database holds password hashes and session hashes.
 umask 077

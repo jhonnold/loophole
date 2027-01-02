@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Idempotent bootstrap of a single Garage node: layout, access key, bucket.
 # Development: docker compose up -d && ./scripts/garage-init.sh
-# Production (README, "Production"): with COMPOSE_FILE=compose.prod.yml and S3_BUCKET,
+# Production (docs/OPERATIONS.md, "Production"): with COMPOSE_FILE=compose.prod.yml and S3_BUCKET,
 # S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY set to the values in .env.production.
 set -euo pipefail
 

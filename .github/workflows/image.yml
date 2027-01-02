@@ -2,7 +2,7 @@ name: Image
 
 # Builds the production image (Dockerfile) on every push to main and publishes it to GitHub's
 # container registry as ghcr.io/jhonnold/loophole:<short sha> and :main. A deployment pins the
-# sha tag; README, "Production", has the rest.
+# sha tag; docs/OPERATIONS.md, "Production", has the rest.
 on:
   push:
     branches: [main]
