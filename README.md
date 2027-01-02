@@ -115,7 +115,7 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 
 ## License
 
-This repository has no license yet.
+Loophole is available under the [MIT License](LICENSE).
 
 ## Contact
 
