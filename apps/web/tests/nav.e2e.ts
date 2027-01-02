@@ -14,6 +14,7 @@ for (const [path, label, current] of [
   ["/create", "Create", "page"],
   ["/standings", "Today", "true"],
   ["/techniques", "Learn", "page"],
+  ["/how-to-play", "Learn", "true"],
   [`/daily/${TODAY}/5`, "Today", "true"],
 ] as const) {
   test(`${path} underlines ${label}`, async ({ page }) => {

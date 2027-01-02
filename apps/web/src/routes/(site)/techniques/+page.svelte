@@ -4,6 +4,7 @@
   import PageHead from "$lib/components/PageHead.svelte";
   import SiteHeader from "$lib/components/SiteHeader.svelte";
   import { levelName } from "$lib/puzzles/source.ts";
+  import { breadcrumb } from "$lib/structured-data.ts";
   import { LESSONS } from "$lib/techniques/lessons.ts";
 
   const LEVEL_JP: Record<Level, string> = { easy: "初級", medium: "中級", hard: "上級" };
@@ -19,6 +20,7 @@
 <PageHead
   title="Slitherlink techniques, easy to hard"
   description="Learn how to solve Slitherlink with pictures, one technique at a time: zeros, corners, 3s side by side, inside and outside, and more."
+  data={breadcrumb("Techniques", "/techniques")}
 />
 
 <SiteHeader />
@@ -26,13 +28,14 @@
 <main class="page">
   <h1>Techniques</h1>
   <p class="intro">
-    Draw one loop along the edges between the dots. The loop never crosses or touches itself. A number
+    In Slitherlink you draw one loop along the edges between the dots. The loop never crosses or touches itself. A number
     says how many of its four sides the loop uses. If a cell has no number, the loop can use any number
     of its sides. If you know that the loop doesn't use an edge, mark the edge with a ×.
   </p>
   <p class="intro">
     Each technique below forces one move. The easiest techniques come first. Step through the pictures:
-    the shaded part is the reason, and the dashed part is the move.
+    the shaded part is the reason, and the dashed part is the move. If the puzzle is new to you, start
+    with <a href="/how-to-play">how to play</a>.
   </p>
 
   <nav class="contents" aria-label="Techniques">
@@ -107,6 +110,12 @@
     margin: 0;
     font-size: 15px;
     line-height: 1.5;
+  }
+
+  .intro a {
+    font-weight: 700;
+    color: var(--ai);
+    text-decoration: underline;
   }
 
   .soft {

@@ -131,6 +131,7 @@ const SCREENS: Screen[] = [
     },
   },
   { name: "techniques", path: "/techniques" },
+  { name: "how to play", path: "/how-to-play" },
   { name: "settings", path: "/settings" },
   { name: "privacy", path: "/privacy" },
   { name: "contact", path: "/contact" },

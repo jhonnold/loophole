@@ -21,7 +21,11 @@
   import { bookPath, dailyRefreshDue, dayToOpen, hasPage, neighbours, tabLabel } from "$lib/daily/week.ts";
   import { levelName, puzzleSource } from "$lib/puzzles/index.ts";
   import { searchParams } from "$lib/search-params.ts";
+  import { aboutSite } from "$lib/structured-data.ts";
   import { dropProgress, inProgress, localBoard, type ProgressPage } from "$lib/sync/index.ts";
+
+  const ABOUT =
+    "Play Slitherlink free in your browser. A new 5×5 and 10×10 puzzle every day, each with exactly one solution, plus hints that teach the techniques. No account needed.";
 
   /** How many unsolved puzzles lie on the desk; the rest are on Puzzles. */
   const DESK_PUZZLES = 7;
@@ -187,7 +191,8 @@
 
 <PageHead
   title="Slitherlink: free daily puzzles"
-  description="Play Slitherlink free in your browser. A new 5×5 and 10×10 puzzle every day, each with exactly one solution, plus hints that explain every move. No account needed."
+  description={ABOUT}
+  data={aboutSite(ABOUT)}
 />
 <!-- Asked for while the scripts still load. The fonts the prerendered page starts with slow those down,
      and this makes up for it (DECISIONS, "Pages that crawlers can read"). Not when coming back to Home
@@ -255,6 +260,15 @@
     </Book>
   </div>
 
+  <!-- In the prerendered page too, but not seen until it is known that no player is logged in. -->
+  {#if $auth.status !== "user"}
+    <p class="about" class:pending={$auth.status === "loading"}>
+      Loophole is a free place to play Slitherlink, the logic puzzle where numbers guide you to one
+      closed loop. There are two new puzzles every day, and you can <a href="/puzzles">pick another or
+      make a new one</a>. Each has exactly one solution. New here? Read <a href="/how-to-play">how to play</a>.
+    </p>
+  {/if}
+
   {#if guest}
     <FirstTime />
   {:else if desk !== null && desk.total > 0}
@@ -280,6 +294,20 @@
     margin: 0;
     font-size: 15px;
     line-height: 1.4;
+  }
+
+  .about {
+    max-width: 72ch;
+  }
+
+  .about.pending {
+    visibility: hidden;
+  }
+
+  .about a {
+    font-weight: 700;
+    color: var(--ai);
+    text-decoration: underline;
   }
 
   .head {

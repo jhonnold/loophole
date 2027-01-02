@@ -39,12 +39,11 @@ for (const viewport of [
       const section = page.locator(`#${lesson.rule}`);
       const next = section.getByRole("button", { name: `Next step of ${title}` });
       const back = section.getByRole("button", { name: `Previous step of ${title}` });
-      const caption = section.locator(".caption");
+      const caption = section.locator("[aria-live=polite] > .caption:visible");
       await expect(back).toBeDisabled();
       for (const [i, frame] of lesson.frames.entries()) {
         if (i > 0) await next.click();
         await expect(caption).toHaveText(frame.caption);
-        await expect(caption).toHaveAttribute("aria-live", "polite");
         await expect(section.getByText(`Step ${i + 1} of ${lesson.frames.length}`)).toBeVisible();
         // The move frame draws its ghosts; the others draw none.
         await expect(section.locator(".ghost, .ghost-cross")).toHaveCount(

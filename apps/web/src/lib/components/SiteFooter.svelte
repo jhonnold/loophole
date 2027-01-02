@@ -1,4 +1,5 @@
 <footer>
+  <a href="/how-to-play">How to play</a>
   <a href="/privacy">Privacy</a>
   <a href="/contact">Contact</a>
 </footer>
